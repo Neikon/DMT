@@ -21,6 +21,12 @@ entries=(
     icons/hicolor/scalable/apps/dmt-settings.svgz
     kstyle/themes/dmt.themerc
     kwin/effects/dmtmotion
+    locale/de/LC_MESSAGES/darkly_style_config.mo
+    locale/fr/LC_MESSAGES/darkly_style_config.mo
+    locale/ja/LC_MESSAGES/darkly_style_config.mo
+    locale/ko/LC_MESSAGES/darkly_style_config.mo
+    locale/zh_CN/LC_MESSAGES/darkly_style_config.mo
+    locale/zh_TW/LC_MESSAGES/darkly_style_config.mo
     plasma/desktoptheme/dmt
     plasma/look-and-feel/io.github.Neikon.DMT.dark
     plasma/look-and-feel/io.github.Neikon.DMT.light

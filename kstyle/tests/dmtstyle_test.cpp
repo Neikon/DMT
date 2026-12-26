@@ -9,6 +9,7 @@
 #include <QStyleOptionButton>
 #include <QStyleOptionComboBox>
 #include <QStyleOptionFrame>
+#include <QStyleOptionToolButton>
 #include <QStylePlugin>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -20,6 +21,49 @@ class DmtStyleTest : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
+    void toolButtonLabelRespectsQuickDisplayMode()
+    {
+        QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
+        auto plugin = qobject_cast<QStylePlugin *>(loader.instance());
+        QVERIFY2(plugin, qPrintable(loader.errorString()));
+        std::unique_ptr<QStyle> style(plugin->create(QStringLiteral("DMT")));
+        QVERIFY(style != nullptr);
+
+        QWidget widget;
+        QStyleOptionToolButton option;
+        option.initFrom(&widget);
+        option.rect = QRect(0, 0, 144, 36);
+        option.fontMetrics = widget.fontMetrics();
+        option.iconSize = QSize(16, 16);
+
+        const auto render = [&](const QWidget *owner) {
+            QImage image(option.rect.size(), QImage::Format_ARGB32_Premultiplied);
+            image.fill(Qt::transparent);
+            QPainter painter(&image);
+            style->drawControl(QStyle::CE_ToolButtonLabel, &option, &painter, owner);
+            painter.end();
+            return image;
+        };
+
+        option.toolButtonStyle = Qt::ToolButtonIconOnly;
+        const QImage empty = render(nullptr);
+        option.text = QStringLiteral("Reorder");
+        QCOMPARE(render(nullptr), empty);
+        QVERIFY(render(&widget) != empty);
+
+        QPixmap icon(option.iconSize);
+        icon.fill(Qt::black);
+        option.icon = QIcon(icon);
+        QVERIFY(render(nullptr) != empty);
+
+        option.toolButtonStyle = Qt::ToolButtonTextOnly;
+        option.text.clear();
+        QCOMPARE(render(nullptr), empty);
+        QVERIFY(render(&widget) != empty);
+        option.text = QStringLiteral("Reorder");
+        QVERIFY(render(nullptr) != empty);
+    }
+
     void pageSearchFollowsHeaderPaletteChanges()
     {
         QTemporaryDir schemes;

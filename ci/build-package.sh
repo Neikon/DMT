@@ -60,4 +60,7 @@ for file in /styles/dmt6.so /org.kde.kdecoration3/org.kde.dmt.so \
     /kwin/effects/dmtmotion/contents/shaders/veil.frag; do
     grep -Fq "$file" "$build/package-files.txt"
 done
+for locale in de fr ja ko zh_CN zh_TW; do
+    grep -Fq "/locale/$locale/LC_MESSAGES/darkly_style_config.mo" "$build/package-files.txt"
+done
 cp -- "$package" "$out/$asset"

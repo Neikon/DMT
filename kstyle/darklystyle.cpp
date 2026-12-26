@@ -6093,8 +6093,10 @@ bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *pai
         hasFocus = enabled && !mouseOver && (option->state & (State_HasFocus | State_Sunken));
 
     const bool hasArrow(toolButtonOption->features & QStyleOptionToolButton::Arrow);
-    const bool hasIcon(!(hasArrow || toolButtonOption->icon.isNull()));
-    const bool hasText(!toolButtonOption->text.isEmpty());
+    // Qt Quick can provide its own content while QWidget buttons still need the text or icon fallback.
+    const auto display = toolButtonOption->toolButtonStyle;
+    const bool hasIcon(!hasArrow && !toolButtonOption->icon.isNull() && (widget || display != Qt::ToolButtonTextOnly));
+    const bool hasText(!toolButtonOption->text.isEmpty() && (widget || display != Qt::ToolButtonIconOnly));
 
     // contents
     auto contentsRect(rect);

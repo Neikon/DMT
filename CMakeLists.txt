@@ -180,9 +180,7 @@ function(build_qt6)
         install(DIRECTORY motion/dmtmotion DESTINATION "${KDE_INSTALL_DATADIR}/kwin/effects")
     endif()
 
-    if(NOT (BUILD_RPMS OR BUILD_DEBS))
-        ki18n_install(po)
-    endif()
+    ki18n_install(po)
 
     # create a Config.cmake and a ConfigVersion.cmake file and install them
     include(ECMSetupVersion)
