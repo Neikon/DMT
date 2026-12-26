@@ -169,9 +169,7 @@ void Button::drawIcon(QPainter *painter) const
 
     const qreal width(rect.width());
     painter->scale(width / 20, width / 20);
-    auto c = decoration()->window();
-    if ( (c && c->isMaximized()) && d->internalSettings()->floatingTitlebar() )  painter->translate(1, 2);
-    else painter->translate(1, 1);
+    painter->translate(1, 1);
 
     if ((type() == DecorationButtonType::Close || type() == DecorationButtonType::Maximize || type() == DecorationButtonType::Minimize) && d->internalSettings()->trafficLights()){
         drawTrafficLight(painter);

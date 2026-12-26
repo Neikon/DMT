@@ -57,7 +57,6 @@ public:
     void paint(QPainter *painter, const QRectF &repaintRegion) override;
 
     //* the KWin effect says something about this window
-    bool event(QEvent *event) override;
 
     //* internal settings
     InternalSettingsPtr internalSettings() const
@@ -85,7 +84,6 @@ public:
     //*@name colors
     //@{
     QColor titleBarColor() const;
-    QColor outlineColor() const;
     QColor fontColor() const;
     //@}
 
@@ -148,7 +146,6 @@ private:
     inline bool hasNoBorders() const;
     inline bool hasNoSideBorders() const;
     QMarginsF bordersFor(qreal scale) const;
-    qreal maximizedContentBorder(qreal scale) const;
     //@}
 
     InternalSettingsPtr m_internalSettings;
