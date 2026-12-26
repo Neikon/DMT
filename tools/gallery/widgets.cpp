@@ -1,10 +1,15 @@
 #include <QtWidgets>
 
+#include <cstdio>
+
 int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
     app.setApplicationName("DMT Gallery · Qt Widgets");
-    app.setDesktopFileName("io.github.Neikon.DMT.Gallery.Widgets");
+    const QString flatpakId = qEnvironmentVariable("FLATPAK_ID");
+    app.setDesktopFileName(flatpakId.isEmpty() ? "io.github.Neikon.DMT.Gallery.Widgets" : flatpakId);
+    if (!flatpakId.isEmpty())
+        app.setApplicationName(app.applicationName() + " (Flatpak)");
     QMainWindow window;
     window.setWindowTitle(app.applicationName());
     window.resize(784, 554);
@@ -130,8 +135,11 @@ int main(int argc, char **argv)
             tabs->setCurrentIndex(row == 0 ? 0 : 1);
     });
     window.show();
-    if (app.arguments().contains("--smoke"))
-        QTimer::singleShot(450, &app, &QCoreApplication::quit);
+    if (app.arguments().contains("--smoke")) {
+        std::fprintf(stderr, "Display backend: %s · QStyle: %s\n",
+                     qPrintable(app.platformName()), qPrintable(app.style()->name()));
+        QTimer::singleShot(850, &app, &QCoreApplication::quit);
+    }
     if (app.arguments().contains("--veil-combo"))
         QTimer::singleShot(600, combo, &QComboBox::showPopup);
     if (app.arguments().contains("--veil")) {

@@ -7,7 +7,7 @@ Kirigami.ApplicationWindow {
     width: 720
     height: 660
     minimumWidth: 420
-    title: "DMT Gallery · Kirigami"
+    title: Qt.application.name
     visible: true
 
     pageStack.initialPage: Kirigami.ScrollablePage {

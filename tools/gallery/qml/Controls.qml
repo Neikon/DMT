@@ -121,6 +121,7 @@ ColumnLayout {
 
     QQC.Dialog {
         id: confirmation
+        objectName: "confirmationDialog"
         title: "Save workspace?"
         modal: true
         standardButtons: QQC.Dialog.Save | QQC.Dialog.Cancel

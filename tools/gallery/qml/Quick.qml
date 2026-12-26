@@ -5,7 +5,7 @@ QQC.ApplicationWindow {
     width: 720
     height: 660
     minimumWidth: 420
-    title: "DMT Gallery · Qt Quick"
+    title: Qt.application.name
     visible: true
 
     header: QQC.ToolBar {

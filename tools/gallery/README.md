@@ -31,3 +31,17 @@ cmake --build build-gallery
 ```
 
 With a graphical session available, pass `--smoke` to open a window briefly and exit. To install the commands, run `cmake --install build-gallery --prefix "$HOME/.local"`. These tools build separately from the DMT theme and its RPM and DEB packages.
+
+## Build the Flatpak variants
+
+Install the GNOME 50 runtime and the KDE 6.11 runtime and SDK from Flathub if they are missing. Run from the repository root:
+
+```sh
+flatpak install --user flathub org.gnome.Platform//50 org.kde.Platform//6.11 org.kde.Sdk//6.11
+tools/gallery/build-flatpaks.sh "$HOME/dmt-gallery-flatpaks"
+for bundle in "$HOME"/dmt-gallery-flatpaks/*.flatpak; do
+    flatpak install --user --reinstall "$bundle"
+done
+```
+
+The build produces five individual Flatpak launcher entries and bundles DMT's Qt style built against the target runtime into the three Qt apps. These test bundles use a Wayland-only sandbox without host file access. See the [Wayland testing checklist](../../docs/wayland-testing.md) for running the ten-cell matrix.

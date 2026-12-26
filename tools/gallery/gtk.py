@@ -2,11 +2,13 @@
 """Exercise the same DMT surfaces in GTK 4 and libadwaita."""
 
 import argparse
+import os
 
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gio, GLib, Gtk
+gi.require_version("Gdk", "4.0")
+from gi.repository import Gdk, Gio, GLib, Gtk
 
 
 def plain_settings():
@@ -107,7 +109,7 @@ def overview_page(window, adw):
 def activate(app, adw, smoke):
     name = "GTK 4 + libadwaita" if adw else "GTK 4"
     window = adw.ApplicationWindow(application=app) if adw else Gtk.ApplicationWindow(application=app)
-    window.set_title(f"DMT Gallery · {name}")
+    window.set_title(f"DMT Gallery · {name}" + (" (Flatpak)" if os.getenv("FLATPAK_ID") else ""))
     window.set_default_size(710, 650)
 
     header = adw.HeaderBar() if adw else Gtk.HeaderBar()
@@ -154,6 +156,8 @@ def activate(app, adw, smoke):
 
     window.present()
     if smoke:
+        print(f"Display backend: {Gdk.Display.get_default().__gtype__.name}", flush=True)
+        save_dialog(window, adw)
         GLib.timeout_add(450, app.quit)
 
 
@@ -170,8 +174,8 @@ def main():
 
     application_type = adw.Application if adw else Gtk.Application
     suffix = "Adwaita" if adw else "Gtk4"
-    app = application_type(application_id=f"io.github.Neikon.DMT.Gallery.{suffix}",
-                           flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app_id = os.getenv("FLATPAK_ID") or f"io.github.Neikon.DMT.Gallery.{suffix}"
+    app = application_type(application_id=app_id, flags=Gio.ApplicationFlags.NON_UNIQUE)
     app.connect("activate", activate, adw, args.smoke)
     return app.run([])
 
