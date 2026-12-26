@@ -74,8 +74,8 @@ msgstr "Dolphin のサイドバーの透明度。「ドッキング可能なパ�
 msgid "Draw a thin line to indicate focus in menus and menubars"
 msgstr "メニューとメニューバーのフォーカスを示す細い線を描く"
 
-msgid "Draw focus indicator in lists"
-msgstr "リストにフォーカスインジケータを描く"
+msgid "Show keyboard focus in lists"
+msgstr "リストにキーボードフォーカスを表示"
 
 msgid "Draw frame around KTextEdit"
 msgstr "KTextEdit の周囲にフレームを描く"
@@ -131,8 +131,8 @@ msgstr "タブの閉じるアイコンの明るさを上げる"
 msgid "Intensity:"
 msgstr "強度："
 
-msgid "Keyboard accelerators visibility:"
-msgstr "キーボードアクセラレータの表示："
+msgid "Show keyboard access letters:"
+msgstr "アクセスキーの文字を表示:"
 
 msgid "Low"
 msgstr "低"
@@ -143,8 +143,8 @@ msgstr "最大"
 msgid "Medium"
 msgstr "中"
 
-msgid "Menu item height"
-msgstr "メニュー項目の高さ"
+msgid "Vertical margin for menu items:"
+msgstr "メニュー項目の上下の余白:"
 
 msgid "&Menubar:"
 msgstr "メニューバー(&M)："
@@ -164,8 +164,8 @@ msgstr "不透明"
 msgid "Render a thin separator between the scrollbar"
 msgstr "スクロールバーの間に細い区切り線を描く"
 
-msgid "Scrollable popup menu"
-msgstr "スクロール可能なポップアップメニュー"
+msgid "Scroll long menus"
+msgstr "長いメニューをスクロール可能にする"
 
 msgid "Scrollbars"
 msgstr "スクロールバー"
@@ -249,11 +249,11 @@ msgstr "より明るい閉じるアイコンを使用"
 msgid "Use highlight color as selected tab background"
 msgstr "選択されたタブの背景にハイライト色を使用"
 
-msgid "Use the new checkbox style"
-msgstr "新しいチェックボックスのスタイルを使用"
+msgid "Use the DMT check mark"
+msgstr "DMT のチェックマークを使用"
 
-msgid "When Needed"
-msgstr "必要なとき"
+msgid "While holding Alt"
+msgstr "Alt キーを押している間"
 
 msgid "When enabled, disables Dolphin sidebar transparency"
 msgstr "有効にすると Dolphin のサイドバーの透明度が無効になります"
@@ -261,8 +261,8 @@ msgstr "有効にすると Dolphin のサイドバーの透明度が無効にな
 msgid "Width:"
 msgstr "幅："
 
-msgid "Windows' &drag mode:"
-msgstr "ウィンドウのドラッグモード(&W)："
+msgid "Drag windows from:"
+msgstr "ウィンドウをドラッグできる領域:"
 
 msgid "Draw a light outline around buttons, inputs, and the selected tab"
 msgstr "ボタン、入力欄、選択中のタブの周囲に薄い輪郭を描画"
@@ -282,8 +282,8 @@ msgstr "ウィンドウにフォーカスがない間は、上記の半透明領
 msgid "Text field focus animation:"
 msgstr "テキストフィールドのフォーカスアニメーション:"
 
-msgid "Use Dolphin's new selection style (less saturated)"
-msgstr "Dolphin の新しい選択スタイルを使用 (彩度が低い)"
+msgid "Use less saturated selection colors in Dolphin"
+msgstr "Dolphin の選択色の彩度を抑える"
 
 msgid "Wipe"
 msgstr "ワイプ"
@@ -308,8 +308,8 @@ msgctxt "@item:inlistbox Shadow size:"
 msgid "Very Large"
 msgstr "非常に大"
 
-msgid "Inactive terminal tint color:"
-msgstr "非アクティブなターミナルのティント色："
+msgid "Tint for inactive Konsole terminals:"
+msgstr "非アクティブな Konsole ターミナルの色合い:"
 
 msgid "%"
 msgstr "%"
@@ -322,3 +322,21 @@ msgstr "Dolphin"
 
 msgid "A&lt Rows:"
 msgstr "交互の行(&L)："
+
+msgid "Colors"
+msgstr "色"
+
+msgid "Size and controls"
+msgstr "サイズとコントロール"
+
+msgid "Interaction"
+msgstr "操作"
+
+msgid "By application"
+msgstr "アプリケーション別"
+
+msgid "Button height increase"
+msgstr "ボタンの高さの加算量"
+
+msgid "Button width increase"
+msgstr "ボタンの幅の加算量"

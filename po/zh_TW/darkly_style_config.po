@@ -74,8 +74,8 @@ msgstr "Dolphin 側邊欄透明度。需要停用「為可停靠面板繪製外�
 msgid "Draw a thin line to indicate focus in menus and menubars"
 msgstr "繪製細線以指示功能表和功能表列的焦點"
 
-msgid "Draw focus indicator in lists"
-msgstr "在清單中繪製焦點指示器"
+msgid "Show keyboard focus in lists"
+msgstr "在清單中顯示鍵盤焦點"
 
 msgid "Draw frame around KTextEdit"
 msgstr "為 KTextEdit 繪製外框"
@@ -131,8 +131,8 @@ msgstr "提高索引標籤關閉圖示的亮度"
 msgid "Intensity:"
 msgstr "強度："
 
-msgid "Keyboard accelerators visibility:"
-msgstr "鍵盤快速鍵可見度："
+msgid "Show keyboard access letters:"
+msgstr "顯示鍵盤存取鍵字母："
 
 msgid "Low"
 msgstr "低"
@@ -143,8 +143,8 @@ msgstr "最大"
 msgid "Medium"
 msgstr "中"
 
-msgid "Menu item height"
-msgstr "功能表項目高度"
+msgid "Vertical margin for menu items:"
+msgstr "選單項目的垂直邊距："
 
 msgid "&Menubar:"
 msgstr "功能表列(&M)："
@@ -164,8 +164,8 @@ msgstr "不透明"
 msgid "Render a thin separator between the scrollbar"
 msgstr "在捲軸之間繪製細分隔線"
 
-msgid "Scrollable popup menu"
-msgstr "可捲動快顯功能表"
+msgid "Scroll long menus"
+msgstr "捲動較長的選單"
 
 msgid "Scrollbars"
 msgstr "捲軸"
@@ -249,11 +249,11 @@ msgstr "使用更亮的關閉圖示"
 msgid "Use highlight color as selected tab background"
 msgstr "使用醒目提示色彩作為所選索引標籤的背景"
 
-msgid "Use the new checkbox style"
-msgstr "使用新的核取方塊樣式"
+msgid "Use the DMT check mark"
+msgstr "使用 DMT 勾選標記"
 
-msgid "When Needed"
-msgstr "需要時"
+msgid "While holding Alt"
+msgstr "按住 Alt 鍵時"
 
 msgid "When enabled, disables Dolphin sidebar transparency"
 msgstr "啟用後將停用 Dolphin 側邊欄透明度"
@@ -261,8 +261,8 @@ msgstr "啟用後將停用 Dolphin 側邊欄透明度"
 msgid "Width:"
 msgstr "寬度："
 
-msgid "Windows' &drag mode:"
-msgstr "視窗拖動模式(&W)："
+msgid "Drag windows from:"
+msgstr "可拖曳視窗的區域："
 
 msgid "Draw a light outline around buttons, inputs, and the selected tab"
 msgstr "在按鈕、輸入欄位和選取的索引標籤周圍繪製淺色輪廓"
@@ -282,8 +282,8 @@ msgstr "視窗未取得焦點時，將上述半透明區域繪製為完全不透
 msgid "Text field focus animation:"
 msgstr "文字欄位焦點動畫："
 
-msgid "Use Dolphin's new selection style (less saturated)"
-msgstr "使用 Dolphin 的新選取樣式（飽和度較低）"
+msgid "Use less saturated selection colors in Dolphin"
+msgstr "在 Dolphin 中使用飽和度較低的選取色彩"
 
 msgid "Wipe"
 msgstr "擦除"
@@ -308,8 +308,8 @@ msgctxt "@item:inlistbox Shadow size:"
 msgid "Very Large"
 msgstr "非常大"
 
-msgid "Inactive terminal tint color:"
-msgstr "非作用中終端機的色調："
+msgid "Tint for inactive Konsole terminals:"
+msgstr "非作用中 Konsole 終端機的色調："
 
 msgid "%"
 msgstr "%"
@@ -322,3 +322,21 @@ msgstr "Dolphin"
 
 msgid "A&lt Rows:"
 msgstr "交替列(&L)："
+
+msgid "Colors"
+msgstr "色彩"
+
+msgid "Size and controls"
+msgstr "尺寸與控制項"
+
+msgid "Interaction"
+msgstr "互動"
+
+msgid "By application"
+msgstr "依應用程式"
+
+msgid "Button height increase"
+msgstr "按鈕高度增量"
+
+msgid "Button width increase"
+msgstr "按鈕寬度增量"

@@ -74,8 +74,8 @@ msgstr "Transparenz der Dolphin-Seitenleiste. Erfordert, dass „Rahmen um andoc
 msgid "Draw a thin line to indicate focus in menus and menubars"
 msgstr "Eine dünne Linie zur Anzeige des Fokus in Menüs und Menüleisten zeichnen"
 
-msgid "Draw focus indicator in lists"
-msgstr "Fokusindikator in Listen zeichnen"
+msgid "Show keyboard focus in lists"
+msgstr "Tastaturfokus in Listen anzeigen"
 
 msgid "Draw frame around KTextEdit"
 msgstr "Rahmen um KTextEdit zeichnen"
@@ -131,8 +131,8 @@ msgstr "Helligkeit der Schließen-Symbole von Registerkarten erhöhen"
 msgid "Intensity:"
 msgstr "Intensität:"
 
-msgid "Keyboard accelerators visibility:"
-msgstr "Sichtbarkeit der Tastaturkürzel:"
+msgid "Show keyboard access letters:"
+msgstr "Zugriffsbuchstaben anzeigen:"
 
 msgid "Low"
 msgstr "Niedrig"
@@ -143,8 +143,8 @@ msgstr "Maximum"
 msgid "Medium"
 msgstr "Mittel"
 
-msgid "Menu item height"
-msgstr "Höhe der Menüpunkte"
+msgid "Vertical margin for menu items:"
+msgstr "Vertikaler Innenabstand der Menüpunkte:"
 
 msgid "&Menubar:"
 msgstr "Menüleiste(&M):"
@@ -164,8 +164,8 @@ msgstr "Undurchsichtig"
 msgid "Render a thin separator between the scrollbar"
 msgstr "Dünne Trennlinie zwischen den Bildlaufleisten zeichnen"
 
-msgid "Scrollable popup menu"
-msgstr "Scrollbares Popup-Menü"
+msgid "Scroll long menus"
+msgstr "Lange Menüs scrollen"
 
 msgid "Scrollbars"
 msgstr "Bildlaufleisten"
@@ -249,11 +249,11 @@ msgstr "Helleres Schließen-Symbol verwenden"
 msgid "Use highlight color as selected tab background"
 msgstr "Hervorhebungsfarbe als Hintergrund der ausgewählten Registerkarte verwenden"
 
-msgid "Use the new checkbox style"
-msgstr "Neuen Stil für Kontrollkästchen verwenden"
+msgid "Use the DMT check mark"
+msgstr "DMT-Häkchen verwenden"
 
-msgid "When Needed"
-msgstr "Bei Bedarf"
+msgid "While holding Alt"
+msgstr "Solange Alt gedrückt wird"
 
 msgid "When enabled, disables Dolphin sidebar transparency"
 msgstr "Wenn aktiviert, wird die Transparenz der Dolphin-Seitenleiste deaktiviert"
@@ -261,8 +261,8 @@ msgstr "Wenn aktiviert, wird die Transparenz der Dolphin-Seitenleiste deaktivier
 msgid "Width:"
 msgstr "Breite:"
 
-msgid "Windows' &drag mode:"
-msgstr "Fenster-Ziehmodus(&W):"
+msgid "Drag windows from:"
+msgstr "Fenster ziehen über:"
 
 msgid "Draw a light outline around buttons, inputs, and the selected tab"
 msgstr "Eine helle Kontur um Schaltflächen, Eingabefelder und die ausgewählte Registerkarte zeichnen"
@@ -282,8 +282,8 @@ msgstr "Die obigen halbdurchsichtigen Bereiche vollständig undurchsichtig zeich
 msgid "Text field focus animation:"
 msgstr "Fokusanimation für Texteingabefelder:"
 
-msgid "Use Dolphin's new selection style (less saturated)"
-msgstr "Dolphins neuen Auswahlstil verwenden (weniger gesättigt)"
+msgid "Use less saturated selection colors in Dolphin"
+msgstr "Weniger gesättigte Auswahlfarben in Dolphin verwenden"
 
 msgid "Wipe"
 msgstr "Wischen"
@@ -308,8 +308,8 @@ msgctxt "@item:inlistbox Shadow size:"
 msgid "Very Large"
 msgstr "Sehr groß"
 
-msgid "Inactive terminal tint color:"
-msgstr "Farbton für inaktive Terminals:"
+msgid "Tint for inactive Konsole terminals:"
+msgstr "Farbton für inaktive Konsole-Terminals:"
 
 msgid "%"
 msgstr "%"
@@ -322,3 +322,21 @@ msgstr "Dolphin"
 
 msgid "A&lt Rows:"
 msgstr "Alternierende Zeilen(&L):"
+
+msgid "Colors"
+msgstr "Farben"
+
+msgid "Size and controls"
+msgstr "Größe und Bedienelemente"
+
+msgid "Interaction"
+msgstr "Bedienung"
+
+msgid "By application"
+msgstr "Nach Anwendung"
+
+msgid "Button height increase"
+msgstr "Zusätzliche Schaltflächenhöhe"
+
+msgid "Button width increase"
+msgstr "Zusätzliche Schaltflächenbreite"

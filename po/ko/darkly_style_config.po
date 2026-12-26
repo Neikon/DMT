@@ -74,8 +74,8 @@ msgstr "Dolphin 사이드바 투명도. “도킹 가능한 패널 주위에 프
 msgid "Draw a thin line to indicate focus in menus and menubars"
 msgstr "메뉴 및 메뉴 모음의 포커스를 나타내는 가는 선 그리기"
 
-msgid "Draw focus indicator in lists"
-msgstr "목록에 포커스 표시기 그리기"
+msgid "Show keyboard focus in lists"
+msgstr "목록에 키보드 포커스 표시"
 
 msgid "Draw frame around KTextEdit"
 msgstr "KTextEdit 주위에 프레임 그리기"
@@ -131,8 +131,8 @@ msgstr "탭 닫기 아이콘의 밝기 높이기"
 msgid "Intensity:"
 msgstr "세기："
 
-msgid "Keyboard accelerators visibility:"
-msgstr "키보드 가속기 표시："
+msgid "Show keyboard access letters:"
+msgstr "키보드 접근 키 문자 표시:"
 
 msgid "Low"
 msgstr "낮음"
@@ -143,8 +143,8 @@ msgstr "최대"
 msgid "Medium"
 msgstr "중간"
 
-msgid "Menu item height"
-msgstr "메뉴 항목 높이"
+msgid "Vertical margin for menu items:"
+msgstr "메뉴 항목의 위아래 여백:"
 
 msgid "&Menubar:"
 msgstr "메뉴 모음(&M)："
@@ -164,8 +164,8 @@ msgstr "불투명"
 msgid "Render a thin separator between the scrollbar"
 msgstr "스크롤바 사이에 가는 구분선 렌더링"
 
-msgid "Scrollable popup menu"
-msgstr "스크롤 가능한 팝업 메뉴"
+msgid "Scroll long menus"
+msgstr "긴 메뉴 스크롤"
 
 msgid "Scrollbars"
 msgstr "스크롤바"
@@ -249,11 +249,11 @@ msgstr "더 밝은 닫기 아이콘 사용"
 msgid "Use highlight color as selected tab background"
 msgstr "선택한 탭 배경에 하이라이트 색상 사용"
 
-msgid "Use the new checkbox style"
-msgstr "새 체크박스 스타일 사용"
+msgid "Use the DMT check mark"
+msgstr "DMT 체크 표시 사용"
 
-msgid "When Needed"
-msgstr "필요할 때"
+msgid "While holding Alt"
+msgstr "Alt 키를 누르고 있는 동안"
 
 msgid "When enabled, disables Dolphin sidebar transparency"
 msgstr "사용하도록 설정하면 Dolphin 사이드바 투명도가 비활성화됩니다"
@@ -261,8 +261,8 @@ msgstr "사용하도록 설정하면 Dolphin 사이드바 투명도가 비활성
 msgid "Width:"
 msgstr "너비："
 
-msgid "Windows' &drag mode:"
-msgstr "창 드래그 모드(&W)："
+msgid "Drag windows from:"
+msgstr "창을 끌 수 있는 영역:"
 
 msgid "Draw a light outline around buttons, inputs, and the selected tab"
 msgstr "버튼, 입력 필드, 선택한 탭 주위에 밝은 윤곽선 그리기"
@@ -282,8 +282,8 @@ msgstr "창에 포커스가 없는 동안 위의 반투명 영역을 완전히 �
 msgid "Text field focus animation:"
 msgstr "텍스트 필드 포커스 애니메이션:"
 
-msgid "Use Dolphin's new selection style (less saturated)"
-msgstr "Dolphin의 새 선택 스타일 사용 (채도 낮음)"
+msgid "Use less saturated selection colors in Dolphin"
+msgstr "Dolphin에서 채도가 낮은 선택 색상 사용"
 
 msgid "Wipe"
 msgstr "와이프"
@@ -308,8 +308,8 @@ msgctxt "@item:inlistbox Shadow size:"
 msgid "Very Large"
 msgstr "매우 크게"
 
-msgid "Inactive terminal tint color:"
-msgstr "비활성 터미널의 틴트 색상："
+msgid "Tint for inactive Konsole terminals:"
+msgstr "비활성 Konsole 터미널의 색조:"
 
 msgid "%"
 msgstr "%"
@@ -322,3 +322,21 @@ msgstr "Dolphin"
 
 msgid "A&lt Rows:"
 msgstr "교대 행(&L)："
+
+msgid "Colors"
+msgstr "색상"
+
+msgid "Size and controls"
+msgstr "크기 및 조작 요소"
+
+msgid "Interaction"
+msgstr "조작"
+
+msgid "By application"
+msgstr "앱별 설정"
+
+msgid "Button height increase"
+msgstr "버튼 높이 증가량"
+
+msgid "Button width increase"
+msgstr "버튼 너비 증가량"

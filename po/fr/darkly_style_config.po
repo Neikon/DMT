@@ -74,8 +74,8 @@ msgstr "Transparence de la barre latérale de Dolphin. Nécessite la désactivat
 msgid "Draw a thin line to indicate focus in menus and menubars"
 msgstr "Dessiner une ligne fine pour indiquer le focus dans les menus et les barres de menus"
 
-msgid "Draw focus indicator in lists"
-msgstr "Dessiner un indicateur de focus dans les listes"
+msgid "Show keyboard focus in lists"
+msgstr "Afficher le focus clavier dans les listes"
 
 msgid "Draw frame around KTextEdit"
 msgstr "Dessiner un cadre autour de KTextEdit"
@@ -131,8 +131,8 @@ msgstr "Augmente la luminosité des icônes de fermeture des onglets"
 msgid "Intensity:"
 msgstr "Intensité :"
 
-msgid "Keyboard accelerators visibility:"
-msgstr "Visibilité des raccourcis clavier :"
+msgid "Show keyboard access letters:"
+msgstr "Afficher les lettres d’accès au clavier :"
 
 msgid "Low"
 msgstr "Faible"
@@ -143,8 +143,8 @@ msgstr "Maximum"
 msgid "Medium"
 msgstr "Moyenne"
 
-msgid "Menu item height"
-msgstr "Hauteur des éléments de menu"
+msgid "Vertical margin for menu items:"
+msgstr "Marge verticale des éléments de menu :"
 
 msgid "&Menubar:"
 msgstr "Barre de menus(&M) :"
@@ -164,8 +164,8 @@ msgstr "Opaque"
 msgid "Render a thin separator between the scrollbar"
 msgstr "Afficher un fin séparateur entre les barres de défilement"
 
-msgid "Scrollable popup menu"
-msgstr "Menu surgissant défilable"
+msgid "Scroll long menus"
+msgstr "Faire défiler les menus longs"
 
 msgid "Scrollbars"
 msgstr "Barres de défilement"
@@ -249,11 +249,11 @@ msgstr "Utiliser une icône de fermeture plus lumineuse"
 msgid "Use highlight color as selected tab background"
 msgstr "Utiliser la couleur de surlignage comme fond de l’onglet sélectionné"
 
-msgid "Use the new checkbox style"
-msgstr "Utiliser le nouveau style de case à cocher"
+msgid "Use the DMT check mark"
+msgstr "Utiliser la coche de DMT"
 
-msgid "When Needed"
-msgstr "Si nécessaire"
+msgid "While holding Alt"
+msgstr "En maintenant Alt"
 
 msgid "When enabled, disables Dolphin sidebar transparency"
 msgstr "Lorsqu’il est activé, désactive la transparence de la barre latérale de Dolphin"
@@ -261,8 +261,8 @@ msgstr "Lorsqu’il est activé, désactive la transparence de la barre latéral
 msgid "Width:"
 msgstr "Largeur :"
 
-msgid "Windows' &drag mode:"
-msgstr "Mode de glissement des fenêtres(&W) :"
+msgid "Drag windows from:"
+msgstr "Déplacer les fenêtres depuis :"
 
 msgid "Draw a light outline around buttons, inputs, and the selected tab"
 msgstr "Dessiner un contour clair autour des boutons, des champs de saisie et de l’onglet sélectionné"
@@ -282,8 +282,8 @@ msgstr "Peindre les zones translucides ci-dessus en totalement opaque lorsque le
 msgid "Text field focus animation:"
 msgstr "Animation du focus des champs de texte :"
 
-msgid "Use Dolphin's new selection style (less saturated)"
-msgstr "Utiliser le nouveau style de sélection de Dolphin (moins saturé)"
+msgid "Use less saturated selection colors in Dolphin"
+msgstr "Utiliser des couleurs de sélection moins saturées dans Dolphin"
 
 msgid "Wipe"
 msgstr "Balayage"
@@ -308,8 +308,8 @@ msgctxt "@item:inlistbox Shadow size:"
 msgid "Very Large"
 msgstr "Très grande"
 
-msgid "Inactive terminal tint color:"
-msgstr "Teinte du terminal inactif :"
+msgid "Tint for inactive Konsole terminals:"
+msgstr "Teinte des terminaux Konsole inactifs :"
 
 msgid "%"
 msgstr "%"
@@ -322,3 +322,21 @@ msgstr "Dolphin"
 
 msgid "A&lt Rows:"
 msgstr "Lignes alternées(&L) :"
+
+msgid "Colors"
+msgstr "Couleurs"
+
+msgid "Size and controls"
+msgstr "Taille et contrôles"
+
+msgid "Interaction"
+msgstr "Interaction"
+
+msgid "By application"
+msgstr "Par application"
+
+msgid "Button height increase"
+msgstr "Hauteur supplémentaire des boutons"
+
+msgid "Button width increase"
+msgstr "Largeur supplémentaire des boutons"
