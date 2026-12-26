@@ -1,17 +1,20 @@
 name: DMT packages
 
 on:
-  push:
+  pull_request_target:
     branches: [DMT-main]
-  pull_request:
-    branches: [DMT-main]
+    types: [closed]
 
 permissions:
   contents: read
 
+env:
+  DMT_RELEASE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+
 jobs:
   package:
     name: Build ${{ matrix.target }}
+    if: github.event.pull_request.merged == true
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -50,12 +53,14 @@ jobs:
             libkirigami-dev libkf6style-dev
       - uses: actions/checkout@v6.0.2
         with:
+          # Build the commit merged into the trusted base repository.
+          ref: ${{ env.DMT_RELEASE_SHA }}
           persist-credentials: false
       - name: Build, test and package
         env:
           FORMAT: ${{ matrix.format }}
         run: |
-          export DMT_PACKAGE_RELEASE="$GITHUB_RUN_NUMBER.git${GITHUB_SHA:0:12}"
+          export DMT_PACKAGE_RELEASE="$GITHUB_RUN_NUMBER.git${DMT_RELEASE_SHA:0:12}"
           ci/build-package.sh "$FORMAT" build dist
       - uses: actions/upload-artifact@v7.0.1
         with:
@@ -65,14 +70,13 @@ jobs:
 
   release:
     name: Publish GitHub release
-    if: github.event_name == 'push' && github.ref == 'refs/heads/DMT-main'
     needs: package
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
     concurrency:
-      group: dmt-release-${{ github.sha }}
+      group: dmt-release-${{ github.event.pull_request.merge_commit_sha }}
       cancel-in-progress: false
     steps:
       - uses: actions/download-artifact@v8.0.1
@@ -93,16 +97,16 @@ jobs:
           [[ ${#rpms[@]} -eq 1 && ${#debs[@]} -eq 1 ]]
           sha256sum "${rpms[@]}" "${debs[@]}" > SHA256SUMS
 
-          tag="dmt-$GITHUB_SHA"
+          tag="dmt-$DMT_RELEASE_SHA"
           if draft=$(gh release view "$tag" --json isDraft --jq .isDraft); then
             if [[ "$draft" == false ]]; then
-              echo "Release already published for $GITHUB_SHA."
+              echo "Release already published for $DMT_RELEASE_SHA."
               exit 0
             fi
           else
-            gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease \
-              --title "DMT · Build $GITHUB_RUN_NUMBER · ${GITHUB_SHA:0:12}" \
-              --notes "DMT development build from [${GITHUB_SHA:0:12}]($GITHUB_SERVER_URL/$GH_REPO/commit/$GITHUB_SHA). Download the package for Fedora 45 (x86_64) or Debian 13 (amd64). SHA256SUMS contains both package checksums."
+            gh release create "$tag" --target "$DMT_RELEASE_SHA" --draft --prerelease \
+              --title "DMT · Build $GITHUB_RUN_NUMBER · ${DMT_RELEASE_SHA:0:12}" \
+              --notes "DMT development build from [${DMT_RELEASE_SHA:0:12}]($GITHUB_SERVER_URL/$GH_REPO/commit/$DMT_RELEASE_SHA). Download the package for Fedora 45 (x86_64) or Debian 13 (amd64). SHA256SUMS contains both package checksums."
           fi
           gh release upload "$tag" --clobber "${rpms[@]}" "${debs[@]}" SHA256SUMS
           gh release edit "$tag" --draft=false --latest=false

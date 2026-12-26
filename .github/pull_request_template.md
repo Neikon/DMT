@@ -8,5 +8,5 @@
 
 ## Verification
 
-<!-- Include the tested SHA and CI run. For visual or behavioral changes, report the relevant native and Flatpak Wayland results. Record any skipped or blocked checks. -->
+<!-- Include the PR SHA and local build and test results from the Bazzite VM. For visual or behavioral changes, report the relevant native and Flatpak Wayland results. Record any skipped or blocked checks. -->
 <!-- Identify agent-authored or relayed contributions when applicable. -->
