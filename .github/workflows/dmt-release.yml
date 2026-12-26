@@ -3,6 +3,8 @@ name: DMT packages
 on:
   push:
     branches: [DMT-main]
+  pull_request:
+    branches: [DMT-main]
 
 permissions:
   contents: read
@@ -63,6 +65,7 @@ jobs:
 
   release:
     name: Publish GitHub release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/DMT-main'
     needs: package
     runs-on: ubuntu-24.04
     timeout-minutes: 10
