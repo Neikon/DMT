@@ -15,3 +15,8 @@ body:
       placeholder: "Adding clear information helps describe what new feature you would like added, if applicable add screenshots"
     validations:
       required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Desired outcome
+      description: Describe what a user would be able to do and how to verify it. Mention alternatives if they affect the decision.
