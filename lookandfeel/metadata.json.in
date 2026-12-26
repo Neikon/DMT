@@ -6,6 +6,6 @@
         "Description": "Darkly Material Tokamak",
         "Version": "@PROJECT_VERSION@",
         "License": "GPL-2.0-or-later",
-        "Website": "https://github.com/Neikon/Darkly/tree/DMT"
+        "Website": "https://github.com/Neikon/DMT"
     }
 }

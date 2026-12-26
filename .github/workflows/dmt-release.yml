@@ -2,7 +2,7 @@ name: DMT packages
 
 on:
   push:
-    branches: [DMT]
+    branches: [DMT-main]
 
 permissions:
   contents: read

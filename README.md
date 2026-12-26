@@ -8,7 +8,7 @@ DMT is a Plasma 6 theme built on Darkly. It combines Tokamak's distinct material
 
 ## Install from a package
 
-Download the RPM for Fedora 45 (x86_64) or the DEB for Debian 13 (amd64) from the [DMT development releases](https://github.com/Neikon/Darkly/releases). Each push to the DMT branch publishes both packages for the head commit after both builds and their tests pass. Each release includes SHA256 checksums.
+Download the RPM for Fedora 45 (x86_64) or the DEB for Debian 13 (amd64) from the [DMT development releases](https://github.com/Neikon/DMT/releases). Each push to the `DMT-main` branch publishes both packages for the head commit after both builds and their tests pass. Each release includes SHA256 checksums.
 
 - Fedora desktop. Run `sudo dnf install ./dmt-*.rpm`.
 - Debian desktop. Run `sudo apt install ./dmt_*.deb`.
@@ -23,7 +23,7 @@ Sign out and back in on Fedora or Debian, then choose DMT under Global Theme. To
 Build with Qt 6 and KDE Frameworks development headers compatible with the target Plasma installation. On an immutable system such as Bazzite, run the installer in a Distrobox that shares the desktop user's home. Use a Fedora image matching the Bazzite release. The other prerequisites are a C++20 compiler, CMake, Extra CMake Modules, and the development packages for Qt Base, Qt Declarative, KDecoration and the KDE Frameworks listed in [CMakeLists.txt](CMakeLists.txt).
 
 ```bash
-git clone --branch DMT https://github.com/Neikon/Darkly.git DMT
+git clone --branch DMT-main https://github.com/Neikon/DMT.git DMT
 cd DMT
 ./install.sh
 ```
