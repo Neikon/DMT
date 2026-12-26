@@ -50,10 +50,8 @@ ConfigWidget::ConfigWidget(QObject *parent, const KPluginMetaData &data, const Q
     connect(m_ui.outlineCloseButton, &QAbstractButton::clicked, this, &ConfigWidget::updateChanged);
     connect(m_ui.drawBorderOnMaximizedWindows, &QAbstractButton::clicked, this, &ConfigWidget::updateChanged);
     connect(m_ui.drawBackgroundGradient, &QAbstractButton::clicked, this, &ConfigWidget::updateChanged);
-    connect(m_ui.drawTitleBarSeparator, &QAbstractButton::clicked, this, &ConfigWidget::updateChanged);
     connect(m_ui.roundedCorners, &QAbstractButton::clicked, this, &ConfigWidget::updateChanged);
     connect(m_ui.otherCornerRadius, SIGNAL(valueChanged(int)), SLOT(updateChanged()));
-    connect(m_ui.floatingTitlebar, &QAbstractButton::clicked, this, &ConfigWidget::updateChanged);
     connect(m_ui.blurTransparentTitleBar, &QAbstractButton::clicked, this, &ConfigWidget::updateChanged);
     connect(m_ui.matchInactiveTitleBar, &QAbstractButton::clicked, this, &ConfigWidget::updateChanged);
     connect(m_ui.trafficLights, &QAbstractButton::clicked, this, &ConfigWidget::updateChanged);
@@ -86,7 +84,6 @@ void ConfigWidget::load()
     m_ui.drawBackgroundGradient->setChecked(m_internalSettings->drawBackgroundGradient());
     m_ui.animationsEnabled->setChecked(m_internalSettings->animationsEnabled());
     m_ui.animationsDuration->setValue(m_internalSettings->animationsDuration());
-    m_ui.drawTitleBarSeparator->setChecked(m_internalSettings->drawTitleBarSeparator());
 #if KDECORATION_VERSION >= KDECORATION_VERSION_CHECK(6, 6, 0)
     m_ui.roundedCorners->setChecked(m_internalSettings->roundedCorners());
 #else
@@ -94,7 +91,6 @@ void ConfigWidget::load()
     m_ui.roundedCorners->setEnabled(false);
 #endif
     m_ui.otherCornerRadius->setValue(m_internalSettings->otherCornerRadius());
-    m_ui.floatingTitlebar->setChecked(m_internalSettings->floatingTitlebar());
     m_ui.blurTransparentTitleBar->setChecked(m_internalSettings->blurTransparentTitleBar());
     m_ui.matchInactiveTitleBar->setChecked(m_internalSettings->matchInactiveTitleBar());
     m_ui.trafficLights->setChecked(m_internalSettings->trafficLights());
@@ -130,10 +126,8 @@ void ConfigWidget::save()
     m_internalSettings->setDrawBackgroundGradient(m_ui.drawBackgroundGradient->isChecked());
     m_internalSettings->setAnimationsEnabled(m_ui.animationsEnabled->isChecked());
     m_internalSettings->setAnimationsDuration(m_ui.animationsDuration->value());
-    m_internalSettings->setDrawTitleBarSeparator(m_ui.drawTitleBarSeparator->isChecked());
     m_internalSettings->setRoundedCorners(m_ui.roundedCorners->isChecked());
     m_internalSettings->setOtherCornerRadius(m_ui.otherCornerRadius->value());
-    m_internalSettings->setFloatingTitlebar(m_ui.floatingTitlebar->isChecked());
     m_internalSettings->setBlurTransparentTitleBar(m_ui.blurTransparentTitleBar->isChecked());
     m_internalSettings->setMatchInactiveTitleBar(m_ui.matchInactiveTitleBar->isChecked());
     m_internalSettings->setTrafficLights(m_ui.trafficLights->isChecked());
@@ -181,10 +175,8 @@ void ConfigWidget::defaults()
     m_ui.drawBackgroundGradient->setChecked(m_internalSettings->drawBackgroundGradient());
     m_ui.animationsEnabled->setChecked(m_internalSettings->animationsEnabled());
     m_ui.animationsDuration->setValue(m_internalSettings->animationsDuration());
-    m_ui.drawTitleBarSeparator->setChecked(m_internalSettings->drawTitleBarSeparator());
     m_ui.roundedCorners->setChecked(m_internalSettings->roundedCorners());
     m_ui.otherCornerRadius->setValue(m_internalSettings->otherCornerRadius());
-    m_ui.floatingTitlebar->setChecked(m_internalSettings->floatingTitlebar());
     m_ui.blurTransparentTitleBar->setChecked(m_internalSettings->blurTransparentTitleBar());
     m_ui.matchInactiveTitleBar->setChecked(m_internalSettings->matchInactiveTitleBar());
     m_ui.trafficLights->setChecked(m_internalSettings->trafficLights());
@@ -204,8 +196,6 @@ void ConfigWidget::updateChanged()
     // track modifications
     bool modified(false);
 
-    if (m_ui.drawTitleBarSeparator->isChecked() != m_internalSettings->drawTitleBarSeparator())
-        modified = true;
     if (m_ui.titleAlignment->currentIndex() != m_internalSettings->titleAlignment())
         modified = true;
     else if (m_ui.buttonSize->currentIndex() != m_internalSettings->buttonSize())
@@ -219,8 +209,6 @@ void ConfigWidget::updateChanged()
     else if (m_ui.roundedCorners->isChecked() != m_internalSettings->roundedCorners())
         modified = true;
     else if (m_ui.otherCornerRadius->value() != m_internalSettings->otherCornerRadius())
-        modified = true;
-    else if (m_ui.floatingTitlebar->isChecked() != m_internalSettings->floatingTitlebar())
         modified = true;
     else if (m_ui.blurTransparentTitleBar->isChecked() != m_internalSettings->blurTransparentTitleBar())
         modified = true;

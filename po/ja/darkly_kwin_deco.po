@@ -58,9 +58,6 @@ msgstr "ダイアログ"
 msgid "Draw a circle around close button"
 msgstr "閉じるボタンの周囲に円を描く"
 
-msgid "Draw separator under active window's titlebar"
-msgstr "アクティブウィンドウのタイトルバー下に区切り線を描く"
-
 msgid "Draw titlebar background gradient"
 msgstr "タイトルバーの背景グラデーションを描く"
 
@@ -78,9 +75,6 @@ msgstr "この例外を有効/無効にする"
 
 msgid "Exception Type"
 msgstr "例外の種類"
-
-msgid "Floating titlebar"
-msgstr "フローティングタイトルバー"
 
 msgid "General"
 msgstr "全般"

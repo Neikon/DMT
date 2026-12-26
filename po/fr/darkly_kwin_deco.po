@@ -58,9 +58,6 @@ msgstr "Boîte de dialogue"
 msgid "Draw a circle around close button"
 msgstr "Dessiner un cercle autour du bouton de fermeture"
 
-msgid "Draw separator under active window's titlebar"
-msgstr "Dessiner un séparateur sous la barre de titre de la fenêtre active"
-
 msgid "Draw titlebar background gradient"
 msgstr "Dessiner un dégradé de fond de barre de titre"
 
@@ -78,9 +75,6 @@ msgstr "Activer/désactiver cette exception"
 
 msgid "Exception Type"
 msgstr "Type d'exception"
-
-msgid "Floating titlebar"
-msgstr "Barre de titre flottante"
 
 msgid "General"
 msgstr "Général"

@@ -58,9 +58,6 @@ msgstr "對話方塊"
 msgid "Draw a circle around close button"
 msgstr "在關閉按鈕周圍繪製圓圈"
 
-msgid "Draw separator under active window's titlebar"
-msgstr "在作用中視窗的標題列下方繪製分隔線"
-
 msgid "Draw titlebar background gradient"
 msgstr "繪製標題列背景漸層"
 
@@ -78,9 +75,6 @@ msgstr "啟用/停用此例外"
 
 msgid "Exception Type"
 msgstr "例外類型"
-
-msgid "Floating titlebar"
-msgstr "浮動標題列"
 
 msgid "General"
 msgstr "一般"

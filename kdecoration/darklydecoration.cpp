@@ -28,7 +28,6 @@
 #include "darklysettingsprovider.h"
 
 #include "darklybutton.h"
-#include "darklyeffectloader.h"
 
 #include "darklyboxshadowrenderer.h"
 
@@ -54,7 +53,7 @@
 
 #include <vector>
 
-K_PLUGIN_FACTORY_WITH_JSON(DarklyDecoFactory, "darkly.json", registerPlugin<Darkly::Decoration>(); registerPlugin<Darkly::Button>(); Darkly::EffectLoader::start();)
+K_PLUGIN_FACTORY_WITH_JSON(DarklyDecoFactory, "darkly.json", registerPlugin<Darkly::Decoration>(); registerPlugin<Darkly::Button>();)
 
 namespace
 {

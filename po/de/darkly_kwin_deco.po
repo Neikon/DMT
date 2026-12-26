@@ -58,9 +58,6 @@ msgstr "Dialog"
 msgid "Draw a circle around close button"
 msgstr "Kreis um die Schließen-Schaltfläche zeichnen"
 
-msgid "Draw separator under active window's titlebar"
-msgstr "Trennlinie unter der Titelleiste des aktiven Fensters zeichnen"
-
 msgid "Draw titlebar background gradient"
 msgstr "Hintergrundverlauf der Titelleiste zeichnen"
 
@@ -78,9 +75,6 @@ msgstr "Diese Ausnahme aktivieren/deaktivieren"
 
 msgid "Exception Type"
 msgstr "Ausnahmetyp"
-
-msgid "Floating titlebar"
-msgstr "Schwebende Titelleiste"
 
 msgid "General"
 msgstr "Allgemein"

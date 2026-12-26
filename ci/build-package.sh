@@ -17,7 +17,7 @@ cmake -S "$src" -B "$build" -G Ninja "${flags[@]}" \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
     -DKDE_INSTALL_USE_QT_SYS_PATHS=ON -DDMT_PACKAGE_RELEASE="$revision" \
     -DBUILD_QT5=OFF -DBUILD_QT6=ON -DBUILD_TESTING=ON \
-    -DWITH_DECORATIONS=ON -DWITH_KWIN_EFFECT=OFF
+    -DWITH_DECORATIONS=ON
 cmake --build "$build" --parallel "${DMT_BUILD_JOBS:-2}"
 for suite in kstyle6 colors/material; do
     QT_QPA_PLATFORM=offscreen ctest --test-dir "$build/$suite" --output-on-failure --no-tests=error

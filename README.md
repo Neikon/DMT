@@ -44,6 +44,8 @@ Choose another **Global Theme** and restore your desktop effects. If you enabled
 
 After removing a source installation, sign out and back in to unload the Qt plugins. DMT keeps its settings in `~/.config/dmtrc`.
 
+If you built the old **Floating Titlebar** effect manually, disable it in **Desktop Effects** and use that build's uninstall procedure to remove its plugin. Sign out and back in to unload it. DMT now uses the standard titlebar decoration.
+
 ## Wallpaper colors
 
 With DMT Dark or DMT Light selected, open **DMT Settings → General → Color palette**, choose a mode and click **Apply**.
