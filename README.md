@@ -1,6 +1,6 @@
 # DMT · Darkly Material Tokamak
 
-DMT is a Plasma 6 theme built on Darkly. It combines Tokamak's distinct materials with the tonal palettes, rounded controls and visual hierarchy of Material 3 Expressive. The light and dark global themes use the KDE accent, including wallpaper-derived accents. [Tokamak design](https://nicco.love/tokamak/design/) · [Material 3 Expressive](https://m3.material.io/blog/building-with-m3-expressive)
+DMT is a KDE Plasma 6 theme and a maintained fork of Darkly. It brings Tokamak-inspired surfaces and Material 3 palettes to Qt controls, window decorations, and the Plasma panel. DMT Dark and DMT Light support wallpaper-derived colors, optional GTK and libadwaita theming, and the Veil effect around dialogs and popups.
 
 | DMT Dark | DMT Light |
 | --- | --- |
@@ -8,15 +8,13 @@ DMT is a Plasma 6 theme built on Darkly. It combines Tokamak's distinct material
 
 ## Install from a package
 
-Download the RPM for Fedora 45 (x86_64) or the DEB for Debian 13 (amd64) from the [DMT development releases](https://github.com/Neikon/DMT/releases). Each push to the `DMT-main` branch publishes both packages for the head commit after both builds and their tests pass. Each release includes SHA256 checksums.
+Download the RPM for Fedora 45 (x86_64) or the DEB for Debian 13 (amd64) from [GitHub Releases](https://github.com/Neikon/DMT/releases). These are development prereleases. When both builds and their tests pass, pushes to `DMT-main` publish the packages for the head commit alongside `SHA256SUMS`.
 
 - Fedora desktop. Run `sudo dnf install ./dmt-*.rpm`.
 - Debian desktop. Run `sudo apt install ./dmt_*.deb`.
-- Bazzite. Run `sudo rpm-ostree install ./dmt-*.rpm` from the host session of the Bazzite installation and reboot into the new deployment.
+- Bazzite. Run `sudo rpm-ostree install ./dmt-*.rpm` in the Bazzite session and reboot into the new deployment.
 
 If you already installed DMT from source, remove that copy first so Plasma loads the packaged plugins.
-
-Sign out and back in on Fedora or Debian, then choose DMT under Global Theme. To uninstall, choose another Global Theme first and remove the `dmt` package using your system package manager. On Bazzite, run `sudo rpm-ostree uninstall dmt` and reboot.
 
 ## Build from source
 
@@ -30,16 +28,21 @@ cd DMT
 
 The installer builds and installs DMT under `~/.local/opt/dmt` and registers its assets for the current Plasma user. Set `DMT_BUILD_DIR` to reuse an out-of-tree build directory and `DMT_BUILD_JOBS` to change the build parallelism.
 
-DMT uses softly outlined, rounded surfaces across its Plasma style, Qt controls and optional GTK palette. Hover and selected states use the active palette to distinguish controls, fields, tabs and tasks.
-
-
 ## Activate
 
 1. Sign out and sign back in to load DMT's Qt plugins.
-2. In **System Settings → Colors & Themes → Global Theme**, choose **DMT Dark** or **DMT Light**. DMT also appears individually in **Application Style**, **Plasma Style**, and **Window Decorations**. Open `dmt-settings6` for Darkly's inherited style and decoration settings, which DMT stores in `dmtrc`.
+2. In **System Settings → Colors & Themes → Global Theme**, choose **DMT Dark** or **DMT Light**. DMT also appears individually in **Application Style**, **Plasma Style**, and **Window Decorations**. Open **DMT Settings** from the application launcher, or run `dmt-settings6`.
 3. In **Desktop Effects**, use **Blur** for Frost. If you already use **Better Blur DX**, keep only that blur effect active. To try the experimental window animations and Veil, enable **DMT Motion** and turn off **Maximize**, **Squash**, and **Dialog Parent** to avoid duplicate effects. KWin may disable animation effects on software renderers. In **DMT Settings → Animations**, clear **Enable Veil** to keep DMT Motion without the blur around menus, tooltips, and dialogs.
 
-To return to another theme, select it in **Global Theme** and restore your previous desktop effects. Then run `./uninstall.sh` and sign out and back in. Your DMT settings are kept in `~/.config/dmtrc`.
+## Restore and uninstall
+
+Choose another **Global Theme** and restore your desktop effects. If you enabled DMT's GTK palette, turn it off in **DMT Settings → General** before removing DMT.
+
+- **Source installation.** Run `./uninstall.sh` from the DMT checkout.
+- **Fedora or Debian package.** Remove `dmt` with your package manager, then sign out and back in.
+- **Bazzite package.** Run `sudo rpm-ostree uninstall dmt` in Bazzite and reboot.
+
+After removing a source installation, sign out and back in to unload the Qt plugins. DMT keeps its settings in `~/.config/dmtrc`.
 
 ## Wallpaper colors
 
@@ -93,6 +96,22 @@ The full Tokamak behavior also involves application and compositor changes. DMT 
 
 ## Verification
 
-Built in a Fedora 45 Distrobox. Loaded both variants in Bazzite 45 with Plasma 6.8.4 and Wayland. The Qt test suite covers inherited Darkly settings and DMT's push-button rendering. KWin Motion was exercised on the VM with animations temporarily enabled for its software renderer.
+The Fedora 45 and Debian 13 package jobs build DMT and run its tests. The DMT Dark and DMT Light global themes were loaded in a Bazzite 45 VM with Plasma 6.8.4 on Wayland. The Qt tests cover application-style rendering and configuration, including the Qt Quick tool-button regression fix. DMT Motion was also exercised in the VM with animations temporarily enabled for its software renderer.
 
-DMT is derived from [Darkly](https://github.com/Bali10050/Darkly) and retains its source license and attribution.
+## Branches and upstream
+
+- [`DMT-main`](https://github.com/Neikon/DMT/tree/DMT-main) is the default branch and the target for DMT contributions and package builds.
+- [`Darkly-mirror`](https://github.com/Neikon/DMT/tree/Darkly-mirror) tracks the original Darkly `main`. Update the mirror from Darkly and review upstream fixes separately before bringing them into DMT.
+
+The project moved from `Neikon/Darkly` to `Neikon/DMT`. For an older clone, use `https://github.com/Neikon/DMT.git` as its remote and switch to `DMT-main`.
+
+## Credits and acknowledgements
+
+Thanks to the maintainers and contributors of the projects that made DMT possible or informed its design.
+
+- **[Darkly](https://github.com/Bali10050/Darkly)** is the upstream codebase. DMT retains its [license](COPYING) and [author credits](AUTHORS). Thanks to Bali10050 and the Darkly contributors for the code and fixes, and to KairikiFedora for translation updates.
+- **[KDE Plasma and KWin](https://kde.org/plasma-desktop/)** provide the desktop, theming, and compositor infrastructure that DMT builds on.
+- **[Tokamak](https://nicco.love/tokamak/design/)** is the main design inspiration for Pastel, Wells, Frost, Glaze, Veil, and motion. Thanks to **[tokamak-session](https://github.com/o-abuawad/tokamak-session)** for making the experimental session available as a reference.
+- **[Material 3 Expressive](https://m3.material.io/blog/building-with-m3-expressive)** informed the tonal palettes and controls. DMT bundles **[Material Color Utilities](https://github.com/material-foundation/material-color-utilities)** for its Material 3 wallpaper palettes under the [bundled license](colors/material/LICENSE). **[KDE Material You Colors](https://github.com/luisbocanegra/kde-material-you-colors)** was a reference for wallpaper-driven palettes on Plasma.
+- **[Flowtunes](https://www.flowtunes.app/)** was a visual reference for softly shadowed controls and the floating panel. **[Blur my Shell](https://github.com/aunetx/blur-my-shell)** was a reference for tuning translucency and blur.
+- **[Better Blur DX](https://github.com/xarblu/kwin-effects-better-blur-dx)** provides optional per-window blur rules for apps that do not request background blur themselves.
