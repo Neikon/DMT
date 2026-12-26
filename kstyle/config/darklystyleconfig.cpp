@@ -102,7 +102,6 @@ StyleConfig::StyleConfig(QWidget *parent)
     connect(_tabDrawHighlight, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_unifiedTabBarKonsole, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_renderThinSeperatorBetweenTheScrollBar, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
-    connect(_toolBarDrawItemSeparator, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_viewDrawFocusIndicator, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_dockWidgetDrawFrame, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_titleWidgetDrawFrame, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
@@ -188,7 +187,6 @@ StyleConfig::StyleConfig(QWidget *parent)
     connect(_buttonWidth, SIGNAL(valueChanged(int)), SLOT(updateChanged()));
     connect(_menuItemHeight, SIGNAL(valueChanged(int)), SLOT(updateChanged()));
     connect(_fancyMargins, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
-    connect(_sunkenEffect, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_useNewCheckBox, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_documentModeTabs, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_noOutline, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
@@ -201,7 +199,6 @@ void StyleConfig::save()
     StyleConfigData::setTabDrawHighlight(_tabDrawHighlight->isChecked());
     StyleConfigData::setUnifiedTabBarKonsole(_unifiedTabBarKonsole->isChecked());
     StyleConfigData::setRenderThinSeperatorBetweenTheScrollBar(_renderThinSeperatorBetweenTheScrollBar->isChecked());
-    StyleConfigData::setToolBarDrawItemSeparator(_toolBarDrawItemSeparator->isChecked());
     StyleConfigData::setViewDrawFocusIndicator(_viewDrawFocusIndicator->isChecked());
     StyleConfigData::setDockWidgetDrawFrame(_dockWidgetDrawFrame->isChecked());
     StyleConfigData::setTitleWidgetDrawFrame(_titleWidgetDrawFrame->isChecked());
@@ -246,7 +243,6 @@ void StyleConfig::save()
     StyleConfigData::setButtonWidth(_buttonWidth->value());
     StyleConfigData::setMenuItemHeight(_menuItemHeight->value());
     StyleConfigData::setFancyMargins(_fancyMargins->isChecked());
-    StyleConfigData::setSunkenEffect(_sunkenEffect->isChecked());
     StyleConfigData::setUseNewCheckBox(_useNewCheckBox->isChecked());
     StyleConfigData::setDocumentModeTabs(_documentModeTabs->isChecked());
     StyleConfigData::setNoOutline(_noOutline->isChecked());
@@ -374,8 +370,6 @@ void StyleConfig::updateChanged()
         modified = true;
     else if (_renderThinSeperatorBetweenTheScrollBar->isChecked() != StyleConfigData::renderThinSeperatorBetweenTheScrollBar())
         modified = true;
-    else if (_toolBarDrawItemSeparator->isChecked() != StyleConfigData::toolBarDrawItemSeparator())
-        modified = true;
     else if (_viewDrawFocusIndicator->isChecked() != StyleConfigData::viewDrawFocusIndicator())
         modified = true;
     else if (_dockWidgetDrawFrame->isChecked() != StyleConfigData::dockWidgetDrawFrame())
@@ -471,8 +465,6 @@ void StyleConfig::updateChanged()
         modified = true;
     else if (_fancyMargins->isChecked() != StyleConfigData::fancyMargins())
         modified = true;
-    else if (_sunkenEffect->isChecked() != StyleConfigData::sunkenEffect())
-        modified = true;
     else if (_useNewCheckBox->isChecked() != StyleConfigData::useNewCheckBox())
         modified = true;
     else if (_documentModeTabs->isChecked() != StyleConfigData::documentModeTabs())
@@ -545,7 +537,6 @@ void StyleConfig::load()
     _tabDrawHighlight->setChecked(StyleConfigData::tabDrawHighlight());
     _unifiedTabBarKonsole->setChecked(StyleConfigData::unifiedTabBarKonsole());
     _renderThinSeperatorBetweenTheScrollBar->setChecked(StyleConfigData::renderThinSeperatorBetweenTheScrollBar());
-    _toolBarDrawItemSeparator->setChecked(StyleConfigData::toolBarDrawItemSeparator());
     _viewDrawFocusIndicator->setChecked(StyleConfigData::viewDrawFocusIndicator());
     _dockWidgetDrawFrame->setChecked(StyleConfigData::dockWidgetDrawFrame());
     _titleWidgetDrawFrame->setChecked(StyleConfigData::titleWidgetDrawFrame());
@@ -592,7 +583,6 @@ void StyleConfig::load()
     _widgetToolBarShadow->setChecked(StyleConfigData::widgetToolBarShadow());
     _menuItemHeight->setValue(StyleConfigData::menuItemHeight());
     _fancyMargins->setChecked(StyleConfigData::fancyMargins());
-    _sunkenEffect->setChecked(StyleConfigData::sunkenEffect());
     _useNewCheckBox->setChecked(StyleConfigData::useNewCheckBox());
     _documentModeTabs->setChecked(StyleConfigData::documentModeTabs());
     _fullOutline->setChecked(!StyleConfigData::noOutline());

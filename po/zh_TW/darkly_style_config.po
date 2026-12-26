@@ -98,9 +98,6 @@ msgstr "為選取範圍控制項繪製圓角外框"
 msgid "Draw shadow under toolbar"
 msgstr "在工具列下方繪製陰影"
 
-msgid "Draw toolbar item separators"
-msgstr "繪製工具列項目分隔線"
-
 msgid "Draw widget shadow"
 msgstr "繪製小工具陰影"
 
@@ -109,9 +106,6 @@ msgstr "啟用動畫"
 
 msgid "Fancy margins"
 msgstr "加大邊距"
-
-msgid "Float and sunken effect on checkboxes and radio buttons"
-msgstr "核取方塊和選項按鈕的浮起與凹陷效果"
 
 msgid "Frames"
 msgstr "外框"

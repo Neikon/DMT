@@ -98,9 +98,6 @@ msgstr "選択範囲コントロールに角丸フレームを描く"
 msgid "Draw shadow under toolbar"
 msgstr "ツールバーの下にシャドウを描く"
 
-msgid "Draw toolbar item separators"
-msgstr "ツールバー項目の区切り線を描く"
-
 msgid "Draw widget shadow"
 msgstr "ウィジェットのシャドウを描く"
 
@@ -109,9 +106,6 @@ msgstr "アニメーションを有効にする"
 
 msgid "Fancy margins"
 msgstr "大きめの余白"
-
-msgid "Float and sunken effect on checkboxes and radio buttons"
-msgstr "チェックボックスとラジオボタンに浮き沈み効果を適用"
 
 msgid "Frames"
 msgstr "フレーム"

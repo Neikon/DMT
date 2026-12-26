@@ -71,9 +71,6 @@
     <entry name="FancyMargins" type="Bool">
       <default>false</default>
     </entry>
-    <entry name="SunkenEffect" type="Bool">
-      <default>false</default>
-    </entry>
     <entry name="UseNewCheckBox" type="Bool">
       <default>true</default>
     </entry>
@@ -140,9 +137,6 @@
     </entry>
 
     <!-- toolbars -->
-    <entry name="ToolBarDrawItemSeparator" type="Bool">
-      <default>false</default>
-    </entry>
 
     <entry name="ToolBarDrawSeparator" type="Bool">
       <default>false</default>

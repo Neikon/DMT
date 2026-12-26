@@ -89,20 +89,6 @@
          </property>
         </widget>
        </item>
-       <item row="3" column="0">
-        <widget class="QCheckBox" name="_sunkenEffect">
-         <property name="text">
-          <string>Stronger pressed state on checkboxes and radio buttons</string>
-         </property>
-        </widget>
-       </item>
-       <item row="1" column="0" colspan="2">
-        <widget class="QCheckBox" name="_toolBarDrawItemSeparator">
-         <property name="text">
-          <string>Draw toolbar item separators</string>
-         </property>
-        </widget>
-       </item>
        <item row="50" column="0">
         <layout class="QHBoxLayout" name="horizontalLayout_19">
          <item>

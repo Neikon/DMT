@@ -2017,7 +2017,7 @@ void Style::drawPrimitive(PrimitiveElement element, const QStyleOption *option, 
         fcn = &Style::drawIndicatorHeaderArrowPrimitive;
         break;
     case PE_IndicatorToolBarHandle:
-        fcn = &Style::drawIndicatorToolBarHandlePrimitive;
+        fcn = &Style::emptyPrimitive;
         break;
     case PE_IndicatorToolBarSeparator:
         fcn = &Style::drawIndicatorToolBarSeparatorPrimitive;
@@ -5819,53 +5819,10 @@ bool Style::drawIndicatorTabTearPrimitive(const QStyleOption *option, QPainter *
 }
 
 //___________________________________________________________________________________
-bool Style::drawIndicatorToolBarHandlePrimitive(const QStyleOption *option, QPainter *painter, const QWidget *) const
-{
-    // do nothing if disabled from options
-    if (!StyleConfigData::toolBarDrawItemSeparator())
-        return true;
-
-    // store rect and palette
-    auto rect(option->rect);
-    const auto &palette(option->palette);
-
-    // store state
-    const State &state(option->state);
-    const bool separatorIsVertical(state & State_Horizontal);
-
-    // define color and render
-    const auto color(_helper->separatorColor(palette));
-    if (separatorIsVertical) {
-        rect.setWidth(Metrics::ToolBar_HandleWidth);
-        rect = centerRect(option->rect, rect.size());
-        rect.setWidth(3);
-        _helper->renderSeparator(painter, rect, color, separatorIsVertical);
-
-        rect.translate(2, 0);
-        _helper->renderSeparator(painter, rect, color, separatorIsVertical);
-
-    } else {
-        rect.setHeight(Metrics::ToolBar_HandleWidth);
-        rect = centerRect(option->rect, rect.size());
-        rect.setHeight(3);
-        _helper->renderSeparator(painter, rect, color, separatorIsVertical);
-
-        rect.translate(0, 2);
-        _helper->renderSeparator(painter, rect, color, separatorIsVertical);
-    }
-
-    return true;
-}
-
-//___________________________________________________________________________________
 bool Style::drawIndicatorToolBarSeparatorPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
-    /*
-     * do nothing if disabled from options
-     * also need to check if widget is a combobox, because of Qt hack using 'toolbar' separator primitive
-     * for rendering separators in comboboxes
-     */
-    if (!(StyleConfigData::toolBarDrawItemSeparator() || qobject_cast<const QComboBox *>(widget))) {
+    // Qt also uses this primitive to draw separators in combo box popups.
+    if (!qobject_cast<const QComboBox *>(widget)) {
         return true;
     }
 

@@ -98,9 +98,6 @@ msgstr "Dessiner un cadre arrondi sur le contrôle de sélection"
 msgid "Draw shadow under toolbar"
 msgstr "Dessiner une ombre sous la barre d’outils"
 
-msgid "Draw toolbar item separators"
-msgstr "Dessiner des séparateurs entre les éléments de la barre d’outils"
-
 msgid "Draw widget shadow"
 msgstr "Dessiner l’ombre des widgets"
 
@@ -109,9 +106,6 @@ msgstr "Activer les animations"
 
 msgid "Fancy margins"
 msgstr "Marges plus grandes"
-
-msgid "Float and sunken effect on checkboxes and radio buttons"
-msgstr "Effet flottant et enfoncé sur les cases à cocher et les boutons radio"
 
 msgid "Frames"
 msgstr "Cadres"

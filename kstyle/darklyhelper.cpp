@@ -1363,7 +1363,7 @@ void Helper::renderCheckBox(QPainter *painter,
     auto fill = KColorUtils::mix(base, accent, checked);
     const QColor mark = palette.color(QPalette::HighlightedText);
     if (mouseOver || sunken)
-        fill = KColorUtils::mix(fill, checked > 0.5 ? mark : foreground, sunken && StyleConfigData::sunkenEffect() ? 0.18 : 0.10);
+        fill = KColorUtils::mix(fill, checked > 0.5 ? mark : foreground, 0.10);
     const QColor edge = KColorUtils::mix(alphaColor(foreground, 0.19), accent, checked);
     renderWell(painter, frameRect, frameRect.height() * 0.30, fill, edge);
 
@@ -1409,7 +1409,7 @@ void Helper::renderRadioButton(QPainter *painter,
     const QColor base = palette.color(isInMenu ? QPalette::Window : QPalette::Button);
     auto fill = KColorUtils::mix(base, accent, checked);
     if (mouseOver || sunken)
-        fill = KColorUtils::mix(fill, checked > 0.5 ? mark : foreground, sunken && StyleConfigData::sunkenEffect() ? 0.18 : 0.10);
+        fill = KColorUtils::mix(fill, checked > 0.5 ? mark : foreground, 0.10);
     const QColor edge = KColorUtils::mix(alphaColor(foreground, 0.19), accent, checked);
     renderWell(painter, frameRect, qMin(frameRect.width(), frameRect.height()) / 2, fill, edge);
 

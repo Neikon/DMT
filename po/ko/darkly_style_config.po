@@ -98,9 +98,6 @@ msgstr "선택 영역 컨트롤에 둥근 프레임 그리기"
 msgid "Draw shadow under toolbar"
 msgstr "도구 모음 아래에 그림자 그리기"
 
-msgid "Draw toolbar item separators"
-msgstr "도구 모음 항목 구분선 그리기"
-
 msgid "Draw widget shadow"
 msgstr "위젯 그림자 그리기"
 
@@ -109,9 +106,6 @@ msgstr "애니메이션 사용"
 
 msgid "Fancy margins"
 msgstr "넉넉한 여백"
-
-msgid "Float and sunken effect on checkboxes and radio buttons"
-msgstr "체크박스와 라디오 버튼에 돌출/함몰 효과 적용"
 
 msgid "Frames"
 msgstr "프레임"

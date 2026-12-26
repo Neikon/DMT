@@ -98,9 +98,6 @@ msgstr "为橡皮筋控件绘制圆角外框"
 msgid "Draw shadow under toolbar"
 msgstr "在工具栏下方绘制阴影"
 
-msgid "Draw toolbar item separators"
-msgstr "绘制工具栏项目分隔线"
-
 msgid "Draw widget shadow"
 msgstr "绘制部件阴影"
 
@@ -109,9 +106,6 @@ msgstr "启用动画"
 
 msgid "Fancy margins"
 msgstr "增大边距"
-
-msgid "Float and sunken effect on checkboxes and radio buttons"
-msgstr "复选框和单选按钮的浮起与凹陷效果"
 
 msgid "Frames"
 msgstr "外框"

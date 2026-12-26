@@ -98,9 +98,6 @@ msgstr "Abgerundeten Rahmen um das Auswahlrechteck zeichnen"
 msgid "Draw shadow under toolbar"
 msgstr "Schatten unter der Symbolleiste zeichnen"
 
-msgid "Draw toolbar item separators"
-msgstr "Trennlinien zwischen Symbolleisten-Elementen zeichnen"
-
 msgid "Draw widget shadow"
 msgstr "Widget-Schatten zeichnen"
 
@@ -109,9 +106,6 @@ msgstr "Animationen aktivieren"
 
 msgid "Fancy margins"
 msgstr "Größere Ränder"
-
-msgid "Float and sunken effect on checkboxes and radio buttons"
-msgstr "Schwebenden und versenkten Effekt bei Kontrollkästchen und Optionsfeldern verwenden"
 
 msgid "Frames"
 msgstr "Rahmen"
