@@ -1,0 +1,33 @@
+# DMT test galleries
+
+These standalone galleries exercise DMT in four test apps, with two modes for the Qt Quick app. Each window uses the toolkit's own controls and your session's theme and palette. The sample workspace does not write settings or project files.
+
+| Gallery | Command | What it exercises |
+| --- | --- | --- |
+| GTK 4 | `dmt-gallery-gtk` | GTK header bar, notebook, fields and popover menu |
+| GTK 4 + libadwaita | `dmt-gallery-gtk --adwaita` | Adwaita header bar, view switcher, preferences rows and alert dialog |
+| Qt Widgets | `dmt-gallery-widgets` | DMT widget primitives, toolbar, tabs, table and message box |
+| Qt Quick | `dmt-gallery-quick` | Qt Quick Controls, popups and modal dialog |
+| Kirigami | `dmt-gallery-quick --kirigami` | The same Quick controls in a Kirigami window, plus a responsive form and inline message |
+
+The **Options** menu and **Save workspace** dialog exercise popup and dialog rendering. Use the Qt Widgets gallery to check Veil around a separate modal window. Quick and Adwaita include dialogs drawn inside the app. Hover over **Pinned** to test a tooltip. The **History** tab has enough entries to exercise scrolling and selection. Leave a second window behind the gallery when checking transparency.
+
+The Qt Quick modes use KDE's `org.kde.desktop` style by default so they can both exercise the active widget style where the KDE bridge supports it. To compare with Qt Quick's Fusion style, launch the same gallery with `QT_QUICK_CONTROLS_STYLE=Fusion`. The app uses the configured system QStyle, which you can override for one run with `QT_STYLE_OVERRIDE=DMT` when DMT is installed.
+
+## Run locally
+
+Build the Qt apps with a C++ compiler, CMake and the Qt 6.8 or newer development modules for Widgets, Quick and Quick Controls. For the Quick apps, install the Qt Quick Controls and KDE desktop style QML modules. The Kirigami mode also needs the Kirigami QML module. The GTK app uses Python 3, PyGObject, GTK 4.10 or newer and, in Adwaita mode, libadwaita 1.5 or newer.
+
+From the DMT repository root:
+
+```sh
+cmake -S tools/gallery -B build-gallery -DCMAKE_BUILD_TYPE=Release
+cmake --build build-gallery
+./build-gallery/dmt-gallery-widgets
+./build-gallery/dmt-gallery-quick
+./build-gallery/dmt-gallery-quick --kirigami
+./tools/gallery/gtk.py
+./tools/gallery/gtk.py --adwaita
+```
+
+With a graphical session available, pass `--smoke` to open a window briefly and exit. To install the commands, run `cmake --install build-gallery --prefix "$HOME/.local"`. These tools build separately from the DMT theme and its RPM and DEB packages.
