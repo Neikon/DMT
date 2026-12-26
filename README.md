@@ -8,13 +8,13 @@ DMT is a KDE Plasma 6 theme and a maintained fork of Darkly. It brings Tokamak-i
 
 ## Install from a package
 
-Download the RPM for Fedora 45 (x86_64) or the DEB for Debian 13 (amd64) from [GitHub Releases](https://github.com/Neikon/DMT/releases). These are development prereleases. When both builds and their tests pass, pushes to `DMT-main` publish the packages for the head commit alongside `SHA256SUMS`.
+Download the RPM for Fedora 45 (x86_64) or the DEB for Debian 13 (amd64) from [GitHub Releases](https://github.com/Neikon/DMT/releases). DMT currently publishes development prereleases only. When both builds and their tests pass, pushes to `DMT-main` publish the packages for the head commit alongside `SHA256SUMS`.
 
 - Fedora desktop. Run `sudo dnf install ./dmt-*.rpm`.
 - Debian desktop. Run `sudo apt install ./dmt_*.deb`.
 - Bazzite. Run `sudo rpm-ostree install ./dmt-*.rpm` in the Bazzite session and reboot into the new deployment.
 
-If you already installed DMT from source, remove that copy first so Plasma loads the packaged plugins.
+If you already installed DMT from source, [uninstall that copy](#restore-and-uninstall) first so Plasma loads the packaged plugins.
 
 ## Build from source
 
@@ -101,17 +101,17 @@ The Fedora 45 and Debian 13 package jobs build DMT and run its tests. The DMT Da
 ## Branches and upstream
 
 - [`DMT-main`](https://github.com/Neikon/DMT/tree/DMT-main) is the default branch and the target for DMT contributions and package builds.
-- [`Darkly-mirror`](https://github.com/Neikon/DMT/tree/Darkly-mirror) tracks the original Darkly `main`. Update the mirror from Darkly and review upstream fixes separately before bringing them into DMT.
+- [`Darkly-mirror`](https://github.com/Neikon/DMT/tree/Darkly-mirror) tracks the original Darkly `main`. For DMT packages or source installs, use `DMT-main`. Update the mirror from Darkly and review upstream fixes separately before bringing them into DMT.
 
 The project moved from `Neikon/Darkly` to `Neikon/DMT`. For an older clone, use `https://github.com/Neikon/DMT.git` as its remote and switch to `DMT-main`.
 
 ## Credits and acknowledgements
 
-Thanks to the maintainers and contributors of the projects that made DMT possible or informed its design.
+Thanks to the maintainers and contributors whose code, design references, and tools helped shape DMT.
 
 - **[Darkly](https://github.com/Bali10050/Darkly)** is the upstream codebase. DMT retains its [license](COPYING) and [author credits](AUTHORS). Thanks to Bali10050 and the Darkly contributors for the code and fixes, and to KairikiFedora for translation updates.
 - **[KDE Plasma and KWin](https://kde.org/plasma-desktop/)** provide the desktop, theming, and compositor infrastructure that DMT builds on.
-- **[Tokamak](https://nicco.love/tokamak/design/)** is the main design inspiration for Pastel, Wells, Frost, Glaze, Veil, and motion. Thanks to **[tokamak-session](https://github.com/o-abuawad/tokamak-session)** for making the experimental session available as a reference.
+- **[Tokamak](https://nicco.love/tokamak/design/)** is the main design inspiration for Pastel, Wells, Frost, Glaze, Veil, and motion. Thanks to **[tokamak-session](https://github.com/o-abuawad/tokamak-session)** for making the experimental session available to study. DMT implements its own Veil and motion effects for KWin.
 - **[Material 3 Expressive](https://m3.material.io/blog/building-with-m3-expressive)** informed the tonal palettes and controls. DMT bundles **[Material Color Utilities](https://github.com/material-foundation/material-color-utilities)** for its Material 3 wallpaper palettes under the [bundled license](colors/material/LICENSE). **[KDE Material You Colors](https://github.com/luisbocanegra/kde-material-you-colors)** was a reference for wallpaper-driven palettes on Plasma.
 - **[Flowtunes](https://www.flowtunes.app/)** was a visual reference for softly shadowed controls and the floating panel. **[Blur my Shell](https://github.com/aunetx/blur-my-shell)** was a reference for tuning translucency and blur.
 - **[Better Blur DX](https://github.com/xarblu/kwin-effects-better-blur-dx)** provides optional per-window blur rules for apps that do not request background blur themselves.
