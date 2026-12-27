@@ -5797,7 +5797,8 @@ bool Style::drawIndicatorCheckBoxPrimitive(const QStyleOption *option, QPainter 
 
     // render
     //_helper->renderCheckBoxBackground( painter, rect, background, sunken );   // needed??
-    _helper->renderCheckBox(painter, rect, palette, false, sunken, mouseOver, checkBoxState, animation);
+    const qreal fillOpacity = isQtQuickControl(option, widget) ? StyleConfigData::qtButtonOpacity() / 100.0 : 1;
+    _helper->renderCheckBox(painter, rect, palette, false, sunken, mouseOver, checkBoxState, animation, fillOpacity);
     return true;
 }
 
@@ -5834,7 +5835,8 @@ bool Style::drawIndicatorRadioButtonPrimitive(const QStyleOption *option, QPaint
     // ) ); const QColor color( palette.color( QPalette::HighlightedText ) );
     // render
     //_helper->renderRadioButtonBackground( painter, rect, background, sunken );
-    _helper->renderRadioButton(painter, rect, palette, mouseOver, sunken, radioButtonState, false, animation);
+    const qreal fillOpacity = isQtQuickControl(option, widget) ? StyleConfigData::qtButtonOpacity() / 100.0 : 1;
+    _helper->renderRadioButton(painter, rect, palette, mouseOver, sunken, radioButtonState, false, animation, fillOpacity);
 
     return true;
 }
@@ -7112,10 +7114,11 @@ bool Style::drawProgressBarContentsControl(const QStyleOption *option, QPainter 
 }
 
 //___________________________________________________________________________________
-bool Style::drawProgressBarGrooveControl(const QStyleOption *option, QPainter *painter, const QWidget *) const
+bool Style::drawProgressBarGrooveControl(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
     const auto &palette(option->palette);
-    const auto color(_helper->alphaColor(palette.color(QPalette::WindowText), 0.3));
+    const qreal fillOpacity = isQtQuickControl(option, widget) ? StyleConfigData::qtButtonOpacity() / 100.0 : 1;
+    const auto color(_helper->alphaColor(palette.color(QPalette::WindowText), 0.3 * fillOpacity));
     _helper->renderProgressBarGroove(painter, option->rect.adjusted(1, 1, -1, -1), color);
     return true;
 }
@@ -8694,9 +8697,12 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
     // direction
     const bool horizontal(sliderOption->orientation == Qt::Horizontal);
 
+    const qreal fillOpacity = isQtQuickControl(option, widget) ? StyleConfigData::qtButtonOpacity() / 100.0 : 1;
+
     // tickmarks and groove must not be visible through a translucent handle
     const auto handleRect(subControlRect(CC_Slider, sliderOption, SC_SliderHandle, widget));
-    const auto handleColor((hasFocus || mouseOver) ? palette.color(QPalette::Highlight).lighter(105) : palette.color(QPalette::Button).lighter(110));
+    const auto handleColor = _helper->alphaColor((hasFocus || mouseOver) ? palette.color(QPalette::Highlight).lighter(105)
+                                                                        : palette.color(QPalette::Button).lighter(110), fillOpacity);
     QImage behindHandle;
     if (sliderOption->subControls & SC_SliderHandle && handleColor.alpha() < 255)
         behindHandle = _helper->copyPixels(painter, _helper->deviceRect(painter, handleRect));
@@ -8771,7 +8777,7 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
         auto grooveRect(subControlRect(CC_Slider, sliderOption, SC_SliderGroove, widget));
 
         // base color
-        const auto grooveColor(_helper->wellBackgroundColor(palette, true));
+        const auto grooveColor = _helper->alphaColor(_helper->wellBackgroundColor(palette, true), fillOpacity);
 
         if (!enabled)
             _helper->renderSliderGroove(painter, grooveRect, grooveColor);

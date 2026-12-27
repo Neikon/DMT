@@ -322,7 +322,8 @@ public:
                         bool sunken,
                         const bool mouseOver,
                         CheckBoxState state,
-                        qreal animation = AnimationData::OpacityInvalid) const;
+                        qreal animation = AnimationData::OpacityInvalid,
+                        qreal fillOpacity = 1) const;
 
     //* radio button
     void renderRadioButton(QPainter *,
@@ -332,7 +333,8 @@ public:
                            bool sunken,
                            RadioButtonState state,
                            const bool isInMenu,
-                           qreal animation = AnimationData::OpacityInvalid) const;
+                           qreal animation = AnimationData::OpacityInvalid,
+                           qreal fillOpacity = 1) const;
 
     //* slider groove
     void renderSliderGroove(QPainter *, const QRect &, const QColor &) const;
