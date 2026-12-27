@@ -5057,7 +5057,8 @@ bool Style::drawFrameGroupBoxPrimitive(const QStyleOption *option, QPainter *pai
 
     // normal frame
     const auto &palette(option->palette);
-    const auto background(capColorToWindowOpacity(_helper->wellBackgroundColor(palette, false), widget));
+    const auto uncappedBackground(_helper->wellBackgroundColor(palette, false));
+    const auto background(capColorToWindowOpacity(uncappedBackground, widget));
     // const State& state( option->state );
     // const bool mouseOver ( widget->property("HOVER").toBool() );  // can cause crashes
 
@@ -5070,7 +5071,8 @@ bool Style::drawFrameGroupBoxPrimitive(const QStyleOption *option, QPainter *pai
 
     painter->setClipRegion(option->rect);
     _helper->renderWell(painter, QRectF(option->rect).adjusted(3.5, 3.5, -3.5, -3.5), _helper->frameRadius(),
-                        background, _helper->alphaColor(palette.color(QPalette::WindowText), 0.12));
+                        background, _helper->alphaColor(palette.color(QPalette::WindowText), 0.12),
+                        background.alphaF() < uncappedBackground.alphaF());
 
     return true;
 }
@@ -5102,8 +5104,9 @@ bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *pa
 
     // define colors
     const auto &palette(option->palette);
-    const auto background(capColorToWindowOpacity(_helper->frameBackgroundColor(palette), widget));
-    _helper->renderTabWidgetFrame(painter, option->rect, background, AllCorners);
+    const auto uncappedBackground(_helper->frameBackgroundColor(palette));
+    const auto background(capColorToWindowOpacity(uncappedBackground, widget));
+    _helper->renderTabWidgetFrame(painter, option->rect, background, AllCorners, background.alphaF() < uncappedBackground.alphaF());
 
     return true;
 }
@@ -7289,12 +7292,6 @@ bool Style::drawShapedFrameControl(const QStyleOption *option, QPainter *painter
             // ComboBox popup frame
             drawFrameMenuPrimitive(option, painter, widget);
             return true;
-
-        } else {
-            // Let the parent style draw the panel (border included). Capping its
-            // fill here would drop the border and re-compose over the window
-            // background; scroll areas in the gallery go through PE_Frame.
-            break;
         }
     }
 

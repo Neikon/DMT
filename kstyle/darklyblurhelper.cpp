@@ -104,14 +104,15 @@ BlurHelper::BlurHelper(QObject *parent)
 //___________________________________________________________
 void BlurHelper::registerWidget(QWidget *widget, const bool isDolphin, const bool isKonsole)
 {
+    // set flags first: update() -> blurRegion() reads them for the first blur
+    _isDolphin = isDolphin;
+    _isKonsole = isKonsole;
+
     // install event filter
     addEventFilter(widget);
 
     // schedule shadow area repaint
     update(widget);
-
-    _isDolphin = isDolphin;
-    _isKonsole = isKonsole;
 }
 
 //___________________________________________________________

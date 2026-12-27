@@ -22,7 +22,6 @@ private:
 
 private Q_SLOTS:
     void initTestCase();
-    void cleanupTestCase();
     void init();
     void cleanup();
 
@@ -43,10 +42,6 @@ void StyleConfigTest::initTestCase()
     // Never touch the real dmtrc: XDG_CONFIG_HOME alone isolates KConfig.
     // QStandardPaths test mode would additionally redirect to shared ~/.qttest.
     qputenv("XDG_CONFIG_HOME", m_tempDir.filePath(QStringLiteral("config")).toLocal8Bit());
-}
-
-void StyleConfigTest::cleanupTestCase()
-{
 }
 
 void StyleConfigTest::init()
