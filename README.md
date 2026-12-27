@@ -106,6 +106,10 @@ read-only `dmtrc` grant is what lets it read your host settings:
 flatpak run --env=QT_STYLE_OVERRIDE=DMT --filesystem=xdg-config/dmtrc:ro APP_ID
 ```
 
+For a Qt Quick or Kirigami app that tries to load a QML style named `DMT`,
+also pass `--env=QT_QUICK_CONTROLS_STYLE=org.kde.desktop`. This selects KDE’s
+Qt Quick style, which delegates supported controls to the DMT widget plugin.
+
 Create your settings natively first (DMT Settings writes `dmtrc`); the grant
 only exposes a file that already exists. Without the grant, the app uses its
 own per-app `dmtrc` (see [Flatpak apps and DMT settings](#flatpak-apps-and-dmt-settings)).

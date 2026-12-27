@@ -30,8 +30,8 @@ failed=0
 check "Native GTK 4" "$gtk_expected" "$native/dmt-gallery-gtk" || failed=1
 check "Native GTK 4 + libadwaita" "$gtk_expected" "$native/dmt-gallery-gtk" --adwaita || failed=1
 check "Native Qt Widgets" "$qt_expected" env QT_STYLE_OVERRIDE=DMT "$native/dmt-gallery-widgets" || failed=1
-check "Native Qt Quick" "$qt_expected" env QT_STYLE_OVERRIDE=DMT "$native/dmt-gallery-quick" || failed=1
-check "Native Kirigami" "$qt_expected" env QT_STYLE_OVERRIDE=DMT "$native/dmt-gallery-quick" --kirigami || failed=1
+check "Native Qt Quick" "$qt_expected" env QT_STYLE_OVERRIDE=DMT QT_QUICK_CONTROLS_STYLE=org.kde.desktop "$native/dmt-gallery-quick" || failed=1
+check "Native Kirigami" "$qt_expected" env QT_STYLE_OVERRIDE=DMT QT_QUICK_CONTROLS_STYLE=org.kde.desktop "$native/dmt-gallery-quick" --kirigami || failed=1
 
 for variant in Gtk4 Adwaita Widgets Quick Kirigami; do
     id="$id_prefix.$variant"
@@ -43,8 +43,11 @@ for variant in Gtk4 Adwaita Widgets Quick Kirigami; do
     fi
     if [[ "$variant" == Gtk4 || "$variant" == Adwaita ]]; then
         check "$id" "$gtk_expected" flatpak run --env=GDK_BACKEND=wayland "$id" || failed=1
-    else
+    elif [[ "$variant" == Widgets ]]; then
         check "$id" "$qt_expected" flatpak run --env=QT_QPA_PLATFORM=wayland --env=QT_STYLE_OVERRIDE=DMT "$id" || failed=1
+    else
+        check "$id" "$qt_expected" flatpak run --env=QT_QPA_PLATFORM=wayland \
+            --env=QT_STYLE_OVERRIDE=DMT --env=QT_QUICK_CONTROLS_STYLE=org.kde.desktop "$id" || failed=1
     fi
 done
 
