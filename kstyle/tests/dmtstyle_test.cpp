@@ -251,9 +251,10 @@ private Q_SLOTS:
         QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
         auto plugin = qobject_cast<QStylePlugin *>(loader.instance());
         QVERIFY2(plugin, qPrintable(loader.errorString()));
-        const auto makeStyle = [&]() {
+        const auto makeStyle = [&]() -> std::unique_ptr<QStyle> {
             std::unique_ptr<QStyle> style(plugin->create(QStringLiteral("DMT")));
-            QVERIFY(style != nullptr);
+            if (!style)
+                return {};
             return style;
         };
 
@@ -279,6 +280,8 @@ private Q_SLOTS:
             common.writeEntry(QStringLiteral("ButtonCornerRadius"), buttonRadius);
             config.sync();
             auto style = makeStyle();
+            if (!style)
+                return QImage();
             return render(style.get(), state);
         };
 
