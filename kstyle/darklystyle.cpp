@@ -4774,7 +4774,7 @@ bool Style::drawFramePrimitive(const QStyleOption *option, QPainter *painter, co
     const auto &rect(option->rect);
 
     // from kvantum
-    if (_isDolphin) {
+    if (_isDolphin && widget) {
         if (QWidget *pw = widget->parentWidget()) {
             if (StyleConfigData::dolphinViewOpacity() < 100
                 // not renaming area
@@ -4858,8 +4858,10 @@ bool Style::drawFramePrimitive(const QStyleOption *option, QPainter *painter, co
 
         }*/
 
-        const auto background = translucentView ? qtItemViewBackground(viewport)
+        auto background = translucentView ? qtItemViewBackground(viewport)
             : palette.color(isTitleWidget ? widget->backgroundRole() : QPalette::Base);
+        if (isQtQuickControl(option, widget) && option->styleObject->property("elementType").toString() == QStringLiteral("frame"))
+            background = _helper->alphaColor(background, StyleConfigData::qtItemViewOpacity() / 100.0);
         _helper->renderFrame(painter, rect, background, enabled, widget && widget->isWindow(), translucentView);
 
         if (scrollArea)
@@ -5597,7 +5599,8 @@ bool Style::drawPanelItemViewRowPrimitive(const QStyleOption *option, QPainter *
         return false;
 
     const bool roundedSelection = item->showDecorationSelected && (item->state & State_Selected) && qobject_cast<const QTableView *>(widget);
-    const int fillOpacity = qtItemViewFillOpacity(qobject_cast<const QAbstractItemView *>(widget));
+    const int fillOpacity = (item->features & QStyleOptionViewItem::Alternate) && isQtQuickControl(option, widget)
+        ? StyleConfigData::qtItemViewOpacity() : qtItemViewFillOpacity(qobject_cast<const QAbstractItemView *>(widget));
     const bool translucentAlternate = (item->features & QStyleOptionViewItem::Alternate) && fillOpacity < 100;
     if (!roundedSelection && !translucentAlternate)
         return false;
@@ -7492,7 +7495,8 @@ bool Style::drawHeaderSectionControl(const QStyleOption *option, QPainter *paint
     else
         color = normal;
 
-    const int fillOpacity = qtHeaderFillOpacity(widget);
+    const int fillOpacity = isQtQuickControl(option, widget) && option->styleObject->property("elementType").toString() == QStringLiteral("header")
+        ? StyleConfigData::qtItemViewOpacity() : qtHeaderFillOpacity(widget);
     color = _helper->alphaColor(color, fillOpacity / 100.0);
     const auto compositionMode = painter->compositionMode();
     // Replace the opaque backing that QHeaderView can paint behind its sections.
