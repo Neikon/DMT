@@ -1110,7 +1110,9 @@ bool Style::isTranslucentWindow(const QWidget *widget) const
 
     // register blur is required even in konsole
     const bool frostDialog = qobject_cast<const QDialog *>(widget) && StyleConfigData::menuOpacity() < 100;
-    if (!frostDialog && !_helper->shouldWindowHaveAlpha(widget->palette(), _isDolphin) && !_isBarsOpaque)
+    // main Qt::Window windows only; dialogs keep their MenuOpacity route
+    const bool qtWindowOpacity = widget->windowType() == Qt::Window && StyleConfigData::qtWindowOpacity() < 100;
+    if (!frostDialog && !qtWindowOpacity && !_helper->shouldWindowHaveAlpha(widget->palette(), _isDolphin) && !_isBarsOpaque)
         return false;
 
     if (qobject_cast<const QMenu *>(widget) || qobject_cast<const QLabel *>(widget) // a floating label, as in Filelight
@@ -1234,6 +1236,8 @@ void Style::renderWindowBackground(QWidget *widget, const QRegion &region) const
         auto color = brush.color();
         if (qobject_cast<QDialog *>(widget) && !widget->isFullScreen())
             color.setAlphaF(qMin(color.alphaF(), StyleConfigData::menuOpacity() / 100.0));
+        else if (widget->windowType() == Qt::Window)
+            color.setAlphaF(qMin(color.alphaF(), Darkly::effectiveOpacity(StyleConfigData::qtWindowOpacity(), widget) / 100.0));
         painter.fillRect(widget->rect(), color);
 
     } else if (brush.style() == Qt::SolidPattern && brush.color().alpha() < 255 && !widget->testAttribute(Qt::WA_NoSystemBackground)
