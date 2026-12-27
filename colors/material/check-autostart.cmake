@@ -1,0 +1,5 @@
+file(READ "${GENERATED_DESKTOP_FILE}" contents)
+string(FIND "${contents}" "Exec=\"${EXPECTED_EXECUTABLE}\" --watch" position)
+if(position EQUAL -1)
+    message(FATAL_ERROR "Autostart Exec is not the quoted absolute installed helper: ${EXPECTED_EXECUTABLE}")
+endif()
