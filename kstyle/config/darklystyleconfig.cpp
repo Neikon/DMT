@@ -74,6 +74,7 @@ StyleConfig::StyleConfig(QWidget *parent)
     : QWidget(parent)
 {
     setupUi(this);
+    _buttonCornerRadius->setSpecialValueText(i18n("auto"));
 
     // Hide translucent Dolphin selection option if running on Dolphin older than 26.08
     bool showDolphinSelectionOption = false;
@@ -179,6 +180,7 @@ StyleConfig::StyleConfig(QWidget *parent)
 
     connect(_tabBarAltStyle, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_cornerRadius, SIGNAL(valueChanged(int)), SLOT(updateChanged()));
+    connect(_buttonCornerRadius, SIGNAL(valueChanged(int)), SLOT(updateChanged()));
     connect(_tabUseHighlightColor, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_tabUseBrighterCloseIcon, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_disableDolphinUrlNavigatorBackground, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
@@ -236,6 +238,7 @@ void StyleConfig::save()
     StyleConfigData::setTabBGColor(_tabBGColor->color());
     StyleConfigData::setTabBarAltStyle(_tabBarAltStyle->isChecked());
     StyleConfigData::setCornerRadius(_cornerRadius->value());
+    StyleConfigData::setButtonCornerRadius(_buttonCornerRadius->value());
     StyleConfigData::setTabUseHighlightColor(_tabUseHighlightColor->isChecked());
     StyleConfigData::setTabUseBrighterCloseIcon(_tabUseBrighterCloseIcon->isChecked());
     StyleConfigData::setDisableDolphinUrlNavigatorBackground(_disableDolphinUrlNavigatorBackground->isChecked());
@@ -454,6 +457,8 @@ void StyleConfig::updateChanged()
         modified = true;
     else if (_cornerRadius->value() != StyleConfigData::cornerRadius())
         modified = true;
+    else if (_buttonCornerRadius->value() != StyleConfigData::buttonCornerRadius())
+        modified = true;
     else if (_tabBGColor->color() != StyleConfigData::tabBGColor())
         modified = true;
     else if (_tabUseHighlightColor->isChecked() != StyleConfigData::tabUseHighlightColor())
@@ -634,6 +639,7 @@ void StyleConfig::load()
     _tabBarAltStyle->setChecked(StyleConfigData::tabBarAltStyle());
     _tabBGColor->setColor(StyleConfigData::tabBGColor());
     _cornerRadius->setValue(StyleConfigData::cornerRadius());
+    _buttonCornerRadius->setValue(StyleConfigData::buttonCornerRadius());
     _tabUseHighlightColor->setChecked(StyleConfigData::tabUseHighlightColor());
     _tabUseBrighterCloseIcon->setChecked(StyleConfigData::tabUseBrighterCloseIcon());
     _disableDolphinUrlNavigatorBackground->setChecked(StyleConfigData::disableDolphinUrlNavigatorBackground());

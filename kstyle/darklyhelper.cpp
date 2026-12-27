@@ -1076,7 +1076,7 @@ void Helper::renderButtonFrame(QPainter *painter,
     if (shape.isEmpty())
         return;
 
-    const qreal radius = qMin(shape.width(), shape.height()) / 2;
+    const qreal radius = buttonRadius(shape);
     const auto text = palette.color(QPalette::ButtonText);
     const auto ink = hasFocus ? palette.color(QPalette::HighlightedText) : text;
     const auto edge = hasFocus ? focusColor(palette) : alphaColor(text, 0.18);
@@ -1103,7 +1103,7 @@ void Helper::renderButtonFrame(QPainter *painter,
         light.setColorAt(1, alphaColor(ink, 0));
         painter->setPen(Qt::NoPen);
         painter->setBrush(light);
-        painter->drawRoundedRect(shape.adjusted(1, 1, -1, -1), radius - 1, radius - 1);
+        painter->drawRoundedRect(shape.adjusted(1, 1, -1, -1), qMax<qreal>(0, radius - 1), qMax<qreal>(0, radius - 1));
     }
 }
 
@@ -1118,7 +1118,7 @@ void Helper::renderToolButtonFrame(QPainter *painter, const QRect &rect, const Q
     painter->setRenderHints(QPainter::Antialiasing);
 
     const QRectF baseRect(rect.adjusted(1, 1, -1, -1));
-    const qreal radius = qMin(baseRect.width(), baseRect.height()) / 2;
+    const qreal radius = buttonRadius(baseRect);
     const QColor ink = QApplication::palette().color(QPalette::ButtonText);
     renderWell(painter, baseRect, radius, sunken ? KColorUtils::mix(color, ink, 0.08) : color, alphaColor(ink, 0.15));
 }
