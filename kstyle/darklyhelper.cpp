@@ -31,14 +31,6 @@
 #include <QPainter>
 #include <QtMath>
 
-#if __has_include(<KX11Extras>)
-#include <KX11Extras>
-#endif
-
-#if DARKLY_HAVE_X11
-#include <QX11Info>
-#endif
-
 #include <QDialog>
 #include <algorithm>
 
@@ -1735,17 +1727,6 @@ void Helper::renderTransparentArea(QPainter *painter, const QRect &rect) const
 }
 
 //______________________________________________________________________________
-bool Helper::isX11()
-{
-#if DARKLY_HAVE_X11
-    static const bool s_isX11 = KWindowSystem::isPlatformX11();
-    return s_isX11;
-#endif
-
-    return false;
-}
-
-//______________________________________________________________________________
 bool Helper::isWayland()
 {
     static const bool s_isWayland = KWindowSystem::isPlatformWayland();
@@ -1823,16 +1804,6 @@ QPainterPath Helper::roundedPath(const QRectF &rect, Corners corners, qreal radi
 //________________________________________________________________________________________________________
 bool Helper::compositingActive() const
 {
-#if DARKLY_HAVE_X11
-    if (isX11()) {
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-        return KWindowSystem::compositingActive();
-#elif __has_include(<KX11Extras>)
-        return KX11Extras::compositingActive();
-#endif
-    }
-#endif
-
     return true;
 }
 

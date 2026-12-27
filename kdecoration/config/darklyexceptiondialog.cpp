@@ -24,12 +24,8 @@
 //////////////////////////////////////////////////////////////////////////////
 
 #include "darklyexceptiondialog.h"
-#include "config-darkly.h"
-#include "darklydetectwidget.h"
 
-#if DARKLY_HAVE_X11
-#include <QX11Info>
-#endif
+#include <QPushButton>
 
 namespace Darkly
 {
@@ -45,9 +41,6 @@ ExceptionDialog::ExceptionDialog(QWidget *parent)
     // store checkboxes from ui into list
     m_checkboxes.insert(BorderSize, m_ui.borderSizeCheckBox);
 
-    // detect window properties
-    connect(m_ui.detectDialogButton, &QAbstractButton::clicked, this, &ExceptionDialog::selectWindowProperties);
-
     // connections
     connect(m_ui.exceptionType, SIGNAL(currentIndexChanged(int)), SLOT(updateChanged()));
     connect(m_ui.exceptionEditor, &QLineEdit::textChanged, this, &ExceptionDialog::updateChanged);
@@ -58,14 +51,6 @@ ExceptionDialog::ExceptionDialog(QWidget *parent)
     }
 
     connect(m_ui.hideTitleBar, &QAbstractButton::clicked, this, &ExceptionDialog::updateChanged);
-
-// hide detection dialog on non X11 platforms
-#if DARKLY_HAVE_X11
-    if (!QX11Info::isPlatformX11())
-        m_ui.detectDialogButton->hide();
-#else
-    m_ui.detectDialogButton->hide();
-#endif
 }
 
 //___________________________________________
@@ -132,44 +117,4 @@ void ExceptionDialog::updateChanged()
 
     setChanged(modified);
 }
-
-//___________________________________________
-void ExceptionDialog::selectWindowProperties()
-{
-    // create widget
-    if (!m_detectDialog) {
-        m_detectDialog = new DetectDialog(this);
-        connect(m_detectDialog, &DetectDialog::detectionDone, this, &ExceptionDialog::readWindowProperties);
-    }
-
-    m_detectDialog->detect(0);
-}
-
-//___________________________________________
-void ExceptionDialog::readWindowProperties(bool valid)
-{
-    Q_CHECK_PTR(m_detectDialog);
-    if (valid) {
-        // type
-        m_ui.exceptionType->setCurrentIndex(m_detectDialog->exceptionType());
-
-        // window info
-        const KWindowInfo &info(m_detectDialog->windowInfo());
-
-        switch (m_detectDialog->exceptionType()) {
-        default:
-        case InternalSettings::ExceptionWindowClassName:
-            m_ui.exceptionEditor->setText(QString::fromUtf8(info.windowClassClass()));
-            break;
-
-        case InternalSettings::ExceptionWindowTitle:
-            m_ui.exceptionEditor->setText(info.name());
-            break;
-        }
-    }
-
-    delete m_detectDialog;
-    m_detectDialog = nullptr;
-}
-
 }

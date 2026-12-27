@@ -3,7 +3,6 @@
 set(darklydecoration_config_SRCS
   ../darklyexceptionlist.cpp
     darklyconfigwidget.cpp
-    darklydetectwidget.cpp
     darklyexceptiondialog.cpp
     darklyexceptionlistwidget.cpp
     darklyexceptionmodel.cpp
@@ -11,7 +10,6 @@ set(darklydecoration_config_SRCS
 )
 ki18n_wrap_ui(darklydecoration_config_SRCS
     ui/darklyconfigurationui.ui
-    ui/darklydetectwidget.ui
     ui/darklyexceptiondialog.ui
     ui/darklyexceptionlistwidget.ui
 )

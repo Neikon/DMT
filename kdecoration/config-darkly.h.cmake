@@ -22,7 +22,4 @@
 #ifndef config_darkly_h
 #define config_darkly_h
 
-/* Define to 1 if XCB libraries are found */
-#cmakedefine01 DARKLY_HAVE_X11
-
 #endif
