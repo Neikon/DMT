@@ -64,21 +64,21 @@ notebook > stack:not(:only-child) {
 }
 
 notebook > header {
-  background-color: @dmt_header_bg;
+  background-color: alpha(@dmt_header_bg, @DMT_TAB_ALPHA@);
   border-color: alpha(@theme_fg_color, 0.18);
 }
 
 notebook > header > tabs > tab:hover {
-  background-color: alpha(@theme_fg_color, 0.08);
+  background-color: alpha(alpha(@theme_fg_color, 0.08), @DMT_TAB_ALPHA@);
 }
 
-notebook > header.top > tabs > tab:hover { box-shadow: inset 0 -4px alpha(@theme_fg_color, 0.18); }
-notebook > header.bottom > tabs > tab:hover { box-shadow: inset 0 4px alpha(@theme_fg_color, 0.18); }
+notebook > header.top > tabs > tab:hover { box-shadow: inset 0 -4px alpha(alpha(@theme_fg_color, 0.18), @DMT_TAB_ALPHA@); }
+notebook > header.bottom > tabs > tab:hover { box-shadow: inset 0 4px alpha(alpha(@theme_fg_color, 0.18), @DMT_TAB_ALPHA@); }
 notebook > header.left > tabs > tab:hover { box-shadow: inset -4px 0 alpha(@theme_fg_color, 0.18); }
 notebook > header.right > tabs > tab:hover { box-shadow: inset 4px 0 alpha(@theme_fg_color, 0.18); }
 
-notebook > header.top > tabs > tab:checked { box-shadow: inset 0 -4px @theme_selected_bg_color_breeze; }
-notebook > header.bottom > tabs > tab:checked { box-shadow: inset 0 4px @theme_selected_bg_color_breeze; }
+notebook > header.top > tabs > tab:checked { box-shadow: inset 0 -4px alpha(@theme_selected_bg_color_breeze, @DMT_TAB_ALPHA@); }
+notebook > header.bottom > tabs > tab:checked { box-shadow: inset 0 4px alpha(@theme_selected_bg_color_breeze, @DMT_TAB_ALPHA@); }
 notebook > header.left > tabs > tab:checked { box-shadow: inset -4px 0 @theme_selected_bg_color_breeze; }
 notebook > header.right > tabs > tab:checked { box-shadow: inset 4px 0 @theme_selected_bg_color_breeze; }
 
@@ -90,7 +90,7 @@ scale:focus:focus-visible > trough, scale > trough > slider {
 }
 
 progressbar > trough:not(:disabled), scale > trough:not(:disabled), scale > trough > fill:not(:disabled) {
-  background-color: alpha(@theme_fg_color, 0.08);
+  background-color: alpha(alpha(@theme_fg_color, 0.08), @DMT_BUTTON_ALPHA@);
   border-color: alpha(@theme_fg_color, 0.18);
 }
 
@@ -122,27 +122,28 @@ progressbar:not(:disabled) > text {
 }
 
 scale > trough > slider:not(:disabled) {
-  background-color: @theme_fg_color;
+  background-color: alpha(@theme_fg_color, @DMT_BUTTON_ALPHA@);
 }
 
 check:checked, radio:checked, check:indeterminate, radio:indeterminate {
-  background-color: @theme_selected_bg_color_breeze;
+  background-color: alpha(@theme_selected_bg_color_breeze, @DMT_BUTTON_ALPHA@);
   background-image: none;
   border-color: shade(@theme_selected_bg_color_breeze, 0.7);
+  color: @DMT_BUTTON_ACCENT_FG@;
 }
 
 check:checked:hover, radio:checked:hover, check:indeterminate:hover, radio:indeterminate:hover {
-  background-color: shade(@theme_selected_bg_color_breeze, 0.9);
+  background-color: alpha(shade(@theme_selected_bg_color_breeze, 0.9), @DMT_BUTTON_ALPHA@);
   background-image: none;
 }
 
 check:checked:active, radio:checked:active, check:indeterminate:active, radio:indeterminate:active {
-  background-color: shade(@theme_selected_bg_color_breeze, 0.85);
+  background-color: alpha(shade(@theme_selected_bg_color_breeze, 0.85), @DMT_BUTTON_ALPHA@);
   background-image: none;
 }
 
 check:checked:disabled, radio:checked:disabled, check:indeterminate:disabled, radio:indeterminate:disabled {
-  background-color: @insensitive_selected_bg_color_breeze;
+  background-color: alpha(@insensitive_selected_bg_color_breeze, @DMT_BUTTON_ALPHA@);
   background-image: none;
   border-color: alpha(@theme_fg_color, 0.18);
   color: @insensitive_selected_fg_color_breeze;
@@ -163,12 +164,12 @@ switch:checked:disabled, switch:checked:disabled > slider {
 /* Spinbuttons paint on the widget (horizontal) or its text child (vertical);
    common.css only covers entry, so the stock grey/white base leaked through. */
 spinbutton:not(.vertical), spinbutton.vertical > text {
-  background-color: @theme_base_color;
+  background-color: alpha(@theme_base_color, @DMT_INPUT_ALPHA@);
   color: @theme_text_color;
 }
 
 spinbutton:disabled:not(.vertical), spinbutton.vertical > text:disabled {
-  background-color: @insensitive_base_color_breeze;
+  background-color: alpha(@insensitive_base_color_breeze, @DMT_INPUT_ALPHA@);
   color: @insensitive_base_fg_color_breeze;
 }
 
@@ -179,16 +180,16 @@ spinbutton:focus-within:not(.vertical), spinbutton.vertical > text:focus-within 
 spinbutton:not(.vertical) > text > selection,
 spinbutton.vertical > text > selection, spinbutton.vertical > text > text > selection,
 entry > text > selection {
-  background-color: @theme_selected_bg_color_breeze;
-  color: @theme_selected_fg_color_breeze;
+  background-color: alpha(@theme_selected_bg_color_breeze, @DMT_SELECTION_ALPHA@);
+  color: @DMT_SELECTION_FG@;
 }
 
 spinbutton:not(.vertical) > text > selection:focus-within,
 spinbutton.vertical > text > selection:focus-within,
 spinbutton.vertical > text > text > selection:focus-within,
 entry > text > selection:focus-within {
-  background-color: @theme_selected_bg_color_breeze;
-  color: @theme_selected_fg_color_breeze;
+  background-color: alpha(@theme_selected_bg_color_breeze, @DMT_SELECTION_ALPHA@);
+  color: @DMT_SELECTION_FG@;
 }
 
 /* Adw rows integrate their spinbutton and combo label into the row surface;
@@ -205,4 +206,46 @@ row.combo listview.inline, row.combo listview.inline:disabled {
   border: none;
   box-shadow: none;
   color: inherit;
+}
+
+/* Button-shaped selectors use the field opacity rather than the button opacity. */
+dropdown > button.toggle {
+  background-color: alpha(mix(@theme_bg_color, @theme_fg_color, 0.08), @DMT_INPUT_ALPHA@);
+}
+
+dropdown > button.toggle:hover:not(:disabled) {
+  background-color: alpha(mix(@theme_bg_color, @theme_selected_bg_color, 0.21), @DMT_INPUT_ALPHA@);
+}
+
+headerbar button.image-button:not(.flat), headerbar menubutton > button:not(.flat) {
+  background-color: alpha(mix(@theme_bg_color, @theme_fg_color, 0.08), @DMT_BUTTON_ALPHA@);
+  background-image: none;
+}
+
+headerbar, .titlebar {
+  border-color: alpha(alpha(@theme_fg_color, 0.18), @DMT_HEADER_ALPHA@);
+  box-shadow: none;
+}
+
+frame, frame > border {
+  border-color: alpha(alpha(@theme_fg_color, 0.18), @DMT_CARD_ALPHA@);
+}
+
+list.boxed-list {
+  background-color: transparent;
+}
+
+list.boxed-list > row {
+  background-color: @dmt_card_bg;
+  border-color: alpha(alpha(@theme_fg_color, 0.18), @DMT_CARD_ALPHA@);
+  color: @card_fg_color;
+}
+
+list.boxed-list > row:hover:not(:selected) {
+  background-color: alpha(mix(@theme_button_background_normal_breeze, @theme_fg_color, 0.08), @DMT_CARD_ALPHA@);
+}
+
+list.boxed-list > row:selected {
+  background-color: alpha(@theme_selected_bg_color_breeze, @DMT_SELECTION_ALPHA@);
+  color: @DMT_SELECTION_FG@;
 }

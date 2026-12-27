@@ -23,7 +23,7 @@ headerbar:backdrop, .titlebar:backdrop {
 }
 
 entry, textview text {
-  background-color: @theme_base_color;
+  background-color: alpha(@theme_base_color, @DMT_INPUT_ALPHA@);
   color: @theme_text_color;
 }
 
@@ -32,14 +32,19 @@ entry, textview text {
   color: @theme_text_color;
 }
 
-entry:disabled, .view:disabled, textview:disabled text {
+entry:disabled, textview:disabled text {
+  background-color: alpha(@insensitive_base_color_breeze, @DMT_INPUT_ALPHA@);
+  color: @insensitive_base_fg_color_breeze;
+}
+
+.view:disabled {
   background-color: @insensitive_base_color_breeze;
   color: @insensitive_base_fg_color_breeze;
 }
 
 entry selection, textview text selection, .view:selected, row:selected {
-  background-color: @theme_selected_bg_color;
-  color: @theme_selected_fg_color;
+  background-color: alpha(@theme_selected_bg_color, @DMT_SELECTION_ALPHA@);
+  color: @DMT_SELECTION_FG@;
 }
 
 button:not(.flat):not(.image-button), entry, spinbutton, switch, checkbutton check,
@@ -68,11 +73,11 @@ entry, spinbutton {
 }
 
 button:not(.flat):not(.image-button):not(.suggested-action):not(.destructive-action) {
-  background-color: mix(@theme_bg_color, @theme_fg_color, 0.08);
+  background-color: alpha(mix(@theme_bg_color, @theme_fg_color, 0.08), @DMT_BUTTON_ALPHA@);
 }
 
 button:not(.flat):not(.image-button):not(.suggested-action):not(.destructive-action):hover:not(:disabled) {
-  background-color: mix(@theme_bg_color, @theme_selected_bg_color, 0.21);
+  background-color: alpha(mix(@theme_bg_color, @theme_selected_bg_color, 0.21), @DMT_BUTTON_ALPHA@);
   border-color: alpha(@theme_selected_bg_color, 0.50);
 }
 
@@ -82,18 +87,18 @@ button:focus, switch:focus, checkbutton:focus check, checkbutton:focus radio {
 
 button.suggested-action, switch:checked, checkbutton check:checked, checkbutton radio:checked,
 scale highlight, progressbar progress {
-  background-color: @theme_selected_bg_color_breeze;
+  background-color: alpha(@theme_selected_bg_color_breeze, @DMT_BUTTON_ALPHA@);
   background-image: none;
-  color: @theme_selected_fg_color_breeze;
+  color: @DMT_BUTTON_ACCENT_FG@;
 }
 
 button.suggested-action:hover:not(:disabled), switch:checked:hover:not(:disabled) {
-  background-color: @theme_hovering_selected_bg_color_breeze;
+  background-color: alpha(@theme_hovering_selected_bg_color_breeze, @DMT_BUTTON_ALPHA@);
 }
 
 button.suggested-action:disabled, switch:checked:disabled, checkbutton:disabled check:checked,
 checkbutton:disabled radio:checked {
-  background-color: @insensitive_selected_bg_color_breeze;
+  background-color: alpha(@insensitive_selected_bg_color_breeze, @DMT_BUTTON_ALPHA@);
   color: @insensitive_selected_fg_color_breeze;
 }
 
