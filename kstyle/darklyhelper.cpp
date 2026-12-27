@@ -1363,7 +1363,8 @@ void Helper::renderCheckBox(QPainter *painter,
                             bool sunken,
                             const bool mouseOver,
                             CheckBoxState state,
-                            qreal animation) const
+                            qreal animation,
+                            qreal fillOpacity) const
 {
     QRectF frameRect = QRectF(rect).adjusted(2.5, 2.5, -2.5, -2.5);
     if (frameRect.isEmpty())
@@ -1378,7 +1379,7 @@ void Helper::renderCheckBox(QPainter *painter,
     if (mouseOver || sunken)
         fill = KColorUtils::mix(fill, checked > 0.5 ? mark : foreground, 0.10);
     const QColor edge = KColorUtils::mix(alphaColor(foreground, 0.19), accent, checked);
-    renderWell(painter, frameRect, frameRect.height() * 0.30, fill, edge);
+    renderWell(painter, frameRect, frameRect.height() * 0.30, alphaColor(fill, fillOpacity), edge);
 
     if (checked <= 0)
         return;
@@ -1409,7 +1410,8 @@ void Helper::renderRadioButton(QPainter *painter,
                                bool sunken,
                                RadioButtonState state,
                                const bool isInMenu,
-                               qreal animation) const
+                               qreal animation,
+                               qreal fillOpacity) const
 {
     const QRectF frameRect = QRectF(rect).adjusted(2.5, 2.5, -2.5, -2.5);
     if (frameRect.isEmpty())
@@ -1424,7 +1426,7 @@ void Helper::renderRadioButton(QPainter *painter,
     if (mouseOver || sunken)
         fill = KColorUtils::mix(fill, checked > 0.5 ? mark : foreground, 0.10);
     const QColor edge = KColorUtils::mix(alphaColor(foreground, 0.19), accent, checked);
-    renderWell(painter, frameRect, qMin(frameRect.width(), frameRect.height()) / 2, fill, edge);
+    renderWell(painter, frameRect, qMin(frameRect.width(), frameRect.height()) / 2, alphaColor(fill, fillOpacity), edge);
 
     if (checked > 0) {
         painter->setPen(Qt::NoPen);

@@ -8,6 +8,9 @@ import QtQml
 QtObject {
     readonly property real window: ready ? fraction("QtWindowOpacity", 100) : 1
     readonly property real menu: ready ? fraction("MenuOpacity", 90) : 1
+    readonly property real toolbar: ready ? fraction("ToolBarOpacity", 100) : 1
+    readonly property real views: ready ? fraction("QtItemViewOpacity", 100) : 1
+    readonly property real buttons: ready ? fraction("QtButtonOpacity", 100) : 1
     property bool ready: false
 
     Component.onCompleted: ready = true

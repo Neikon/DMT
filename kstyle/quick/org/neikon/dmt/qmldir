@@ -8,3 +8,6 @@ Dialog 1.0 Dialog.qml
 Menu 1.0 Menu.qml
 Popup 1.0 Popup.qml
 ComboBox 1.0 ComboBox.qml
+ToolBar 1.0 ToolBar.qml
+GroupBox 1.0 GroupBox.qml
+Switch 1.0 Switch.qml
