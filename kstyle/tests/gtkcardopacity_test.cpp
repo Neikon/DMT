@@ -1,117 +1,120 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /*
- * Unit tests for GtkCardOpacity configuration
- *
- * Tests the setting that controls opacity of GTK4/libadwaita
- * cards and grouped rows (the card_bg_color surface).
+ * Regression check for GtkCardOpacity: applyGtkPalette() must generate
+ * dmt_card_bg with the card alpha (and only that alpha), and
+ * refreshGtkPalette() must default a pre-existing config without the
+ * key to opaque. Runs entirely in a temp XDG_CONFIG_HOME.
  */
 
 #include <QTest>
 #include <QTemporaryDir>
-#include <QStandardPaths>
+#include <QDir>
+#include <QFile>
 
-#include "darklystyleconfigdata.h"
+#include "gtkpalette.h"
 
 class GtkCardOpacityTest : public QObject
 {
     Q_OBJECT
 
 private:
-    QTemporaryDir m_tempDir;
+    QTemporaryDir m_configDir;
+
+    void seedGtkCss();
+    QString readGtkCss(int version);
+    void writeDmtrc(const QByteArray &body);
 
 private Q_SLOTS:
     void initTestCase();
     void cleanupTestCase();
     void init();
 
-    void testDefaultValue();
-    void testSetAndGetValue();
-    void testBoundaryValues();
-    void testPersistence();
-    void testIndependentFromOtherGtkOpacities();
+    void testCardAlphaGenerated();
+    void testLegacyConfigDefaultsToOpaque();
+    void testDisableRestoresPrefix();
 };
 
 void GtkCardOpacityTest::initTestCase()
 {
-    QVERIFY(m_tempDir.isValid());
-    QStandardPaths::setTestModeEnabled(true);
+    QVERIFY(m_configDir.isValid());
+    qputenv("XDG_CONFIG_HOME", QFile::encodeName(m_configDir.path()));
 }
 
 void GtkCardOpacityTest::cleanupTestCase()
 {
-    QStandardPaths::setTestModeEnabled(false);
+    qunsetenv("XDG_CONFIG_HOME");
+}
+
+void GtkCardOpacityTest::seedGtkCss()
+{
+    for (const int version : {3, 4}) {
+        const QString dir = m_configDir.path() + QStringLiteral("/gtk-%1.0/").arg(version);
+        QVERIFY(QDir().mkpath(dir));
+        QFile colors(dir + QStringLiteral("colors.css"));
+        QVERIFY(colors.open(QIODevice::WriteOnly));
+        colors.close();
+        QFile css(dir + QStringLiteral("gtk.css"));
+        QVERIFY(css.open(QIODevice::WriteOnly));
+        css.write("@import 'colors.css';\n");
+        css.close();
+    }
+}
+
+QString GtkCardOpacityTest::readGtkCss(int version)
+{
+    QFile file(m_configDir.path() + QStringLiteral("/gtk-%1.0/gtk.css").arg(version));
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    return QString::fromUtf8(file.readAll());
+}
+
+void GtkCardOpacityTest::writeDmtrc(const QByteArray &body)
+{
+    QFile file(m_configDir.path() + QStringLiteral("/dmtrc"));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    const QByteArray contents = "[Style]\n" + body;
+    QCOMPARE(file.write(contents), contents.size());
 }
 
 void GtkCardOpacityTest::init()
 {
-    Darkly::StyleConfigData::self()->setDefaults();
+    seedGtkCss();
+    QFile::remove(m_configDir.path() + QStringLiteral("/dmtrc"));
 }
 
-void GtkCardOpacityTest::testDefaultValue()
+void GtkCardOpacityTest::testCardAlphaGenerated()
 {
-    QCOMPARE(Darkly::StyleConfigData::gtkCardOpacity(), 100);
+    QVERIFY(Darkly::applyGtkPalette(true, {48, 45, 45, 0}));
+    const QString css = readGtkCss(4);
+    QVERIFY(css.contains(QStringLiteral("dmt_card_bg alpha(@theme_button_background_normal_breeze, 0)")));
+    QVERIFY(css.contains(QStringLiteral("@define-color card_bg_color @dmt_card_bg")));
+    QVERIFY(css.contains(QStringLiteral("dmt_window_bg alpha(@theme_bg_color_breeze, 0.48)")));
+    QVERIFY(css.contains(QStringLiteral("dmt_header_bg alpha(@theme_header_background_breeze, 0.45)")));
+    QVERIFY(css.contains(QStringLiteral("dmt_popup_bg alpha(@tooltip_background_breeze, 0.45)")));
+
+    QVERIFY(Darkly::applyGtkPalette(true, {48, 45, 45, 45}));
+    QVERIFY(readGtkCss(4).contains(QStringLiteral("dmt_card_bg alpha(@theme_button_background_normal_breeze, 0.45)")));
+
+    QVERIFY(Darkly::applyGtkPalette(true, {48, 45, 45, 100}));
+    QVERIFY(readGtkCss(4).contains(QStringLiteral("dmt_card_bg alpha(@theme_button_background_normal_breeze, 1)")));
 }
 
-void GtkCardOpacityTest::testSetAndGetValue()
+void GtkCardOpacityTest::testLegacyConfigDefaultsToOpaque()
 {
-    Darkly::StyleConfigData::setGtkCardOpacity(50);
-    QCOMPARE(Darkly::StyleConfigData::gtkCardOpacity(), 50);
-
-    Darkly::StyleConfigData::setGtkCardOpacity(0);
-    QCOMPARE(Darkly::StyleConfigData::gtkCardOpacity(), 0);
-
-    Darkly::StyleConfigData::setGtkCardOpacity(75);
-    QCOMPARE(Darkly::StyleConfigData::gtkCardOpacity(), 75);
-
-    Darkly::StyleConfigData::setGtkCardOpacity(100);
-    QCOMPARE(Darkly::StyleConfigData::gtkCardOpacity(), 100);
+    QVERIFY(Darkly::applyGtkPalette(true, {48, 45, 45, 0}));
+    writeDmtrc("GtkWindowOpacity=48\nGtkHeaderOpacity=45\nGtkPopupOpacity=45\n");
+    Darkly::refreshGtkPalette();
+    const QString css = readGtkCss(4);
+    QVERIFY(css.contains(QStringLiteral("dmt_card_bg alpha(@theme_button_background_normal_breeze, 1)")));
+    QVERIFY(css.contains(QStringLiteral("dmt_window_bg alpha(@theme_bg_color_breeze, 0.48)")));
 }
 
-void GtkCardOpacityTest::testBoundaryValues()
+void GtkCardOpacityTest::testDisableRestoresPrefix()
 {
-    Darkly::StyleConfigData::setGtkCardOpacity(0);
-    QCOMPARE(Darkly::StyleConfigData::gtkCardOpacity(), 0);
-
-    Darkly::StyleConfigData::setGtkCardOpacity(100);
-    QCOMPARE(Darkly::StyleConfigData::gtkCardOpacity(), 100);
-
-    Darkly::StyleConfigData::setGtkCardOpacity(1);
-    QCOMPARE(Darkly::StyleConfigData::gtkCardOpacity(), 1);
-
-    Darkly::StyleConfigData::setGtkCardOpacity(99);
-    QCOMPARE(Darkly::StyleConfigData::gtkCardOpacity(), 99);
-}
-
-void GtkCardOpacityTest::testPersistence()
-{
-    Darkly::StyleConfigData::setGtkCardOpacity(42);
-    QCOMPARE(Darkly::StyleConfigData::gtkCardOpacity(), 42);
-
-    Darkly::StyleConfigData::self()->save();
-
-    Darkly::StyleConfigData::self()->setDefaults();
-    QCOMPARE(Darkly::StyleConfigData::gtkCardOpacity(), 100);
-
-    Darkly::StyleConfigData::self()->load();
-    QCOMPARE(Darkly::StyleConfigData::gtkCardOpacity(), 42);
-}
-
-void GtkCardOpacityTest::testIndependentFromOtherGtkOpacities()
-{
-    Darkly::StyleConfigData::setGtkCardOpacity(30);
-    Darkly::StyleConfigData::setGtkWindowOpacity(70);
-    Darkly::StyleConfigData::setGtkHeaderOpacity(80);
-    Darkly::StyleConfigData::setGtkPopupOpacity(90);
-
-    QCOMPARE(Darkly::StyleConfigData::gtkCardOpacity(), 30);
-    QCOMPARE(Darkly::StyleConfigData::gtkWindowOpacity(), 70);
-    QCOMPARE(Darkly::StyleConfigData::gtkHeaderOpacity(), 80);
-    QCOMPARE(Darkly::StyleConfigData::gtkPopupOpacity(), 90);
-
-    Darkly::StyleConfigData::setGtkCardOpacity(50);
-    QCOMPARE(Darkly::StyleConfigData::gtkCardOpacity(), 50);
-    QCOMPARE(Darkly::StyleConfigData::gtkWindowOpacity(), 70);
-    QCOMPARE(Darkly::StyleConfigData::gtkHeaderOpacity(), 80);
-    QCOMPARE(Darkly::StyleConfigData::gtkPopupOpacity(), 90);
+    QVERIFY(Darkly::applyGtkPalette(true, {48, 45, 45, 0}));
+    QVERIFY(readGtkCss(4).contains(QStringLiteral("dmt_card_bg")));
+    QVERIFY(Darkly::applyGtkPalette(false, {48, 45, 45, 0}));
+    QCOMPARE(readGtkCss(4), QStringLiteral("@import 'colors.css';\n"));
 }
 
 QTEST_MAIN(GtkCardOpacityTest)
