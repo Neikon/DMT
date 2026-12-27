@@ -1418,6 +1418,13 @@ bool Style::framePaintsViewportBackground(const QAbstractScrollArea *scrollArea)
 }
 
 //_______________________________________________________________
+QColor Style::qtItemViewBackground(const QWidget *viewport) const
+{
+    auto color = viewport->palette().color(QPalette::Base);
+    color.setAlphaF(qMin(color.alphaF(), Darkly::effectiveOpacity(StyleConfigData::qtItemViewOpacity(), viewport->window()) / 100.0));
+    return color;
+}
+
 bool Style::qtItemViewOpacityApplies(const QAbstractScrollArea *view, const QWidget *viewport) const
 {
     return StyleConfigData::qtItemViewOpacity() < 100
@@ -2450,12 +2457,10 @@ bool Style::eventFilter(QObject *object, QEvent *event)
                 const auto *view = qobject_cast<QAbstractScrollArea *>(widget->parentWidget());
                 if (view && view->viewport() == widget && qtItemViewOpacityApplies(view, widget)
                     && _helper->hasAlphaChannel(view->window())) {
-                    auto color = widget->palette().color(QPalette::Base);
-                    color.setAlphaF(qMin(color.alphaF(), Darkly::effectiveOpacity(StyleConfigData::qtItemViewOpacity(), view->window()) / 100.0));
                     QPainter painter(widget);
                     painter.setClipRegion(region);
                     painter.setCompositionMode(QPainter::CompositionMode_Source);
-                    painter.fillRect(widget->rect(), color);
+                    painter.fillRect(widget->rect(), qtItemViewBackground(widget));
                 }
             }
 
@@ -4772,6 +4777,11 @@ bool Style::drawFramePrimitive(const QStyleOption *option, QPainter *painter, co
     _animations->inputWidgetEngine().frameAnimationMode(widget);
     _animations->inputWidgetEngine().frameOpacity(widget);
 
+    const auto *scrollArea = qobject_cast<const QAbstractScrollArea *>(widget);
+    const auto *viewport = scrollArea ? scrollArea->viewport() : nullptr;
+    const bool translucentView = viewport && qtItemViewOpacityApplies(scrollArea, viewport)
+        && _helper->hasAlphaChannel(widget->window());
+
     // render
     if (!StyleConfigData::sidePanelDrawFrame() && widget && widget->property(PropertyNames::sidePanelView).toBool()) {
         const auto outline(_helper->sidePanelOutlineColor(palette));
@@ -4785,12 +4795,8 @@ bool Style::drawFramePrimitive(const QStyleOption *option, QPainter *painter, co
                 _helper->renderTransparentArea(painter, rect);
 
                 background.setAlphaF(effectiveOpacity(StyleConfigData::dolphinSidebarOpacity(), widget) / 100.0);
-            } else if (const auto *scrollArea = qobject_cast<const QAbstractScrollArea *>(widget);
-                       scrollArea && scrollArea->viewport() && qtItemViewOpacityApplies(scrollArea, scrollArea->viewport())
-                           && _helper->hasAlphaChannel(widget->window())) {
-                // Match the viewport fill (QtItemViewOpacity, Source) so the
-                // 4px band around it does not stay opaque or accumulate.
-                background.setAlphaF(qMin(background.alphaF(), effectiveOpacity(StyleConfigData::qtItemViewOpacity(), widget->window()) / 100.0));
+            } else if (translucentView) {
+                background = qtItemViewBackground(viewport);
                 useSource = true;
             }
 
@@ -4812,10 +4818,11 @@ bool Style::drawFramePrimitive(const QStyleOption *option, QPainter *painter, co
 
         }*/
 
-        const auto background(isTitleWidget ? palette.color(widget->backgroundRole()) : palette.color(QPalette::Base));
-        _helper->renderFrame(painter, rect, background, enabled, widget && widget->isWindow());
+        const auto background = translucentView ? qtItemViewBackground(viewport)
+            : palette.color(isTitleWidget ? widget->backgroundRole() : QPalette::Base);
+        _helper->renderFrame(painter, rect, background, enabled, widget && widget->isWindow(), translucentView);
 
-        if (const auto scrollArea = qobject_cast<const QAbstractScrollArea *>(widget))
+        if (scrollArea)
             renderHeaderMargins(painter, scrollArea);
     }
 

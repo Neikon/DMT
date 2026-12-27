@@ -450,7 +450,7 @@ private Q_SLOTS:
         QCOMPARE(image.pixelColor(16, 26).alpha(), 0);
     }
 
-    void sidePanelDialogFrameFollowsItemViewOpacity()
+    void itemViewFramesFollowItemViewOpacity()
     {
         // The 4px band around a side-panel viewport (frameContentsRect inset)
         // must follow QtItemViewOpacity like the viewport fill, not stay opaque.
@@ -476,7 +476,6 @@ private Q_SLOTS:
         QDialog dialog;
         dialog.setAttribute(Qt::WA_TranslucentBackground);
         QListView list(&dialog);
-        list.setProperty("_kde_side_panel_view", true);
         list.viewport()->setBackgroundRole(QPalette::Base);
         QPalette palette;
         palette.setColor(QPalette::Base, QColor(34, 52, 68));
@@ -488,16 +487,17 @@ private Q_SLOTS:
         frame.rect = QRect(0, 0, 120, 80);
         frame.palette = palette;
 
-        QImage image(frame.rect.size(), QImage::Format_ARGB32_Premultiplied);
-        image.fill(Qt::transparent);
-        QPainter painter(&image);
-        style->drawPrimitive(QStyle::PE_Frame, &frame, &painter, &list);
-        painter.end();
+        for (const bool sidePanel : {false, true}) {
+            list.setProperty("_kde_side_panel_view", sidePanel);
+            QImage image(frame.rect.size(), QImage::Format_ARGB32_Premultiplied);
+            image.fill(QColor(80, 90, 100, 61));
+            QPainter painter(&image);
+            style->drawPrimitive(QStyle::PE_Frame, &frame, &painter, &list);
+            painter.end();
 
-        // 25% of 255, in the band (x=2) and the centre, not opaque 255.
-        for (const int x : {2, 60}) {
-            const int alpha = image.pixelColor(x, 40).alpha();
-            QVERIFY2(alpha >= 60 && alpha <= 68, qPrintable(QStringLiteral("alpha %1 at x=%2, expected ~64").arg(alpha).arg(x)));
+            // Both frame variants replace the 24% window fill with the 25% view fill.
+            QCOMPARE(image.pixelColor(sidePanel ? 2 : 8, 40).alpha(), 64);
+            QCOMPARE(image.pixelColor(60, 40).alpha(), 64);
         }
     }
 
