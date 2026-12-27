@@ -4,8 +4,8 @@ set -euo pipefail
 # Build one installable KDE style extension bundle for DMT.
 # Usage: build-dmt-style.sh KDE_BRANCH OUTPUT_DIRECTORY
 # KDE_BRANCH is 6.10 or 6.11. The bundle installs dmt6.so into the
-# org.kde.KStyle extension point (styles/), so KDE apps using the matching
-# org.kde.Platform runtime can load DMT without bundling the plugin.
+# org.kde.KStyle extension point, together with the optional Quick style.
+# KDE apps using the matching runtime can load DMT without bundling it.
 # Requires flatpak and the matching org.kde.Sdk / org.kde.Platform.
 branch=${1:?Usage: build-dmt-style.sh KDE_BRANCH OUTPUT_DIRECTORY}
 case "$branch" in
@@ -30,9 +30,7 @@ flatpak build-init --type=extension "$build_dir" org.kde.KStyle.DMT \
     org.kde.Sdk org.kde.Platform "$branch"
 
 # Build only the Qt 6 style target from the merged DMT sources in this
-# checkout, then place the single plugin where the extension root maps to
-# files/styles/ in the bundle. Do not cmake --install the whole tree: that
-# would also ship the Plasma desktop theme and locale files.
+# checkout, then place the style files in the extension root.
 flatpak build --filesystem="$source_dir:ro" --filesystem="$work" "$build_dir" \
     bash -se -- "$source_dir" "$work" "${DMT_BUILD_JOBS:-2}" <<'SDK'
 cmake -S "$1" -B "$2/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
@@ -43,15 +41,20 @@ cmake -S "$1" -B "$2/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
 cmake --build "$2/build" --target darkly6 --parallel "$3"
 install -Dm755 "$2/build/bin/dmt6.so" \
     /usr/share/runtime/lib/plugins/DMT/styles/dmt6.so
+install -Dm644 -t /usr/share/runtime/lib/plugins/DMT/qml/org/neikon/dmt \
+    "$1/kstyle/quick/org/neikon/dmt/"{qmldir,ApplicationWindow.qml,Page.qml}
+platform=kf6/kirigami/platform
+test -f "/usr/lib/plugins/$platform/org.kde.desktop.so"
+mkdir -p "/usr/share/runtime/lib/plugins/DMT/$platform"
+ln -s "/usr/lib/plugins/$platform/org.kde.desktop.so" \
+    "/usr/share/runtime/lib/plugins/DMT/$platform/org.neikon.dmt.so"
 SDK
 
-# The bundle must contain exactly the style plugin, nothing else.
 test -f "$build_dir/files/styles/dmt6.so"
-if [[ "$(find "$build_dir/files" -type f | wc -l)" -ne 1 ]]; then
-    printf 'Extension unexpectedly contains files other than styles/dmt6.so\n' >&2
-    find "$build_dir/files" -type f >&2
-    exit 1
-fi
+test -L "$build_dir/files/kf6/kirigami/platform/org.neikon.dmt.so"
+for file in qmldir ApplicationWindow.qml Page.qml; do
+    test -f "$build_dir/files/qml/org/neikon/dmt/$file"
+done
 
 flatpak build-export --runtime "$repo" "$build_dir" "$branch"
 flatpak build-bundle --runtime "$repo" \
