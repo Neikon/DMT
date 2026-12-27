@@ -80,7 +80,13 @@ it. The extension is the **Qt plugin only**: it does not install window
 decorations, the Plasma theme, GTK colors, or your settings. Selecting the
 style and reading `dmtrc` are separate steps, covered below.
 
-Download the bundle for the app's runtime branch from
+Check which runtime your app uses. Replace `APP_ID` with its Flatpak ID.
+
+```sh
+flatpak info --show-runtime APP_ID
+```
+
+For `org.kde.Platform/x86_64/6.11`, download the 6.11 bundle from
 [GitHub Releases](https://github.com/Neikon/DMT/releases) and check it against
 `SHA256SUMS` in the same release. Install it for your user:
 
@@ -105,9 +111,8 @@ only exposes a file that already exists. Without the grant, the app uses its
 own per-app `dmtrc` (see [Flatpak apps and DMT settings](#flatpak-apps-and-dmt-settings)).
 Installing the extension alone does not force DMT on any app — an app still
 needs `QT_STYLE_OVERRIDE=DMT` or its own style selection, and controls that
-draw themselves (for example Qt Quick controls bridged through
-`org.kde.desktop`, or apps with their own stylesheet) may ignore some
-settings.
+use their own rendering or stylesheet may ignore some settings. The
+`org.kde.desktop` Qt Quick style delegates some controls to the Qt widget style.
 
 To make the same selection and read-only `dmtrc` access persistent for one
 app, use a per-app override instead of the launch flags:
@@ -117,10 +122,10 @@ flatpak override --user --env=QT_STYLE_OVERRIDE=DMT \
   --filesystem=xdg-config/dmtrc:ro APP_ID
 ```
 
-Undo only that: remove the extension with
-`flatpak uninstall --user org.kde.KStyle.DMT//6.11` (use `6.10` for that
-branch) and revoke the override with
-`flatpak override --user --noenv=QT_STYLE_OVERRIDE --nofilesystem=xdg-config/dmtrc APP_ID`.
+To stop using DMT in one app, run
+`flatpak override --user --unset-env=QT_STYLE_OVERRIDE --nofilesystem=xdg-config/dmtrc APP_ID`.
+If you no longer use the extension with any app on that branch, uninstall it
+with `flatpak uninstall --user org.kde.KStyle.DMT//6.11` (or `//6.10`).
 Avoid `flatpak override --user --reset APP_ID`, which removes every override
 for the app. Re-check the override after an app update.
 
