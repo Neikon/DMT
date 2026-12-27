@@ -144,19 +144,30 @@ For a libadwaita-only grant, omit `settings.ini` from both commands. The grant e
 
 Omit `APP_ID` to make the GTK grant user-wide instead of per app. It then applies to all current and future Flatpaks for this user, and each file masks the app’s per-app copy. A per-app override can take precedence over the global one. Reopen apps after applying or revoking it.
 
+Grant only the CSS files globally. Do not grant `settings.ini` globally: libadwaita logs a nonfatal warning that `gtk-application-prefer-dark-theme` is unsupported when it sees the file, though it still follows the portal scheme.
+
 ```sh
 flatpak override --user \
   --filesystem=xdg-config/gtk-4.0/gtk.css:ro \
   --filesystem=xdg-config/gtk-4.0/colors.css:ro \
-  --filesystem=xdg-config/gtk-4.0/kde_window_geometry.css:ro \
-  --filesystem=xdg-config/gtk-4.0/settings.ini:ro
+  --filesystem=xdg-config/gtk-4.0/kde_window_geometry.css:ro
 ```
 
-Grant `kde_window_geometry.css` only when your generated `gtk.css` imports it, and keep `settings.ini` for plain GTK 4 in dark mode, as in the per-app grant above. If you only need libadwaita apps, omit `settings.ini`: granting it globally makes libadwaita log a nonfatal warning that `gtk-application-prefer-dark-theme` is unsupported, though the app still follows the portal scheme. For one libadwaita app that should not see `settings.ini`, remove just that file for that app instead:
+Grant `kde_window_geometry.css` only when your generated `gtk.css` imports it.
+
+Plain GTK 4 apps in dark mode still need `settings.ini` for the dark base, as in the per-app grant above. Grant it to a confirmed plain GTK 4 app only, not globally:
 
 ```sh
-flatpak override --user --nofilesystem=xdg-config/gtk-4.0/settings.ini APP_ID
+flatpak override --user --filesystem=xdg-config/gtk-4.0/settings.ini:ro io.github.Neikon.DMT.Gallery.Flatpak.Gtk4
 ```
+
+Only the plain GTK 4 gallery is confirmed to need it. Do not infer this from runtime for other apps; verify a plain GTK 4 app in dark mode first. If a previous global `settings.ini` grant is still in place, remove only that global grant and keep the CSS grants:
+
+```sh
+flatpak override --user --nofilesystem=xdg-config/gtk-4.0/settings.ini
+```
+
+After removing the global grant, an app whose per-app `settings.ini` is a verified empty (0-byte) placeholder may log `Failed to parse … missing the Settings group`. Move only such an empty placeholder aside; never remove a real per-app `settings.ini`.
 
 Revoke the global GTK grant by negating each path individually — do not use `--reset`, which would also clear unrelated global overrides:
 
