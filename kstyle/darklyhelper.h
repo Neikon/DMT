@@ -435,7 +435,7 @@ public:
     //* button radius: -1 = auto (capsule), otherwise clamped to half the smaller side
     qreal buttonRadius(const QRectF &rect) const
     {
-        const qreal cap = qMin(rect.width(), rect.height()) / 2;
+        const qreal cap = qMax<qreal>(0, qMin(rect.width(), rect.height()) / 2);
         const int configured = StyleConfigData::buttonCornerRadius();
         return configured < 0 ? cap : qBound<qreal>(0, configured, cap);
     }
