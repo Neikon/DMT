@@ -12,7 +12,7 @@ Use a short-lived branch from `DMT-main` and link the issue in the PR descriptio
 
 Use inline reviews for actionable code findings and PR comments for decisions, reproducible problems and test results. Include the tested PR SHA, VM environment and the local build and test results. For changes affecting appearance or behavior, link the [Wayland test guide](wayland-testing.md) and report results for the relevant native and Flatpak cases. Record skipped and blocked checks. When a new commit changes the reviewed behavior, update the evidence for the new revision.
 
-Base PR approval on the relevant tests run with locally built code in the Bazzite VM. Use its Distrobox environments where needed. Resolve actionable review findings before merging. After a PR merges into `DMT-main`, GitHub Actions builds the Fedora RPM and Debian DEB from that merged commit and publishes the prerelease. Verify the published packages separately from the local approval tests.
+Base PR approval on the relevant tests run with locally built code in the Bazzite VM. Use its Distrobox environments where needed. Resolve actionable review findings before merging. After a PR with non-documentation changes merges into `DMT-main`, GitHub Actions builds the Fedora RPM and Debian DEB from that merged commit and publishes the prerelease. Verify the published packages separately from the local approval tests.
 
 ## Muse-led delivery
 

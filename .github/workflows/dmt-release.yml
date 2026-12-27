@@ -3,6 +3,10 @@ name: DMT packages
 on:
   push:
     branches: [DMT-main]
+    paths-ignore:
+      - '*.md'
+      - '**/*.md'
+      - 'docs/**'
 
 permissions:
   contents: read
