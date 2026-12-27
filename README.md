@@ -99,7 +99,7 @@ Revoke only this grant with `flatpak override --user --nofilesystem=xdg-config/d
 
 ### GTK 4 and libadwaita
 
-Enable **Use DMT colors in GTK and libadwaita apps** first, so `$XDG_CONFIG_HOME/gtk-4.0/gtk.css` contains the DMT rules and `colors.css` exists. For one launch, grant the GTK 4 files read-only. Plain GTK 4 needs `settings.ini` for the dark base (CSS-only matched in light); libadwaita needs only the CSS files, as its style manager follows the session’s light/dark scheme:
+Enable **Use DMT colors in GTK and libadwaita apps** first, so `$XDG_CONFIG_HOME/gtk-4.0/gtk.css` contains the DMT rules and `colors.css` exists. For one launch, grant the GTK 4 files read-only. In the gallery tests, plain GTK 4 needed `settings.ini` for the dark base. The CSS files were sufficient for libadwaita, whose style manager followed the session’s light or dark scheme.
 
 ```sh
 # Plain GTK 4
