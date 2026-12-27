@@ -8,7 +8,7 @@ DMT is a KDE Plasma 6 theme and a maintained fork of Darkly. It brings Tokamak-i
 
 ## Install from a package
 
-Download the RPM for Fedora 45 (x86_64) or the DEB for Debian 13 (amd64) from [GitHub Releases](https://github.com/Neikon/DMT/releases). DMT currently publishes development prereleases only. When both builds and their tests pass, non-documentation pushes to `DMT-main` publish the packages for the head commit alongside `SHA256SUMS`.
+Download the RPM for Fedora 45 (x86_64) or the DEB for Debian 13 (amd64) from [GitHub Releases](https://github.com/Neikon/DMT/releases). DMT currently publishes development prereleases only. When the builds and tests pass, PRs that change more than documentation publish the packages for the commit merged into `DMT-main`, alongside `SHA256SUMS`.
 
 - Fedora desktop. Run `sudo dnf install ./dmt-*.rpm`.
 - Debian desktop. Run `sudo apt install ./dmt_*.deb`.
