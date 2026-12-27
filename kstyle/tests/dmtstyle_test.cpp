@@ -16,9 +16,10 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
-#include <memory>
+#include <KConfig>
+#include <KConfigGroup>
 
-#include "darklystyleconfigdata.h"
+#include <memory>
 
 class DmtStyleTest : public QObject
 {
@@ -234,25 +235,33 @@ private Q_SLOTS:
 
     void dolphinItemViewSelectionUsesButtonCornerRadius()
     {
+        // The plugin has its own StyleConfigData singleton, so edit dmtrc and
+        // construct a fresh style per case (construction reloads the config).
+        KConfig config(QStringLiteral("dmtrc"));
+        KConfigGroup common(&config, QStringLiteral("Common"));
+        const int originalCornerRadius = common.readEntry(QStringLiteral("CornerRadius"), 12);
+        const int originalButtonRadius = common.readEntry(QStringLiteral("ButtonCornerRadius"), -1);
+        const auto restoreConfig = qScopeGuard([&] {
+            common.writeEntry(QStringLiteral("CornerRadius"), originalCornerRadius);
+            common.writeEntry(QStringLiteral("ButtonCornerRadius"), originalButtonRadius);
+            config.sync();
+        });
+        common.writeEntry(QStringLiteral("CornerRadius"), 1);
+
         QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
         auto plugin = qobject_cast<QStylePlugin *>(loader.instance());
         QVERIFY2(plugin, qPrintable(loader.errorString()));
-        std::unique_ptr<QStyle> style(plugin->create(QStringLiteral("DMT")));
-        QVERIFY(style != nullptr);
-
-        const int originalCornerRadius = Darkly::StyleConfigData::cornerRadius();
-        const int originalButtonRadius = Darkly::StyleConfigData::buttonCornerRadius();
-        const auto restoreConfig = qScopeGuard([&] {
-            Darkly::StyleConfigData::setCornerRadius(originalCornerRadius);
-            Darkly::StyleConfigData::setButtonCornerRadius(originalButtonRadius);
-        });
-        Darkly::StyleConfigData::setCornerRadius(1);
+        const auto makeStyle = [&]() {
+            std::unique_ptr<QStyle> style(plugin->create(QStringLiteral("DMT")));
+            QVERIFY(style != nullptr);
+            return style;
+        };
 
         // Dolphin (KItemListView) draws PE_PanelItemViewItem with the QGraphicsWidget
         // as styleObject and a plain viewport widget.
         QGraphicsWidget graphicsWidget;
         QWidget viewport;
-        const auto render = [&](QStyle::State state) {
+        const auto render = [&](QStyle *style, QStyle::State state) {
             QStyleOptionViewItem option;
             option.rect = QRect(0, 0, 120, 28);
             option.state = state | QStyle::State_Enabled | QStyle::State_Active;
@@ -266,21 +275,24 @@ private Q_SLOTS:
             painter.end();
             return image;
         };
+        const auto renderWithRadius = [&](int buttonRadius, QStyle::State state) {
+            common.writeEntry(QStringLiteral("ButtonCornerRadius"), buttonRadius);
+            config.sync();
+            auto style = makeStyle();
+            return render(style.get(), state);
+        };
 
-        Darkly::StyleConfigData::setButtonCornerRadius(0);
-        QVERIFY(render(QStyle::State_Selected).pixelColor(0, 0).alpha() > 200);
+        QVERIFY(renderWithRadius(0, QStyle::State_Selected).pixelColor(0, 0).alpha() > 200);
 
-        Darkly::StyleConfigData::setButtonCornerRadius(8);
-        const QImage selected = render(QStyle::State_Selected);
+        const QImage selected = renderWithRadius(8, QStyle::State_Selected);
         QCOMPARE(selected.pixelColor(1, 1).alpha(), 0);
         QVERIFY(selected.pixelColor(60, 14).alpha() > 200);
-        const QImage hovered = render(QStyle::State_MouseOver);
+        const QImage hovered = renderWithRadius(8, QStyle::State_MouseOver);
         QCOMPARE(hovered.pixelColor(1, 1).alpha(), 0);
         QVERIFY(hovered.pixelColor(60, 14).alpha() > 0);
 
         // Auto keeps the generic CornerRadius (1), not the capsule.
-        Darkly::StyleConfigData::setButtonCornerRadius(-1);
-        QVERIFY(render(QStyle::State_Selected).pixelColor(0, 7).alpha() > 200);
+        QVERIFY(renderWithRadius(-1, QStyle::State_Selected).pixelColor(0, 7).alpha() > 200);
     }
 
     void checkboxUsesAUniformEdge()
