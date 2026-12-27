@@ -4946,6 +4946,8 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
         }
     }
 
+    background = _helper->alphaColor(background, StyleConfigData::qtInputOpacity() / 100.0);
+
     // make sure there is enough room to render frame
     if (rect.height() < 2 * Metrics::LineEdit_FrameWidth + option->fontMetrics.height()) {
         painter->setPen(Qt::NoPen);
@@ -7780,7 +7782,7 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
         }
     else {
         const auto normal(_helper->alphaColor(palette.color(QPalette::Shadow), 0.1));
-        const auto hover(_helper->alphaColor(_helper->hoverColor(palette), 0.2));
+        const auto hover(_helper->alphaColor(_helper->hoverColor(palette), 0.2 * fillOpacity));
         if (animated)
             color = KColorUtils::mix(normal, hover, opacity);
         else if (mouseOver)
@@ -7788,6 +7790,10 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
         else
             color = normal;
     }
+
+    const qreal fillOpacity = StyleConfigData::qtTabOpacity() / 100.0;
+    backgroundColor = _helper->alphaColor(backgroundColor, fillOpacity);
+    color = _helper->alphaColor(color, fillOpacity);
 
     // adjust rect and define corners based on tabbar orientation
     Corners corners;
@@ -8010,7 +8016,7 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
             } else {
                 // Draw the tab over the tab strip.
                 const QRect tabRect(_isLibreoffice ? rect.adjusted(0, 0, 0, -2) : rect);
-                const QColor tabColor(_isLibreoffice ? palette.color(QPalette::Highlight) : color);
+                const QColor tabColor(_isLibreoffice ? _helper->alphaColor(palette.color(QPalette::Highlight), fillOpacity) : color);
                 _helper->renderTabBarTab(painter, _isLibreoffice ? backgroundRect.adjusted(0, 0, 0, -2) : backgroundRect, backgroundColor, backgroundCorners);
                 _helper->renderTabBarTab(painter, tabRect, tabColor, corners);
             }
@@ -8054,9 +8060,9 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
             painter->drawRoundedRect(backgroundRect, StyleConfigData::cornerRadius(), StyleConfigData::cornerRadius());
 
             // Don't lighten the highlight color
-            if (!StyleConfigData::tabUseHighlightColor()) {
+            if (!StyleConfigData::tabUseHighlightColor() && (StyleConfigData::documentModeTabs() || fillOpacity == 1)) {
                 if (StyleConfigData::documentModeTabs())
-                    painter->setBrush(_helper->alphaColor(palette.color(QPalette::WindowText), 0.10));
+                    painter->setBrush(_helper->alphaColor(palette.color(QPalette::WindowText), 0.10 * fillOpacity));
 
                 painter->drawRoundedRect(backgroundRect, StyleConfigData::cornerRadius(), StyleConfigData::cornerRadius());
             }
@@ -8080,7 +8086,7 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
                 backgroundRect.adjust(5, 6, -5, -6);
                 else backgroundRect.adjust(4, 4, -4, -4);
                 }
-            painter->setBrush(_helper->alphaColor(_helper->hoverColor(palette), 0.2));
+            painter->setBrush(_helper->alphaColor(_helper->hoverColor(palette), 0.2 * fillOpacity));
             painter->drawRoundedRect(backgroundRect, StyleConfigData::cornerRadius(), StyleConfigData::cornerRadius());
         }
     }
@@ -8454,7 +8460,7 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
         if (editable) {
             flat |= (rect.height() <= 2 * Metrics::Frame_FrameWidth + Metrics::MenuButton_IndicatorWidth);
             if (flat) {
-                const auto &background = palette.color(QPalette::Base);
+                const auto background = _helper->alphaColor(palette.color(QPalette::Base), StyleConfigData::qtInputOpacity() / 100.0);
 
                 painter->setBrush(background);
                 painter->setPen(Qt::NoPen);
@@ -8475,14 +8481,15 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
             if (flat) {
                 // define colors and render
                 const auto color(_helper->toolButtonColor(palette, mouseOver, hasFocus, sunken, opacity, mode));
-                _helper->renderToolButtonFrame(painter, rect, color, sunken);
+                _helper->renderToolButtonFrame(painter, rect, color, sunken, StyleConfigData::qtInputOpacity());
 
             } else {
                 const QColor background = _helper->wellBackgroundColor(palette, true);
                 const QColor outline = _helper->buttonOutlineColor(palette, mouseOver, hasFocus, opacity, mode);
                 const QColor edge = KColorUtils::mix(background, outline, 0.65);
                 _helper->renderWell(painter, QRectF(rect).adjusted(2.5, 2.5, -2.5, -2.5),
-                                    _helper->frameRadius(PenWidth::NoPen, -3), background, edge);
+                                    _helper->frameRadius(PenWidth::NoPen, -3),
+                                    _helper->alphaColor(background, StyleConfigData::qtInputOpacity() / 100.0), edge);
             }
         }
     }
@@ -8565,7 +8572,7 @@ bool Style::drawSpinBoxComplexControl(const QStyleOptionComplex *option, QPainte
         bool flat(!spinBoxOption->frame);
         flat |= (rect.height() < 2 * Metrics::Frame_FrameWidth + Metrics::SpinBox_ArrowButtonWidth);
         if (flat) {
-            const auto &background = palette.color(QPalette::Base);
+            const auto background = _helper->alphaColor(palette.color(QPalette::Base), StyleConfigData::qtInputOpacity() / 100.0);
 
             painter->setBrush(background);
             painter->setPen(Qt::NoPen);
