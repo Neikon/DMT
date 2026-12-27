@@ -1843,6 +1843,13 @@ int Style::styleHint(StyleHint hint, const QStyleOption *option, const QWidget *
         return true;
     case SH_ScrollView_FrameOnlyAroundContents:
         return false;
+    case SH_Table_GridLineColor: {
+        const int color = ParentStyleClass::styleHint(hint, option, widget, returnData);
+        const int opacity = qtItemViewFillOpacity(qobject_cast<const QTableView *>(widget));
+        if (opacity == 100)
+            return color;
+        return int(_helper->alphaColor(QColor::fromRgba(QRgb(color)), opacity / 100.0).rgba());
+    }
     case SH_FormLayoutFormAlignment:
         return Qt::AlignLeft | Qt::AlignTop;
     case SH_FormLayoutLabelAlignment:

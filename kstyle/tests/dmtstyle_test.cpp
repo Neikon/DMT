@@ -566,6 +566,9 @@ private Q_SLOTS:
         row.rect = frame.rect;
         row.palette = palette;
         row.features = QStyleOptionViewItem::Alternate;
+        const auto gridHint = QStyle::SH_Table_GridLineColor;
+        const int gridColor = style->styleHint(gridHint, &row, &table);
+        QCOMPARE(qAlpha(QRgb(gridColor)), 64);
         QStyleOptionHeader header;
         header.state = row.state;
         header.rect = row.rect;
