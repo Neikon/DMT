@@ -140,6 +140,42 @@ flatpak override --user \
 
 For a libadwaita-only grant, omit `settings.ini` from both commands. The grant exposes only files that already exist, never writes, and depends on the app’s own manifest for everything else. Apps with their own stylesheet may still override DMT colors. Reopen the app after changing the DMT palette or light/dark scheme.
 
+### Global opt-in (all Flatpaks)
+
+Omit `APP_ID` to make the GTK grant user-wide instead of per app. It then applies to all current and future Flatpaks for this user, and each file masks the app’s per-app copy. A per-app override can take precedence over the global one. Reopen apps after applying or revoking it.
+
+```sh
+flatpak override --user \
+  --filesystem=xdg-config/gtk-4.0/gtk.css:ro \
+  --filesystem=xdg-config/gtk-4.0/colors.css:ro \
+  --filesystem=xdg-config/gtk-4.0/kde_window_geometry.css:ro \
+  --filesystem=xdg-config/gtk-4.0/settings.ini:ro
+```
+
+Grant `kde_window_geometry.css` only when your generated `gtk.css` imports it, and keep `settings.ini` for plain GTK 4 in dark mode, as in the per-app grant above. If you only need libadwaita apps, omit `settings.ini`: granting it globally makes libadwaita log a nonfatal warning that `gtk-application-prefer-dark-theme` is unsupported, though the app still follows the portal scheme. For one libadwaita app that should not see `settings.ini`, remove just that file for that app instead:
+
+```sh
+flatpak override --user --nofilesystem=xdg-config/gtk-4.0/settings.ini APP_ID
+```
+
+Revoke the global GTK grant by negating each path individually — do not use `--reset`, which would also clear unrelated global overrides:
+
+```sh
+flatpak override --user \
+  --nofilesystem=xdg-config/gtk-4.0/gtk.css \
+  --nofilesystem=xdg-config/gtk-4.0/colors.css \
+  --nofilesystem=xdg-config/gtk-4.0/kde_window_geometry.css \
+  --nofilesystem=xdg-config/gtk-4.0/settings.ini
+```
+
+The Qt `dmtrc` grant is a separate, optional global override. It only exposes host settings to apps that already bundle a runtime-compatible DMT plugin; it does not enable DMT where the plugin is absent, and this documentation sets no global `QT_STYLE_OVERRIDE`:
+
+```sh
+flatpak override --user --filesystem=xdg-config/dmtrc:ro
+
+flatpak override --user --nofilesystem=xdg-config/dmtrc
+```
+
 ## Blur in Konsole and other apps
 
 DMT uses KWin's built-in **Blur** effect for Frost. An app with a translucent background also needs to request blur for its own window. DMT Motion supplies Veil separately.
