@@ -72,7 +72,7 @@ Clear the checkbox to remove DMT’s GTK color and opacity rules. Existing GTK s
 
 ## Flatpak apps and DMT settings
 
-A Qt Flatpak that bundles a DMT plugin built against its runtime (for example the KDE 6.11 gallery apps) can report `QStyle: dmt` while still not seeing your host settings. By default the sandbox only sees its own `~/.var/app/APP_ID/config/dmtrc`, which may be empty or stale, never the host `~/.config/dmtrc`. Selecting the plugin is not the same as loading your settings.
+In the KDE 6.11 gallery apps tested, the sandbox reports `QStyle: dmt` while still not seeing the host settings. By default it only sees its own `~/.var/app/APP_ID/config/dmtrc`, which may be empty or stale, never the host `~/.config/dmtrc`. Selecting the plugin is not the same as loading your settings.
 
 To use your host `dmtrc` for one launch, grant read-only access to that single file:
 
@@ -80,14 +80,14 @@ To use your host `dmtrc` for one launch, grant read-only access to that single f
 flatpak run --filesystem=xdg-config/dmtrc:ro APP_ID
 ```
 
-The host file is mounted read-only at the sandbox’s `$XDG_CONFIG_HOME/dmtrc`, masking the per-app copy. Nothing else is exposed: `kdeglobals` and the rest of the host config stay unreadable, and the app cannot write settings back. The grant only exposes a file that already exists — create your settings natively first (DMT Settings writes `dmtrc`).
+The host file is mounted read-only at the sandbox’s `$XDG_CONFIG_HOME/dmtrc`, masking the per-app copy. The grant exposes only `dmtrc`; the app’s other permissions depend on its own manifest. In the gallery apps this left `kdeglobals` unreadable, and the app cannot write settings back. The grant only exposes a file that already exists — create your settings natively first (DMT Settings writes `dmtrc`).
 
 Prerequisites and limits:
 
 - The app must already bundle a DMT plugin built for its runtime ABI. Do not load the host’s Qt plugin into a Flatpak runtime.
-- `QT_STYLE_OVERRIDE=DMT` selects the style; `dmtrc` only takes effect once the plugin is loaded. In the gallery apps the style is already `dmt` by default.
-- Qt Widgets controls drawn by the DMT QStyle respond to `dmtrc` (for example `ButtonHeight`). Qt Quick and Kirigami controls are drawn by `org.kde.desktop` unless the app changes `QT_QUICK_CONTROLS_STYLE`, so `dmtrc` settings do not change them — the grant still makes the file readable, but no visual change is expected there.
-- This grant does not apply the host palette. DMT polishes the palette the app already has; a missing `kdeglobals` alone does not prove a palette mismatch.
+- `QT_STYLE_OVERRIDE=DMT` selects the style; `dmtrc` only takes effect once the plugin is loaded. In the gallery apps the style is already `dmt` by default, and Quick/Kirigami report `Controls: org.kde.desktop`.
+- Measured on the gallery controls, `ButtonHeight=17` (default 5) made the Pinned, Options and Save workspace buttons 12 px taller in Qt Widgets, Qt Quick and Kirigami, both natively and sandboxed. `org.kde.desktop` bridges some controls through DMT; other Quick controls may render themselves, so do not expect every `dmtrc` setting to affect every Quick control.
+- No host palette transfer was measured. The grant exposes only `dmtrc`, not `kdeglobals`, and DMT polishes the palette the app already has; a missing `kdeglobals` alone does not prove a palette mismatch.
 
 To make the grant persistent for one app, use a user override instead of the flag:
 
@@ -95,7 +95,7 @@ To make the grant persistent for one app, use a user override instead of the fla
 flatpak override --user --filesystem=xdg-config/dmtrc:ro APP_ID
 ```
 
-Undo it with `flatpak override --user --reset APP_ID`, which clears all user overrides for that app (check first with `flatpak override --user --show APP_ID`). The grant is per app ID, so re-check it after an app update.
+Revoke only this grant with `flatpak override --user --nofilesystem=xdg-config/dmtrc APP_ID` (it leaves a negation entry, which is fine, and preserves the app’s other overrides). Use `flatpak override --user --reset APP_ID` only when deliberately removing every override for that app. The grant is per app ID, so re-check it after an app update.
 
 ## Blur in Konsole and other apps
 
