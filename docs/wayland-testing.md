@@ -54,7 +54,7 @@ distrobox enter dmt-debian13 -- "$scratch/source/ci/build-package.sh" deb \
 
 Build and install the [native galleries](../tools/gallery/README.md#run-locally) from `$scratch/source`. The smoke script uses `$HOME/.local/opt/dmt-gallery/bin` by default. Set `DMT_GALLERY_BIN_DIR` if you installed them elsewhere.
 
-Build the five Flatpaks from the same worktree. Check the [runtime and SDK prerequisites](../tools/gallery/README.md#build-the-flatpak-variants) first. Use a separate Flatpak installation for this run. If SSH interrupts the build, run it as a transient `systemd-run --user` service and check its exit status and log before installing.
+Build the five Flatpaks from the same worktree. Check the [runtime and SDK prerequisites](../tools/gallery/README.md#build-the-flatpak-variants) first. Use a separate Flatpak installation for this run so the VM session and the real app configuration are untouched. If SSH interrupts the build, run it as a transient `systemd-run --user` service and check its exit status and log before installing. The galleries bundle no DMT plugin and set no plugin path; install them first and record a baseline launch of each with no style selection and no extension installed, noting the `QStyle` and Quick `Controls:` style each reports (run each with `--smoke` and no `--env` overrides). A baseline run with a pre-existing global GTK grant still counts as a baseline for the Qt cases; note any such grant.
 
 ```bash
 "$scratch/source/tools/gallery/build-flatpaks.sh" "$scratch/bundles" \
@@ -63,9 +63,20 @@ export FLATPAK_USER_DIR="$scratch/flatpak-user"
 for bundle in "$scratch"/bundles/*.flatpak; do
     flatpak install --user --noninteractive --bundle "$bundle" || exit 1
 done
+# Baseline: no extension, no --env style selection.
+# flatpak run --env=QT_QPA_PLATFORM=wayland io.github.Neikon.DMT.Gallery.Flatpak.Widgets --smoke
 ```
 
-Extract the Fedora RPM from this run and point native Qt at its plugin directory before launching any gallery. Use the VM's Qt when it matches the RPM's ABI. If it differs, run the native Qt cases in the matching Distrobox with the same Wayland session. The Qt Flatpaks load the plugin bundled with their SDK build.
+Then build the shared style extension from the same worktree and SHA and install it into the same isolated installation. The DMT comparison uses only this extension plus launch flags, matching an external app: no bundled plugin, no injected `QT_PLUGIN_PATH`.
+
+```bash
+"$scratch/source/flatpak/build-dmt-style.sh" 6.11 "$scratch/style-bundles" \
+    > "$scratch/style-build.log" 2>&1 || exit 1
+flatpak install --user --noninteractive --bundle \
+    "$scratch/style-bundles/org.kde.KStyle.DMT-6.11-x86_64.flatpak" || exit 1
+```
+
+Extract the Fedora RPM from this run and point native Qt at its plugin directory before launching any native gallery. Use the VM's Qt when it matches the RPM's ABI. If it differs, run the native Qt cases in the matching Distrobox with the same Wayland session.
 
 ```bash
 prefix="$scratch/rpm-prefix"
@@ -88,7 +99,7 @@ cat "$scratch/wayland-smoke.log"
 printf 'Smoke exit status: %s\n' "$result"
 ```
 
-The script checks Wayland windows and the Flatpak socket permissions. Expect `GdkWaylandDisplay` for GTK and `wayland · QStyle: dmt` for Qt. The style name identifies DMT. The RPM and bundle build paths establish which SHA was tested. Save the build and smoke logs with that SHA. On a fresh SSH connection, restore `scratch` and the relevant environment variables, including `QT_PLUGIN_PATH` for native Qt and `FLATPAK_USER_DIR` for the isolated bundles.
+The script checks Wayland windows and the Flatpak socket permissions. It is the DMT-selected phase: it passes `QT_STYLE_OVERRIDE=DMT` at launch for every Qt case, so it requires the RPM plugin path for native Qt and the installed `org.kde.KStyle.DMT` extension for the Flatpaks. Expect `GdkWaylandDisplay` for GTK and `wayland · QStyle: dmt` for Qt. The style name identifies DMT. The RPM and bundle build paths establish which SHA was tested. Save the build and smoke logs with that SHA. On a fresh SSH connection, restore `scratch` and the relevant environment variables, including `QT_PLUGIN_PATH` for native Qt and `FLATPAK_USER_DIR` for the isolated bundles. To confirm a gallery really loads the extension and not a bundle, check that the app files contain no `dmt6.so` and that `flatpak run --env=QT_STYLE_OVERRIDE=DMT APP_ID --smoke` reports `QStyle: dmt` only after the extension is installed; removing the extension must return the baseline style. For Quick/Kirigami, add `--env=QT_QUICK_CONTROLS_STYLE=org.kde.desktop` only as a separate external comparison, after recording the default `Controls:` style.
 
 | Toolkit | Native command | Flatpak app ID |
 | --- | --- | --- |
@@ -108,7 +119,7 @@ Repeat the relevant interactions in **both installation types for every toolkit*
 
 ## Distinguish sandbox defaults from DMT integration
 
-- First launch the Flatpaks with their default sandbox. Note the style, palette and GTK CSS actually available there. The sandboxed Qt apps include a DMT plugin compiled against the KDE SDK, so you can then opt into the test style with `flatpak run --env=QT_STYLE_OVERRIDE=DMT APP_ID`. Compare it with the same DMT revision natively. Avoid loading the system's Qt plugin into a different Flatpak runtime.
+- First launch the Flatpaks with their default sandbox, before installing the style extension and without any style selection. Note the style, palette and GTK CSS actually available there. Then install the branch-matched `org.kde.KStyle.DMT` extension from the same revision and opt into the test style with `flatpak run --env=QT_STYLE_OVERRIDE=DMT APP_ID`. The galleries contain no bundled plugin, so `QStyle: dmt` in this phase proves the extension was loaded. Compare it with the same DMT revision natively. Avoid loading the system's Qt plugin into a different Flatpak runtime.
 - For Qt settings, prefer the read-only one-shot grant `flatpak run --filesystem=xdg-config/dmtrc:ro APP_ID` so the sandbox reads the host `dmtrc` without copying or editing per-app config; verify the mount with `cat "$XDG_CONFIG_HOME/dmtrc"` and `/proc/self/mountinfo` inside the sandbox. This grant exposes only `dmtrc`, not `kdeglobals`, so it is not equivalent palette configuration.
 - For GTK 4 and libadwaita, prefer the read-only one-shot grant documented in the [README](../README.md#gtk-4-and-libadwaita): `gtk.css`, `colors.css` and (when the generated `gtk.css` imports it) `kde_window_geometry.css` under `xdg-config/gtk-4.0`, each `:ro`, plus `settings.ini` for plain GTK 4 in dark mode. Verify the mounts are read-only in `/proc/self/mountinfo` inside the sandbox and that the entry colors match the native run. Entry colors alone do not prove the window base: in the dark gallery test, CSS-only plain GTK 4 matched the native entry colors but rendered a light window background around dark controls, while adding `settings.ini` fixed it. libadwaita matched natively with CSS only in both light and dark, so check `Adw.StyleManager` and do not grant `settings.ini` there. Relaunch without the flags to confirm the sandbox baseline returns, and check `flatpak override --user --show APP_ID` is empty when no persistent override was intended.
 - For the light comparison, record the VM’s current color scheme and back up `~/.config/kdeglobals`, `~/.config/dmtrc` and the files under `~/.config/gtk-4.0/` with a `sha256sum` manifest. Switch to a light DMT scheme in the VM’s Plasma session, for example with `QT_QPA_PLATFORM=wayland plasma-apply-colorscheme DMTLightMaterial`. Verify the native probe reports `gtk-interface-color-scheme=LIGHT` and `Adw.StyleManager` light before probing baseline, CSS-only and CSS-plus-`settings.ini` runs and capturing Options menus. The portal's raw `color-scheme` read 2 (light) in the light session and 1 (dark) in the dark session, but confirm with the GTK/Adw probes rather than the portal alone. Reapply the recorded scheme and check the files against the manifest. Restore any differences from the backup and verify again. Only fall back to a controlled **copy** in the gallery's own `~/.var/app/APP_ID/config` when the grant cannot be used: Qt may need `dmtrc` and `kdeglobals`, and a CSS copy can change controls while leaving a different base theme. Back up existing files, check imports, and restore them after the test. Keep host directory access and X11 sockets out of the test.

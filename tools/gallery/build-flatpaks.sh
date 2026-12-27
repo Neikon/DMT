@@ -24,7 +24,7 @@ finish_app() {
     chmod +x "$command"
 
     flatpak build-finish --no-inherit-permissions --socket=wayland --device=dri \
-        --env=QT_PLUGIN_PATH=/app/lib/qt6/plugins --command=gallery "$app"
+        --command=gallery "$app"
     flatpak build-export "$work/repo" "$app"
     flatpak build-bundle "$work/repo" "$output/$id.flatpak" "$id" master
 }
@@ -41,7 +41,10 @@ for variant in Gtk4 Adwaita; do
     fi
 done
 
-# Compile both Qt galleries and the test copy of DMT against the KDE runtime ABI.
+# Compile the Qt galleries against the KDE runtime ABI. The galleries are
+# ordinary apps: they bundle no DMT plugin and inject no plugin path. A DMT
+# comparison installs the shared org.kde.KStyle.DMT extension and selects it
+# at launch, exactly as an external app would.
 qt_app="$work/Widgets"
 flatpak build-init "$qt_app" "$id_prefix.Widgets" org.kde.Sdk org.kde.Platform 6.11
 flatpak build --filesystem="$source_dir:ro" --filesystem="$work" "$qt_app" \
@@ -50,10 +53,6 @@ cmake -S "$1/tools/gallery" -B "$2/qt" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMA
 cmake --build "$2/qt" --parallel "$3"
 cmake --install "$2/qt"
 rm /app/bin/dmt-gallery-gtk
-cmake -S "$1" -B "$2/style" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/app \
-    -DBUILD_QT5=OFF -DBUILD_QT6=ON -DWITH_DECORATIONS=OFF -DFOR_FLATPAK=ON -DBUILD_TESTING=OFF
-cmake --build "$2/style" --target darkly6 --parallel "$3"
-install -Dm755 "$2/style/bin/dmt6.so" /app/lib/qt6/plugins/styles/dmt6.so
 SDK
 
 for variant in Quick Kirigami; do
@@ -61,7 +60,6 @@ for variant in Quick Kirigami; do
     app="$work/$variant"
     flatpak build-init "$app" "$id" org.kde.Sdk org.kde.Platform 6.11
     install -Dm755 "$qt_app/files/bin/dmt-gallery-quick" "$app/files/bin/dmt-gallery-quick"
-    install -Dm755 "$qt_app/files/lib/qt6/plugins/styles/dmt6.so" "$app/files/lib/qt6/plugins/styles/dmt6.so"
     if [[ "$variant" == Kirigami ]]; then
         finish_app "$app" "$id" Kirigami dmt-gallery-quick --kirigami
     else
