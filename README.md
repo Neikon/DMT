@@ -70,6 +70,73 @@ In **DMT Settings → Transparency → GTK and libadwaita**, set the opacity of 
 
 Clear the checkbox to remove DMT’s GTK color and opacity rules. Existing GTK stylesheets and Plasma’s own GTK integration are preserved. Turn the option off before uninstalling if you want to remove the user color rules.
 
+## Flatpak Qt apps: install the DMT style extension
+
+A Qt Flatpak does not need to bundle DMT itself. DMT publishes a shared style
+extension, `org.kde.KStyle.DMT`, for KDE 6.10 and 6.11 (x86_64 only). It
+contains only `dmt6.so` and installs into the `org.kde.KStyle` extension point
+of the matching `org.kde.Platform` runtime, so any KDE-runtime Qt app can load
+it. The extension is the **Qt plugin only**: it does not install window
+decorations, the Plasma theme, GTK colors, or your settings. Selecting the
+style and reading `dmtrc` are separate steps, covered below.
+
+Check which runtime your app uses. Replace `APP_ID` with its Flatpak ID.
+
+```sh
+flatpak info --show-runtime APP_ID
+```
+
+For `org.kde.Platform/x86_64/6.11`, download the 6.11 bundle from
+[GitHub Releases](https://github.com/Neikon/DMT/releases) and check it against
+`SHA256SUMS` in the same release. Install it for your user:
+
+```sh
+flatpak install --user --bundle org.kde.KStyle.DMT-6.11-x86_64.flatpak
+```
+
+Use `6.10` in the file name for apps on `org.kde.Platform//6.10`. A 6.11 bundle
+does not load in a 6.10 app and vice versa; there is no
+bundle for KDE 6.9 or Qt 5, whose Flathub KDE runtimes are end-of-life. Apps
+built on a custom Qt or a non-KDE runtime do not use this extension.
+
+Then select DMT for one launch. The `--env` selects the plugin; the
+read-only `dmtrc` grant is what lets it read your host settings:
+
+```sh
+flatpak run --env=QT_STYLE_OVERRIDE=DMT --filesystem=xdg-config/dmtrc:ro APP_ID
+```
+
+Create your settings natively first (DMT Settings writes `dmtrc`); the grant
+only exposes a file that already exists. Without the grant, the app uses its
+own per-app `dmtrc` (see [Flatpak apps and DMT settings](#flatpak-apps-and-dmt-settings)).
+Installing the extension alone does not force DMT on any app — an app still
+needs `QT_STYLE_OVERRIDE=DMT` or its own style selection, and controls that
+use their own rendering or stylesheet may ignore some settings. The
+`org.kde.desktop` Qt Quick style delegates some controls to the Qt widget style.
+
+To make the same selection and read-only `dmtrc` access persistent for one
+app, use a per-app override instead of the launch flags:
+
+```sh
+flatpak override --user --env=QT_STYLE_OVERRIDE=DMT \
+  --filesystem=xdg-config/dmtrc:ro APP_ID
+```
+
+To stop using DMT in one app, run
+`flatpak override --user --unset-env=QT_STYLE_OVERRIDE --nofilesystem=xdg-config/dmtrc APP_ID`.
+If you no longer use the extension with any app on that branch, uninstall it
+with `flatpak uninstall --user org.kde.KStyle.DMT//6.11` (or `//6.10`).
+Avoid `flatpak override --user --reset APP_ID`, which removes every override
+for the app. Re-check the override after an app update.
+
+Build the bundles yourself from a checkout, after installing the matching
+SDK and runtime:
+
+```sh
+flatpak install --user org.kde.Sdk//6.11 org.kde.Platform//6.11
+flatpak/build-dmt-style.sh 6.11 "$HOME/dmt-style-bundles"
+```
+
 ## Flatpak apps and DMT settings
 
 In the KDE 6.11 gallery apps tested, the sandbox reports `QStyle: dmt` while still not seeing the host settings. By default it only sees its own `~/.var/app/APP_ID/config/dmtrc`, which may be empty or stale, never the host `~/.config/dmtrc`. Selecting the plugin is not the same as loading your settings.
@@ -84,7 +151,7 @@ The host file is mounted read-only at the sandbox’s `$XDG_CONFIG_HOME/dmtrc`, 
 
 Prerequisites and limits:
 
-- The app must already bundle a DMT plugin built for its runtime ABI. Do not load the host’s Qt plugin into a Flatpak runtime.
+- The app needs a DMT plugin built for its runtime ABI, either bundled by the app or from the matching [style extension](#flatpak-qt-apps-install-the-dmt-style-extension). Do not load the host’s Qt plugin into a Flatpak runtime.
 - `QT_STYLE_OVERRIDE=DMT` selects the style; `dmtrc` only takes effect once the plugin is loaded. In the gallery apps the style is already `dmt` by default, and Quick/Kirigami report `Controls: org.kde.desktop`.
 - Measured on the gallery controls, `ButtonHeight=17` (default 5) made the Pinned, Options and Save workspace buttons 12 px taller in Qt Widgets, Qt Quick and Kirigami, both natively and sandboxed. `org.kde.desktop` bridges some controls through DMT; other Quick controls may render themselves, so do not expect every `dmtrc` setting to affect every Quick control.
 - No host palette transfer was measured. The grant exposes only `dmtrc`, not `kdeglobals`, and DMT polishes the palette the app already has; a missing `kdeglobals` alone does not prove a palette mismatch.
@@ -179,7 +246,7 @@ flatpak override --user \
   --nofilesystem=xdg-config/gtk-4.0/settings.ini
 ```
 
-The Qt `dmtrc` grant is a separate, optional global override. It only exposes host settings to apps that already bundle a runtime-compatible DMT plugin; it does not enable DMT where the plugin is absent, and this documentation sets no global `QT_STYLE_OVERRIDE`:
+The Qt `dmtrc` grant is a separate, optional global override. It only exposes host settings to apps with a runtime-compatible DMT plugin (bundled or from the style extension); it does not enable DMT where the plugin is absent, and this documentation sets no global `QT_STYLE_OVERRIDE`:
 
 ```sh
 flatpak override --user --filesystem=xdg-config/dmtrc:ro
