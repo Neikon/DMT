@@ -63,6 +63,7 @@ QByteArray controlColors(QByteArray style, const GtkSurfaceOpacity &opacity)
     style.replace("@DMT_TAB_ALPHA@", alpha(opacity.tab));
     style.replace("@DMT_SELECTION_ALPHA@", alpha(opacity.selection));
     style.replace("@DMT_SELECTION_FG@", opacity.selection < 50 ? "@theme_fg_color" : "@theme_selected_fg_color_breeze");
+    style.replace("@DMT_WINDOW_ALPHA@", alpha(opacity.window));
     style.replace("@DMT_HEADER_ALPHA@", alpha(opacity.header));
     style.replace("@DMT_CARD_ALPHA@", alpha(opacity.card));
     return style;

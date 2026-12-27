@@ -92,6 +92,7 @@ void GtkCardOpacityTest::testCardAlphaGenerated()
     QVERIFY(css.contains(QStringLiteral("dmt_window_bg alpha(@theme_bg_color_breeze, 0.48)")));
     QVERIFY(css.contains(QStringLiteral("dmt_header_bg alpha(@theme_header_background_breeze, 0.45)")));
     QVERIFY(css.contains(QStringLiteral("dmt_popup_bg alpha(@tooltip_background_breeze, 0.45)")));
+    QVERIFY(css.contains(QStringLiteral("0 0 0 1px alpha(alpha(@theme_fg_color, 0.18), 0.48)")));
 
     QVERIFY(Darkly::applyGtkPalette(true, {48, 45, 45, 45}));
     QVERIFY(readGtkCss(4).contains(QStringLiteral("dmt_card_bg alpha(@theme_button_background_normal_breeze, 0.45)")));
