@@ -3,6 +3,7 @@
 #include <QDialog>
 #include <QFile>
 #include <QGraphicsWidget>
+#include <QHeaderView>
 #include <QImage>
 #include <QListView>
 #include <QScrollArea>
@@ -18,6 +19,7 @@
 #include <QStyleOptionViewItem>
 #include <QStylePlugin>
 #include <QTabBar>
+#include <QTableView>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -552,6 +554,33 @@ private Q_SLOTS:
 
             // Both frame variants replace the 24% window fill with the 25% view fill.
             QCOMPARE(image.pixelColor(sidePanel ? 2 : 8, 40).alpha(), 64);
+            QCOMPARE(image.pixelColor(60, 40).alpha(), 64);
+        }
+
+        QTableView table(&dialog);
+        table.viewport()->setBackgroundRole(QPalette::Base);
+        palette.setColor(QPalette::AlternateBase, QColor(22, 38, 50));
+        palette.setColor(QPalette::Button, QColor(34, 52, 68));
+        QStyleOptionViewItem row;
+        row.state = QStyle::State_Enabled | QStyle::State_Active;
+        row.rect = frame.rect;
+        row.palette = palette;
+        row.features = QStyleOptionViewItem::Alternate;
+        QStyleOptionHeader header;
+        header.state = row.state;
+        header.rect = row.rect;
+        header.palette = palette;
+        for (const bool isHeader : {false, true}) {
+            QImage image(row.rect.size(), QImage::Format_ARGB32_Premultiplied);
+            image.fill(isHeader ? QColor(34, 52, 68) : QColor(Qt::transparent));
+            QPainter painter(&image);
+            if (isHeader)
+                style->drawControl(QStyle::CE_HeaderSection, &header, &painter, table.horizontalHeader());
+            else {
+                style->drawPrimitive(QStyle::PE_PanelItemViewRow, &row, &painter, &table);
+                style->drawPrimitive(QStyle::PE_PanelItemViewItem, &row, &painter, &table);
+            }
+            painter.end();
             QCOMPARE(image.pixelColor(60, 40).alpha(), 64);
         }
     }
