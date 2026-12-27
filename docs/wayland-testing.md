@@ -74,7 +74,7 @@ done
 Then build the shared style extension from the same worktree and SHA and install it into the same isolated installation. The DMT comparison uses only this extension plus launch flags, matching an external app: no bundled plugin, no injected `QT_PLUGIN_PATH`.
 
 ```bash
-"$scratch/source/flatpak/build-dmt-style.sh" 6.11 "$scratch/style-bundles" \
+env -u FLATPAK_USER_DIR "$scratch/source/flatpak/build-dmt-style.sh" 6.11 "$scratch/style-bundles" \
     > "$scratch/style-build.log" 2>&1 || exit 1
 flatpak install --user --noninteractive --bundle \
     "$scratch/style-bundles/org.kde.KStyle.DMT-6.11-x86_64.flatpak" || exit 1
