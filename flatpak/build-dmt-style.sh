@@ -43,9 +43,15 @@ install -Dm755 "$2/build/bin/dmt6.so" \
     /usr/share/runtime/lib/plugins/DMT/styles/dmt6.so
 install -Dm644 -t /usr/share/runtime/lib/plugins/DMT/qml/org/neikon/dmt \
     "$1/kstyle/quick/org/neikon/dmt/"{qmldir,ApplicationWindow.qml,Page.qml}
+platform=kf6/kirigami/platform
+test -f "/usr/lib/plugins/$platform/org.kde.desktop.so"
+mkdir -p "/usr/share/runtime/lib/plugins/DMT/$platform"
+ln -s "/usr/lib/plugins/$platform/org.kde.desktop.so" \
+    "/usr/share/runtime/lib/plugins/DMT/$platform/org.neikon.dmt.so"
 SDK
 
 test -f "$build_dir/files/styles/dmt6.so"
+test -L "$build_dir/files/kf6/kirigami/platform/org.neikon.dmt.so"
 for file in qmldir ApplicationWindow.qml Page.qml; do
     test -f "$build_dir/files/qml/org/neikon/dmt/$file"
 done

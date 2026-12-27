@@ -134,8 +134,17 @@ if (NOT FOR_FLATPAK)
     install(FILES dmt.themerc  DESTINATION  ${KDE_INSTALL_DATADIR}/kstyle/themes)
 endif()
 
-if (QT_MAJOR_VERSION EQUAL 6 AND NOT FOR_FLATPAK)
+if (QT_MAJOR_VERSION EQUAL 6 AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT FOR_FLATPAK)
     install(DIRECTORY quick/org DESTINATION "${KDE_INSTALL_QMLDIR}")
+
+    # Kirigami looks up its platform plugin by the active Quick style name.
+    include(ECMQueryQt)
+    ecm_query_qt(dmt_qt_plugins_dir QT_INSTALL_PLUGINS)
+    set(dmt_kirigami_platform_dir "kf6/kirigami/platform")
+    file(CREATE_LINK "${dmt_qt_plugins_dir}/${dmt_kirigami_platform_dir}/org.kde.desktop.so"
+         "${CMAKE_CURRENT_BINARY_DIR}/org.neikon.dmt.so" SYMBOLIC)
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/org.neikon.dmt.so"
+            DESTINATION "${KDE_INSTALL_QTPLUGINDIR}/${dmt_kirigami_platform_dir}")
 endif()
 
 ########### subdirectories ###############

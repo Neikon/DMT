@@ -75,6 +75,7 @@ For a local installation outside Qt's default import paths, add the installation
 flatpak run --unset-env=QT_STYLE_OVERRIDE --env=QT_QPA_PLATFORMTHEME=kde \
   --env=QT_QUICK_CONTROLS_STYLE=org.neikon.dmt \
   --env=QML_IMPORT_PATH=/usr/share/runtime/lib/plugins/DMT/qml \
+  --env=QT_PLUGIN_PATH=/usr/share/runtime/lib/plugins/DMT:/app/lib/plugins:/usr/share/runtime/lib/plugins \
   --filesystem=xdg-config/dmtrc:ro APP_ID
 ```
 
