@@ -91,7 +91,12 @@ ecm_add_test(
 
 ecm_add_test(
     dmtstyle_test.cpp
-    LINK_LIBRARIES Qt${QT_MAJOR_VERSION}::Test Qt${QT_MAJOR_VERSION}::Widgets
+    ${test_config_SRCS}
+    LINK_LIBRARIES
+        Qt${QT_MAJOR_VERSION}::Test
+        Qt${QT_MAJOR_VERSION}::Widgets
+        KF${QT_MAJOR_VERSION}::ConfigCore
+        KF${QT_MAJOR_VERSION}::ConfigGui
     TEST_NAME dmtstyle_test${QT_MAJOR_VERSION}
 )
 add_dependencies(dmtstyle_test${QT_MAJOR_VERSION} darkly${QT_MAJOR_VERSION})

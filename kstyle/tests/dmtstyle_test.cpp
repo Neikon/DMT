@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <QFile>
+#include <QGraphicsWidget>
 #include <QImage>
 #include <QLineEdit>
 #include <QPainter>
@@ -10,11 +11,14 @@
 #include <QStyleOptionComboBox>
 #include <QStyleOptionFrame>
 #include <QStyleOptionToolButton>
+#include <QStyleOptionViewItem>
 #include <QStylePlugin>
 #include <QTemporaryDir>
 #include <QtTest>
 
 #include <memory>
+
+#include "darklystyleconfigdata.h"
 
 class DmtStyleTest : public QObject
 {
@@ -226,6 +230,57 @@ private Q_SLOTS:
             button.state = QStyle::State_None;
             QCOMPARE(paint().pixelColor(72, 43).alpha(), 0);
         }
+    }
+
+    void dolphinItemViewSelectionUsesButtonCornerRadius()
+    {
+        QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
+        auto plugin = qobject_cast<QStylePlugin *>(loader.instance());
+        QVERIFY2(plugin, qPrintable(loader.errorString()));
+        std::unique_ptr<QStyle> style(plugin->create(QStringLiteral("DMT")));
+        QVERIFY(style != nullptr);
+
+        const int originalCornerRadius = Darkly::StyleConfigData::cornerRadius();
+        const int originalButtonRadius = Darkly::StyleConfigData::buttonCornerRadius();
+        const auto restoreConfig = qScopeGuard([&] {
+            Darkly::StyleConfigData::setCornerRadius(originalCornerRadius);
+            Darkly::StyleConfigData::setButtonCornerRadius(originalButtonRadius);
+        });
+        Darkly::StyleConfigData::setCornerRadius(1);
+
+        // Dolphin (KItemListView) draws PE_PanelItemViewItem with the QGraphicsWidget
+        // as styleObject and a plain viewport widget.
+        QGraphicsWidget graphicsWidget;
+        QWidget viewport;
+        const auto render = [&](QStyle::State state) {
+            QStyleOptionViewItem option;
+            option.rect = QRect(0, 0, 120, 28);
+            option.state = state | QStyle::State_Enabled | QStyle::State_Active;
+            option.viewItemPosition = QStyleOptionViewItem::OnlyOne;
+            option.styleObject = &graphicsWidget;
+            option.palette.setColor(QPalette::Highlight, QColor("#3f7fbf"));
+            QImage image(option.rect.size(), QImage::Format_ARGB32_Premultiplied);
+            image.fill(Qt::transparent);
+            QPainter painter(&image);
+            style->drawPrimitive(QStyle::PE_PanelItemViewItem, &option, &painter, &viewport);
+            painter.end();
+            return image;
+        };
+
+        Darkly::StyleConfigData::setButtonCornerRadius(0);
+        QVERIFY(render(QStyle::State_Selected).pixelColor(0, 0).alpha() > 200);
+
+        Darkly::StyleConfigData::setButtonCornerRadius(8);
+        const QImage selected = render(QStyle::State_Selected);
+        QCOMPARE(selected.pixelColor(2, 2).alpha(), 0);
+        QVERIFY(selected.pixelColor(60, 14).alpha() > 200);
+        const QImage hovered = render(QStyle::State_MouseOver);
+        QCOMPARE(hovered.pixelColor(2, 2).alpha(), 0);
+        QVERIFY(hovered.pixelColor(60, 14).alpha() > 0);
+
+        // Auto keeps the generic CornerRadius (1), not the capsule.
+        Darkly::StyleConfigData::setButtonCornerRadius(-1);
+        QVERIFY(render(QStyle::State_Selected).pixelColor(0, 7).alpha() > 200);
     }
 
     void checkboxUsesAUniformEdge()
