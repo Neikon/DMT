@@ -47,10 +47,6 @@
 #include <QTimer>
 #include <QVariantAnimation>
 
-#if DARKLY_HAVE_X11
-#include <QX11Info>
-#endif
-
 #include <vector>
 
 K_PLUGIN_FACTORY_WITH_JSON(DarklyDecoFactory, "darkly.json", registerPlugin<Darkly::Decoration>(); registerPlugin<Darkly::Button>();)
@@ -1054,9 +1050,6 @@ QMarginsF Decoration::bordersFor(qreal scale) const
 
 void Decoration::setScaledCornerRadius()
 {
-    // On X11, the smallSpacing value is used for scaling.
-    // On Wayland, this value has constant factor of 2.
-    // Removing it will break radius scaling on X11.
     m_scaledCornerRadius = KDecoration3::snapToPixelGrid(((m_internalSettings->otherCornerRadius() < 0) ? m_internalSettings->cornerRadius() : m_internalSettings->otherCornerRadius()) * settings()->smallSpacing(), window()->nextScale());
 }
 

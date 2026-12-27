@@ -37,17 +37,6 @@
 #include <QQuickItem>
 #endif
 
-#if DARKLY_HAVE_KWAYLAND
-namespace KWayland
-{
-namespace Client
-{
-class Pointer;
-class Seat;
-}
-}
-#endif
-
 namespace Darkly
 {
 
@@ -156,12 +145,6 @@ protected:
     */
     void initializeBlackList();
 
-    //* initializes the Wayland specific parts
-    void initializeWayland();
-
-    //* The Wayland Seat's hasPointer property changed
-    void waylandHasPointerChanged(bool hasPointer);
-
     //@}
 
     //* returns true if widget is dragable
@@ -186,14 +169,7 @@ protected:
     //* start drag
     void startDrag(QWindow *);
 
-    //* X11 specific implementation for startDrag
-    void startDragX11(QWindow *, const QPoint &);
-
-    //* Wayland specific implementation for startDrag
-    void startDragWayland(QWindow *, const QPoint &);
-
     //* returns true if window manager is used for moving
-    /** right now this is true only for X11 */
     bool supportWMMoveResize() const;
 
     //* utility function
@@ -330,18 +306,6 @@ private:
 
     //* application event filter
     QObject *_appEventFilter = nullptr;
-
-#if DARKLY_HAVE_KWAYLAND
-
-    //* The Wayland seat object which needs to be passed to move requests.
-    KWayland::Client::Seat *_seat = nullptr;
-
-    //* The Wayland pointer object where we get pointer events on.
-    KWayland::Client::Pointer *_pointer = nullptr;
-
-    //* latest serial which needs to be passed to the move requests.
-    quint32 _waylandSerial = 0;
-#endif
 
     //* allow access of all private members to the app event filter
     friend class AppEventFilter;

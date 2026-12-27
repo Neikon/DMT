@@ -84,22 +84,6 @@
 #include <QQuickWindow>
 #endif
 
-#if DARKLY_HAVE_X11
-#include <QX11Info>
-#include <xcb/xcb.h>
-
-#include <NETWM>
-
-#endif
-
-#if DARKLY_HAVE_KWAYLAND
-#include <KWayland/Client/connection_thread.h>
-#include <KWayland/Client/pointer.h>
-#include <KWayland/Client/registry.h>
-#include <KWayland/Client/seat.h>
-#include <KWayland/Client/shell.h>
-#endif
-
 namespace Util
 {
 template<class T>
@@ -200,57 +184,6 @@ void WindowManager::initialize()
 
     initializeWhiteList();
     initializeBlackList();
-    initializeWayland();
-}
-
-//_______________________________________________________
-void WindowManager::initializeWayland()
-{
-#if DARKLY_HAVE_KWAYLAND
-    if (!Helper::isWayland())
-        return;
-    if (_seat)
-        return;
-
-    using namespace KWayland::Client;
-    auto connection = ConnectionThread::fromApplication(this);
-    if (!connection)
-        return;
-
-    auto registry = new Registry(this);
-    registry->create(connection);
-    connect(registry, &Registry::interfacesAnnounced, this, [registry, this] {
-        const auto interface = registry->interface(Registry::Interface::Seat);
-        if (interface.name != 0) {
-            _seat = registry->createSeat(interface.name, interface.version, this);
-            connect(_seat, &Seat::hasPointerChanged, this, &WindowManager::waylandHasPointerChanged);
-        }
-    });
-
-    registry->setup();
-    connection->roundtrip();
-#endif
-}
-
-//_______________________________________________________
-void WindowManager::waylandHasPointerChanged(bool hasPointer)
-{
-#if DARKLY_HAVE_KWAYLAND
-    Q_ASSERT(_seat);
-    if (hasPointer) {
-        if (!_pointer) {
-            _pointer = _seat->createPointer(this);
-            connect(_pointer, &KWayland::Client::Pointer::buttonStateChanged, this, [this](quint32 serial) {
-                _waylandSerial = serial;
-            });
-        }
-    } else {
-        delete _pointer;
-        _pointer = nullptr;
-    }
-#else
-    Q_UNUSED(hasPointer);
-#endif
 }
 
 //_____________________________________________________________
@@ -872,63 +805,10 @@ void WindowManager::startDrag(QWindow *window)
     }
 }
 
-//_______________________________________________________
-void WindowManager::startDragX11(QWindow *window, const QPoint &position)
-{
-#if DARKLY_HAVE_X11
-    // connection
-    auto connection(QX11Info::connection());
-
-    auto net_connection = connection;
-    const qreal dpiRatio = window->devicePixelRatio();
-    const QPoint origin = window->screen()->geometry().topLeft();
-    const QPoint native = (position - origin) * dpiRatio + origin;
-
-    xcb_ungrab_pointer(connection, XCB_TIME_CURRENT_TIME);
-    NETRootInfo(net_connection, NET::WMMoveResize).moveResizeRequest(window->winId(), native.x(), native.y(), NET::Move);
-
-#else
-
-    Q_UNUSED(window);
-    Q_UNUSED(position);
-
-#endif
-}
-
-//_______________________________________________________
-void WindowManager::startDragWayland(QWindow *window, const QPoint &)
-{
-#if DARKLY_HAVE_KWAYLAND
-    if (!_seat) {
-        return;
-    }
-
-    auto shellSurface = KWayland::Client::ShellSurface::fromWindow(window);
-    if (!shellSurface) {
-        // TODO: also check for xdg-shell in future
-        return;
-    }
-
-    shellSurface->requestMove(_seat, _waylandSerial);
-#else
-    Q_UNUSED(window);
-#endif
-}
-
 //____________________________________________________________
 bool WindowManager::supportWMMoveResize() const
 {
-#if DARKLY_HAVE_KWAYLAND
-    if (Helper::isWayland()) {
-        return true;
-    }
-#endif
-
-#if DARKLY_HAVE_X11
-    return Helper::isX11();
-#else
     return false;
-#endif
 }
 
 //____________________________________________________________
