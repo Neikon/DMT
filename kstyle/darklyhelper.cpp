@@ -1186,13 +1186,13 @@ void Helper::renderTabWidgetFrame(QPainter *painter, const QRect &rect, const QC
 }
 
 //______________________________________________________________________________
-void Helper::renderSelection(QPainter *painter, const QRect &rect, const QColor &color, Corners corners) const
+void Helper::renderSelection(QPainter *painter, const QRect &rect, const QColor &color, Corners corners, qreal radius) const
 {
     painter->setRenderHint(QPainter::Antialiasing);
     painter->setPen(Qt::NoPen);
     painter->setBrush(color);
 
-    QPainterPath path(roundedPath(rect, corners, StyleConfigData::cornerRadius()));
+    QPainterPath path(roundedPath(rect, corners, radius));
     painter->drawPath(path);
 }
 

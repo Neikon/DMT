@@ -5469,7 +5469,7 @@ bool Style::drawPanelItemViewRowPrimitive(const QStyleOption *option, QPainter *
     QPalette::ColorGroup colorGroup(QPalette::Disabled);
     if (widget->isEnabled())
         colorGroup = (option->state & State_Active) ? QPalette::Active : QPalette::Inactive;
-    _helper->renderSelection(painter, option->rect, option->palette.color(colorGroup, QPalette::Highlight), AllCorners);
+    _helper->renderSelection(painter, option->rect, option->palette.color(colorGroup, QPalette::Highlight), AllCorners, StyleConfigData::cornerRadius());
 
     return true;
 }
@@ -5571,13 +5571,15 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
                         corners |= CornersRight;
                 }
 
-                _helper->renderSelection(painter, rect, color, corners);
+                _helper->renderSelection(painter, rect, color, corners, StyleConfigData::cornerRadius());
                 return true;
             }
         }
     }
 
-    _helper->renderSelection(painter, rect, color, AllCorners);
+    // QML delegates arrive with no widget (KQuickStyleItem); follow ButtonCornerRadius like buttons.
+    // Widgets item views keep CornerRadius.
+    _helper->renderSelection(painter, rect, color, AllCorners, widget ? StyleConfigData::cornerRadius() : _helper->buttonRadius(rect));
 
     return true;
 }
