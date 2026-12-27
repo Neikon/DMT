@@ -106,9 +106,13 @@ read-only `dmtrc` grant is what lets it read your host settings:
 flatpak run --env=QT_STYLE_OVERRIDE=DMT --filesystem=xdg-config/dmtrc:ro APP_ID
 ```
 
-For a Qt Quick or Kirigami app that tries to load a QML style named `DMT`,
-also pass `--env=QT_QUICK_CONTROLS_STYLE=org.kde.desktop`. This selects KDE’s
-Qt Quick style, which delegates supported controls to the DMT widget plugin.
+The command above targets Qt Widgets. For Qt Quick or Kirigami apps that try
+to load a QML style named `DMT`, unset `QT_STYLE_OVERRIDE`. On KDE Platform,
+the KDE platform theme can select DMT from `widgetStyle=DMT` in the `[KDE]`
+group of `kdeglobals`. Select `org.kde.desktop` as the Quick Controls style
+so it can delegate supported controls to the DMT widget plugin. The
+[Wayland smoke script](tools/gallery/smoke-wayland.sh) shows the launch flags
+with a temporary config file containing just that setting.
 
 Create your settings natively first (DMT Settings writes `dmtrc`); the grant
 only exposes a file that already exists. Without the grant, the app uses its
