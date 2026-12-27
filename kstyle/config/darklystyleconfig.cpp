@@ -52,7 +52,8 @@ constexpr auto veilKey = "VeilEnabled";
 
 Darkly::GtkSurfaceOpacity savedGtkOpacity()
 {
-    return {Darkly::StyleConfigData::gtkWindowOpacity(), Darkly::StyleConfigData::gtkHeaderOpacity(), Darkly::StyleConfigData::gtkPopupOpacity()};
+    return {Darkly::StyleConfigData::gtkWindowOpacity(), Darkly::StyleConfigData::gtkHeaderOpacity(), Darkly::StyleConfigData::gtkPopupOpacity(),
+            Darkly::StyleConfigData::gtkCardOpacity()};
 }
 
 QString dmtBaseScheme(const QString &scheme)
@@ -116,7 +117,8 @@ StyleConfig::StyleConfig(QWidget *parent)
     connect(_gtkPaletteEnabled, &QAbstractButton::toggled, _gtkOpacitySettings, &QWidget::setEnabled);
     for (const auto &[slider, percent] : {std::pair{_gtkWindowOpacity, _gtkWindowOpacityPercent},
                                           std::pair{_gtkHeaderOpacity, _gtkHeaderOpacityPercent},
-                                          std::pair{_gtkPopupOpacity, _gtkPopupOpacityPercent}}) {
+                                          std::pair{_gtkPopupOpacity, _gtkPopupOpacityPercent},
+                                          std::pair{_gtkCardOpacity, _gtkCardOpacityPercent}}) {
         connect(slider, &QSlider::valueChanged, percent, &QSpinBox::setValue);
         connect(percent, &QSpinBox::valueChanged, slider, &QSlider::setValue);
         connect(slider, &QSlider::valueChanged, this, &StyleConfig::updateChanged);
@@ -286,7 +288,7 @@ void StyleConfig::save()
 
 GtkSurfaceOpacity StyleConfig::gtkOpacityControls() const
 {
-    return {_gtkWindowOpacity->value(), _gtkHeaderOpacity->value(), _gtkPopupOpacity->value()};
+    return {_gtkWindowOpacity->value(), _gtkHeaderOpacity->value(), _gtkPopupOpacity->value(), _gtkCardOpacity->value()};
 }
 
 void StyleConfig::setGtkOpacityControls(const GtkSurfaceOpacity &opacity)
@@ -297,6 +299,8 @@ void StyleConfig::setGtkOpacityControls(const GtkSurfaceOpacity &opacity)
     _gtkHeaderOpacityPercent->setValue(opacity.header);
     _gtkPopupOpacity->setValue(opacity.popup);
     _gtkPopupOpacityPercent->setValue(opacity.popup);
+    _gtkCardOpacity->setValue(opacity.card);
+    _gtkCardOpacityPercent->setValue(opacity.card);
 }
 
 void StyleConfig::saveGtkPalette()
@@ -316,6 +320,7 @@ void StyleConfig::saveGtkPalette()
     StyleConfigData::setGtkWindowOpacity(opacity.window);
     StyleConfigData::setGtkHeaderOpacity(opacity.header);
     StyleConfigData::setGtkPopupOpacity(opacity.popup);
+    StyleConfigData::setGtkCardOpacity(opacity.card);
 }
 
 void StyleConfig::savePaletteMode()

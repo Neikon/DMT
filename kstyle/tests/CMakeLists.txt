@@ -34,6 +34,22 @@ ecm_add_test(
         dolphinviewopacity_test${QT_MAJOR_VERSION}
 )
 
+# The GTK palette integration uses the Qt 6 settings module.
+if(QT_MAJOR_VERSION EQUAL 6)
+    ecm_add_test(
+        gtkcardopacity_test.cpp
+        ../config/gtkpalette.cpp
+        LINK_LIBRARIES Qt6::Test KF6::ConfigCore
+        TEST_NAME gtkcardopacity_test6
+    )
+    qt6_add_resources(gtkcardopacity_test6 "dmt_gtk_palette"
+        PREFIX "/dmt/gtk"
+        BASE "${CMAKE_CURRENT_SOURCE_DIR}/../config/gtk"
+        FILES ../config/gtk/common.css ../config/gtk/gtk4.css
+    )
+    target_include_directories(gtkcardopacity_test6 PRIVATE ../config)
+endif()
+
 # Test for blur helper behavior (config-only tests, no actual blur helper)
 ecm_add_test(
     blurhelper_test.cpp

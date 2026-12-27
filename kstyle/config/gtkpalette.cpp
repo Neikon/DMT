@@ -42,11 +42,13 @@ QByteArray surfaceColors(const GtkSurfaceOpacity &opacity)
     const auto window = alpha(opacity.window);
     const auto header = alpha(opacity.header);
     const auto popup = alpha(opacity.popup);
+    const auto card = alpha(opacity.card);
     return "@define-color dmt_window_bg alpha(@theme_bg_color_breeze, " + window + ");\n"
         + "@define-color dmt_view_bg alpha(@theme_base_color_breeze, " + window + ");\n"
         + "@define-color dmt_header_bg alpha(@theme_header_background_breeze, " + header + ");\n"
         + "@define-color dmt_header_backdrop alpha(@theme_header_background_backdrop_breeze, " + header + ");\n"
-        + "@define-color dmt_popup_bg alpha(@tooltip_background_breeze, " + popup + ");\n";
+        + "@define-color dmt_popup_bg alpha(@tooltip_background_breeze, " + popup + ");\n"
+        + "@define-color dmt_card_bg alpha(@theme_button_background_normal_breeze, " + card + ");\n";
 }
 
 bool prepareStylesheet(int version, bool enabled, const GtkSurfaceOpacity &opacity, Stylesheet &style)
@@ -135,7 +137,8 @@ void refreshGtkPalette()
     const KConfig config(QStringLiteral("dmtrc"), KConfig::NoGlobals);
     const auto style = config.group("Style");
     updateGtkPalette(true,
-                     {style.readEntry("GtkWindowOpacity", 100), style.readEntry("GtkHeaderOpacity", 100), style.readEntry("GtkPopupOpacity", 100)},
+                     {style.readEntry("GtkWindowOpacity", 100), style.readEntry("GtkHeaderOpacity", 100), style.readEntry("GtkPopupOpacity", 100),
+                      style.readEntry("GtkCardOpacity", 100)},
                      true);
 }
 }
