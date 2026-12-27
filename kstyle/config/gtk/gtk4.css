@@ -56,7 +56,9 @@ popover > contents, popover > arrow {
 }
 
 /* The stock theme hardcodes greys and blue here; use the DMT palette instead.
-   Disabled rules from the stock theme keep higher specificity. */
+   The user stylesheet outranks the stock theme regardless of specificity,
+   so enabled-only rules below use :not(:disabled) to keep the stock
+   disabled trough/progress/highlight rules legible. */
 notebook > stack:not(:only-child) {
   background-color: transparent;
 }
@@ -87,16 +89,16 @@ scale:focus:focus-visible > trough, scale > trough > slider {
   outline-color: @theme_view_active_decoration_color_breeze;
 }
 
-progressbar > trough, scale > trough, scale > trough > fill {
+progressbar > trough:not(:disabled), scale > trough:not(:disabled), scale > trough > fill:not(:disabled) {
   background-color: alpha(@theme_fg_color, 0.08);
   border-color: alpha(@theme_fg_color, 0.18);
 }
 
-progressbar > trough > progress, scale > trough > highlight {
+progressbar > trough > progress:not(:disabled), scale > trough > highlight:not(:disabled) {
   border-color: @theme_selected_bg_color_breeze;
 }
 
-row:selected progressbar > trough > progress, row:selected scale > trough > highlight {
+row:selected progressbar > trough > progress:not(:disabled), row:selected scale > trough > highlight:not(:disabled) {
   border-color: shade(@theme_selected_bg_color_breeze, 0.7);
 }
 
