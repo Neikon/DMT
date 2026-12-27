@@ -25,6 +25,8 @@
 
 #include "darklyexceptiondialog.h"
 
+#include <QPushButton>
+
 namespace Darkly
 {
 
