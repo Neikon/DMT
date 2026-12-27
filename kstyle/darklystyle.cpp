@@ -1221,6 +1221,14 @@ void Style::polishQuickWindow(QWindow *window) const
 }
 
 //______________________________________________________________
+QColor Style::capColorToWindowOpacity(QColor color, const QWidget *widget) const
+{
+    const auto window = widget ? widget->window() : nullptr;
+    if (window && window->windowType() == Qt::Window && StyleConfigData::qtWindowOpacity() < 100 && _helper->hasAlphaChannel(window))
+        color.setAlphaF(qMin(color.alphaF(), Darkly::effectiveOpacity(StyleConfigData::qtWindowOpacity(), window) / 100.0));
+    return color;
+}
+
 void Style::renderWindowBackground(QWidget *widget, const QRegion &region) const
 {
     const auto &palette(widget->palette());
@@ -5036,7 +5044,7 @@ bool Style::drawFrameMenuPrimitive(const QStyleOption *option, QPainter *painter
 }
 
 //______________________________________________________________
-bool Style::drawFrameGroupBoxPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *) const
+bool Style::drawFrameGroupBoxPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
     // cast option and check
     const auto frameOption(qstyleoption_cast<const QStyleOptionFrame *>(option));
@@ -5049,7 +5057,7 @@ bool Style::drawFrameGroupBoxPrimitive(const QStyleOption *option, QPainter *pai
 
     // normal frame
     const auto &palette(option->palette);
-    const auto background(_helper->wellBackgroundColor(palette, false));
+    const auto background(capColorToWindowOpacity(_helper->wellBackgroundColor(palette, false), widget));
     // const State& state( option->state );
     // const bool mouseOver ( widget->property("HOVER").toBool() );  // can cause crashes
 
@@ -5094,7 +5102,7 @@ bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *pa
 
     // define colors
     const auto &palette(option->palette);
-    const auto background(_helper->frameBackgroundColor(palette));
+    const auto background(capColorToWindowOpacity(_helper->frameBackgroundColor(palette), widget));
     _helper->renderTabWidgetFrame(painter, option->rect, background, AllCorners);
 
     return true;
@@ -7282,8 +7290,18 @@ bool Style::drawShapedFrameControl(const QStyleOption *option, QPainter *painter
             drawFrameMenuPrimitive(option, painter, widget);
             return true;
 
-        } else
+        } else {
+            // the parent style would fill the whole frame opaquely, covering the translucent
+            // window background; punch a hole and fill at QtWindowOpacity instead
+            const auto window = widget ? widget->window() : nullptr;
+            if (window && window->windowType() == Qt::Window && StyleConfigData::qtWindowOpacity() < 100 && _helper->hasAlphaChannel(window)
+                && frameOpt->lineWidth > 0) {
+                _helper->renderTransparentArea(painter, option->rect);
+                painter->fillRect(option->rect, capColorToWindowOpacity(option->palette.color(QPalette::Base), widget));
+                return true;
+            }
             break;
+        }
     }
 
     default:
