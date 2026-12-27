@@ -269,17 +269,18 @@ private Q_SLOTS:
         // construct a fresh style per case (construction reloads the config).
         KConfig config(QStringLiteral("dmtrc"));
         KConfigGroup common(&config, QStringLiteral("Common"));
+        KConfigGroup styleGroup(&config, QStringLiteral("Style"));
         const int originalCornerRadius = common.readEntry(QStringLiteral("CornerRadius"), 12);
         const int originalButtonRadius = common.readEntry(QStringLiteral("ButtonCornerRadius"), -1);
-        const bool originalNewSelection = common.readEntry(QStringLiteral("NewDolphinSelectionStyle"), false);
+        const bool originalNewSelection = styleGroup.readEntry(QStringLiteral("NewDolphinSelectionStyle"), false);
         const auto restoreConfig = qScopeGuard([&] {
             common.writeEntry(QStringLiteral("CornerRadius"), originalCornerRadius);
             common.writeEntry(QStringLiteral("ButtonCornerRadius"), originalButtonRadius);
-            common.writeEntry(QStringLiteral("NewDolphinSelectionStyle"), originalNewSelection);
+            styleGroup.writeEntry(QStringLiteral("NewDolphinSelectionStyle"), originalNewSelection);
             config.sync();
         });
         common.writeEntry(QStringLiteral("CornerRadius"), 1);
-        common.writeEntry(QStringLiteral("NewDolphinSelectionStyle"), false);
+        styleGroup.writeEntry(QStringLiteral("NewDolphinSelectionStyle"), false);
 
         QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
         auto plugin = qobject_cast<QStylePlugin *>(loader.instance());
@@ -340,15 +341,16 @@ private Q_SLOTS:
         KConfigGroup common(&config, QStringLiteral("Common"));
         const int originalCornerRadius = common.readEntry(QStringLiteral("CornerRadius"), 12);
         const int originalButtonRadius = common.readEntry(QStringLiteral("ButtonCornerRadius"), -1);
-        const bool originalNewSelection = common.readEntry(QStringLiteral("NewDolphinSelectionStyle"), false);
+        KConfigGroup styleGroup(&config, QStringLiteral("Style"));
+        const bool originalNewSelection = styleGroup.readEntry(QStringLiteral("NewDolphinSelectionStyle"), false);
         const auto restoreConfig = qScopeGuard([&] {
             common.writeEntry(QStringLiteral("CornerRadius"), originalCornerRadius);
             common.writeEntry(QStringLiteral("ButtonCornerRadius"), originalButtonRadius);
-            common.writeEntry(QStringLiteral("NewDolphinSelectionStyle"), originalNewSelection);
+            styleGroup.writeEntry(QStringLiteral("NewDolphinSelectionStyle"), originalNewSelection);
             config.sync();
         });
         common.writeEntry(QStringLiteral("CornerRadius"), 1);
-        common.writeEntry(QStringLiteral("NewDolphinSelectionStyle"), true);
+        styleGroup.writeEntry(QStringLiteral("NewDolphinSelectionStyle"), true);
 
         QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
         auto plugin = qobject_cast<QStylePlugin *>(loader.instance());
@@ -394,13 +396,14 @@ private Q_SLOTS:
         KConfig config(QStringLiteral("dmtrc"));
         KConfigGroup common(&config, QStringLiteral("Common"));
         const int originalButtonRadius = common.readEntry(QStringLiteral("ButtonCornerRadius"), -1);
-        const bool originalNewSelection = common.readEntry(QStringLiteral("NewDolphinSelectionStyle"), false);
+        KConfigGroup styleGroup(&config, QStringLiteral("Style"));
+        const bool originalNewSelection = styleGroup.readEntry(QStringLiteral("NewDolphinSelectionStyle"), false);
         const auto restoreConfig = qScopeGuard([&] {
             common.writeEntry(QStringLiteral("ButtonCornerRadius"), originalButtonRadius);
-            common.writeEntry(QStringLiteral("NewDolphinSelectionStyle"), originalNewSelection);
+            styleGroup.writeEntry(QStringLiteral("NewDolphinSelectionStyle"), originalNewSelection);
             config.sync();
         });
-        common.writeEntry(QStringLiteral("NewDolphinSelectionStyle"), true);
+        styleGroup.writeEntry(QStringLiteral("NewDolphinSelectionStyle"), true);
 
         QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
         auto plugin = qobject_cast<QStylePlugin *>(loader.instance());
