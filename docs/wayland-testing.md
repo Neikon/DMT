@@ -2,9 +2,93 @@
 
 Run these checks in a Plasma Wayland session in the Bazzite VM. Use its Distrobox containers for native build dependencies. Keep a single DMT revision, wallpaper, display scale, palette mode and set of opacity values across the comparison. Record the toolkit and runtime versions as they can differ between a system app and its Flatpak.
 
-## Set up the matrix
+## Run from the host over SSH
 
-Build the [native galleries](../tools/gallery/README.md) in the VM. Install them under `$HOME/.local/opt/dmt-gallery` or set `DMT_GALLERY_BIN_DIR` to the directory containing the commands. Build and install the gallery Flatpaks with the instructions in the same README.
+The host runs Git and editing. Start here for every graphical check, even if the host also reports a Wayland display. Connect while Plasma is open in the VM. Run the remaining commands in the VM's Bash session.
+
+```bash
+ssh -t -o BatchMode=yes -p 2223 neikon@127.0.0.1 bash -l
+```
+
+For a non-interactive command runner, use the same SSH target with a remote command and omit `-t`. Start with this probe to confirm that SSH reaches the VM and the gallery is present.
+
+```bash
+ssh -o BatchMode=yes -o ConnectTimeout=5 -p 2223 neikon@127.0.0.1 \
+    'hostname; loginctl list-sessions; ls "$HOME/.local/opt/dmt-gallery/bin"'
+```
+
+```bash
+export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+WAYLAND_DISPLAY=$(systemctl --user show-environment | sed -n 's/^WAYLAND_DISPLAY=//p')
+export WAYLAND_DISPLAY
+test -n "$WAYLAND_DISPLAY" && test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
+```
+
+If the socket check fails, check the desktop session with `loginctl list-sessions` and `loginctl show-session SESSION_ID -p Type -p State`. The current Bazzite setup uses `wayland-1`. Run the gallery matrix from Bazzite itself. Its GTK 4 and libadwaita typelibs can be available even when the Fedora Distrobox lacks them.
+
+For a single interactive check on an existing build, create a capture directory with `scratch=$(mktemp -d "$HOME/dmt-wayland.XXXXXX")`, then go to [Capture and interact with the VM desktop](#capture-and-interact-with-the-vm-desktop). Record the gallery and plugin you use. For a PR or a requested SHA, use the build procedure below to tie the result to that revision.
+
+### Build the PR revision
+
+Set `pr` to the PR number and `sha` to the full head SHA under review. Fetch the PR in the VM and check that its head still matches before creating a detached worktree.
+
+```bash
+repo="$HOME/Proyectos/DMT"
+git -C "$repo" fetch origin "refs/pull/${pr:?Set the PR number}/head" || exit 1
+test "$(git -C "$repo" rev-parse FETCH_HEAD)" = "${sha:?Set the full PR head SHA}" || exit 1
+scratch=$(mktemp -d "$HOME/dmt-wayland.XXXXXX")
+git -C "$repo" worktree add --detach "$scratch/source" "$sha" || exit 1
+```
+
+For native packaging checks, use the VM's Distroboxes. The packaging script runs the existing CTest suites before producing the packages.
+
+```bash
+distrobox enter darkly-f45 -- "$scratch/source/ci/build-package.sh" rpm \
+    "$scratch/build-rpm" "$scratch/packages" || exit 1
+distrobox enter dmt-debian13 -- "$scratch/source/ci/build-package.sh" deb \
+    "$scratch/build-deb" "$scratch/packages" || exit 1
+```
+
+### Install the galleries and select the test plugin
+
+Build and install the [native galleries](../tools/gallery/README.md#run-locally) from `$scratch/source`. The smoke script uses `$HOME/.local/opt/dmt-gallery/bin` by default. Set `DMT_GALLERY_BIN_DIR` if you installed them elsewhere.
+
+Build the five Flatpaks from the same worktree. Check the [runtime and SDK prerequisites](../tools/gallery/README.md#build-the-flatpak-variants) first. Use a separate Flatpak installation for this run. If SSH interrupts the build, run it as a transient `systemd-run --user` service and check its exit status and log before installing.
+
+```bash
+"$scratch/source/tools/gallery/build-flatpaks.sh" "$scratch/bundles" \
+    > "$scratch/flatpak-build.log" 2>&1 || exit 1
+export FLATPAK_USER_DIR="$scratch/flatpak-user"
+for bundle in "$scratch"/bundles/*.flatpak; do
+    flatpak install --user --noninteractive --bundle "$bundle" || exit 1
+done
+```
+
+Extract the Fedora RPM from this run and point native Qt at its plugin directory before launching any gallery. Use the VM's Qt when it matches the RPM's ABI. If it differs, run the native Qt cases in the matching Distrobox with the same Wayland session. The Qt Flatpaks load the plugin bundled with their SDK build.
+
+```bash
+prefix="$scratch/rpm-prefix"
+mkdir -p "$prefix" || exit 1
+(
+    set -o pipefail
+    cd "$prefix" || exit 1
+    rpm2cpio "$scratch"/packages/*.rpm | cpio -idmu --quiet
+) || exit 1
+export QT_PLUGIN_PATH="$prefix/usr/lib64/qt6/plugins"
+test -f "$QT_PLUGIN_PATH/styles/dmt6.so" || exit 1
+```
+
+### Run the ten startup checks
+
+```bash
+"$scratch/source/tools/gallery/smoke-wayland.sh" > "$scratch/wayland-smoke.log" 2>&1
+result=$?
+cat "$scratch/wayland-smoke.log"
+printf 'Smoke exit status: %s\n' "$result"
+```
+
+The script checks Wayland windows and the Flatpak socket permissions. Expect `GdkWaylandDisplay` for GTK and `wayland · QStyle: dmt` for Qt. The style name identifies DMT. The RPM and bundle build paths establish which SHA was tested. Save the build and smoke logs with that SHA. On a fresh SSH connection, restore `scratch` and the relevant environment variables, including `QT_PLUGIN_PATH` for native Qt and `FLATPAK_USER_DIR` for the isolated bundles.
 
 | Toolkit | Native command | Flatpak app ID |
 | --- | --- | --- |
@@ -13,8 +97,6 @@ Build the [native galleries](../tools/gallery/README.md) in the VM. Install them
 | Qt Widgets | `dmt-gallery-widgets` | `io.github.Neikon.DMT.Gallery.Flatpak.Widgets` |
 | Qt Quick | `dmt-gallery-quick` | `io.github.Neikon.DMT.Gallery.Flatpak.Quick` |
 | Qt Quick + Kirigami | `dmt-gallery-quick --kirigami` | `io.github.Neikon.DMT.Gallery.Flatpak.Kirigami` |
-
-For changes affecting any of these surfaces, run `tools/gallery/smoke-wayland.sh` across all ten cells. The script checks real Wayland windows and the Flatpak socket permissions, and exercises DMT both natively and inside the Qt Flatpaks. This is a startup check. Follow it with the relevant visual checks below.
 
 ## Compare the appearance and behavior
 
@@ -31,3 +113,93 @@ Repeat the relevant interactions in **both installation types for every toolkit*
 - Record the commit, app ID, native or Flatpak installation, toolkit/runtime and style, baseline or copied configuration, reproduction steps and result. For visual regressions capture matching screenshots or a short clip. Mark blocked or skipped checks by cell and explain the blocker.
 
 For a suspected regression in a specific application such as Dolphin, Konsole or Zen, repeat the reported workflow in that application after the gallery checks.
+
+## Capture and interact with the VM desktop
+
+Drive one gallery at a time through the active Wayland session. Coordinate with anyone else using the desktop before sending input. Use `ydotool` inside the VM for input and Spectacle over SSH for captures. A second SPICE connection can disconnect the existing Virt-Manager viewer.
+
+### Start the virtual pointer
+
+Run the following inside the SSH session, with the Wayland environment and `scratch` directory from above. The desktop user needs write access to `/dev/uinput`. If that check fails, use the VM console or report the input test as blocked.
+
+```bash
+test -w /dev/uinput || exit 1
+export YDOTOOL_SOCKET="$XDG_RUNTIME_DIR/dmt-ydotool-check.sock"
+systemd-run --user --unit=dmt-ydotool-check ydotoold \
+    --socket-path="$YDOTOOL_SOCKET" --socket-perm=0600
+for ((i = 0; i < 20; i++)); do
+    test -S "$YDOTOOL_SOCKET" && break
+    sleep 0.1
+done
+test -S "$YDOTOOL_SOCKET" || exit 1
+sed -n '/Name="ydotoold virtual device"/,+4p' /proc/bus/input/devices
+```
+
+In the output, find the `eventN` entry on the virtual device's `Handlers=` line. If the socket is ready but the device is missing, wait a second and rerun `sed` so KWin has time to register it. Set `device` below to the reported entry. It can change each time the daemon starts. If more than one device appears, identify the one created by this daemon before proceeding.
+
+```bash
+device=event6  # Replace with the eventN from this run.
+object="/org/kde/KWin/InputDevice/$device"
+interface=org.kde.KWin.InputDevice
+busctl --user get-property org.kde.KWin "$object" "$interface" name
+```
+
+Continue only if the name is `ydotoold virtual device`. Save its previous settings and select the flat profile at speed zero. This applies only to the virtual device.
+
+```bash
+speed=$(busctl --user get-property org.kde.KWin "$object" "$interface" pointerAcceleration)
+adaptive=$(busctl --user get-property org.kde.KWin "$object" "$interface" pointerAccelerationProfileAdaptive)
+busctl --user set-property org.kde.KWin "$object" "$interface" pointerAccelerationProfileFlat b true
+busctl --user set-property org.kde.KWin "$object" "$interface" pointerAcceleration d 0
+```
+
+### Aim, click and drag
+
+On the VM's single 1280×800 display at scale 1, flat relative moves at speed zero matched screenshot pixels. KWin's default adaptive profile made the same move travel too far, and `ydotool mousemove --absolute` did not reach the requested coordinate on this setup. Use `kscreen-doctor -o` to check geometry and scale if the setup has changed.
+
+Move into the top-left corner to establish a known origin. Then move by the target's pixel coordinates from a fresh screenshot. The loop below covers this VM's resolution. Verify the pointer tip with Spectacle's `-p` option before sending a click.
+
+```bash
+spectacle -b -n -f -p -o "$scratch/layout.png"
+# Choose x and y from layout.png. These are example coordinates.
+x=710
+y=140
+for ((i = 0; i < 16; i++)); do
+    ydotool mousemove -x -120 -y -120
+done
+ydotool mousemove -x "$x" -y "$y"
+sleep 0.3
+spectacle -b -n -f -p -o "$scratch/before.png"
+```
+
+Copy the capture to the host with `scp -P 2223 neikon@127.0.0.1:/absolute/path/to/before.png .` and inspect it at its original size. If the pointer is off target, correct its position using relative deltas and capture again. For a verified target, `ydotool click 0xC0` sends a left click. Capture the result to confirm that the intended control responded.
+
+To test window dragging, open Qt Widgets with DMT and set `WindowDragMode=WD_FULL` in the `[Style]` section of a private `dmtrc`. Launch with `XDG_CONFIG_HOME` pointing to that test config directory. Aim at an empty section of the **toolbar**, below the menu bar and away from buttons. Drag in two steps to cross Qt's drag threshold before measuring the actual window movement.
+
+```bash
+(
+    trap 'ydotool click 0x80' EXIT
+    ydotool click 0x40
+    sleep 0.2
+    ydotool mousemove -x 25 -y 12
+    sleep 0.2
+    ydotool mousemove -x 125 -y 68
+    sleep 0.2
+)
+sleep 0.3
+spectacle -b -n -f -p -o "$scratch/after.png"
+```
+
+Compare the window edges in both captures. A click test can use the **Options** button in the gallery and check that its menu opens. Recalculate coordinates after dragging. If click or drag still misses after calibration, use the VM console. A successful `ydotool` exit only confirms that it sent input.
+
+This sequence was verified on Bazzite with Plasma Wayland and the native Qt Widgets gallery. The toolbar drag moved the window, and a separate calibrated click opened **Options**. Virt-Manager recorded no new viewer disconnect during the test.
+
+Restore the virtual device settings and stop the transient daemon when done. Remove its dedicated test socket after the service stops so the next run can use the socket check to detect readiness.
+
+```bash
+busctl --user set-property org.kde.KWin "$object" "$interface" pointerAcceleration d "${speed#d }"
+if [ "$adaptive" = 'b true' ]; then
+    busctl --user set-property org.kde.KWin "$object" "$interface" pointerAccelerationProfileAdaptive b true
+fi
+systemctl --user stop dmt-ydotool-check && rm -f -- "$YDOTOOL_SOCKET"
+```
