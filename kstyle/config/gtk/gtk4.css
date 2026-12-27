@@ -10,7 +10,7 @@
 @define-color sidebar_fg_color @theme_text_color_breeze;
 @define-color secondary_sidebar_bg_color @dmt_window_bg;
 @define-color secondary_sidebar_fg_color @theme_fg_color_breeze;
-@define-color card_bg_color @theme_button_background_normal_breeze;
+@define-color card_bg_color @dmt_card_bg;
 @define-color card_fg_color @theme_button_foreground_normal_breeze;
 @define-color dialog_bg_color @dmt_window_bg;
 @define-color dialog_fg_color @theme_fg_color_breeze;

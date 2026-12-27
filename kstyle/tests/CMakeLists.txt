@@ -34,6 +34,19 @@ ecm_add_test(
         dolphinviewopacity_test${QT_MAJOR_VERSION}
 )
 
+# Test for GtkCardOpacity configuration
+ecm_add_test(
+    gtkcardopacity_test.cpp
+    ${test_config_SRCS}
+    LINK_LIBRARIES
+        Qt${QT_MAJOR_VERSION}::Test
+        Qt${QT_MAJOR_VERSION}::Widgets
+        KF${QT_MAJOR_VERSION}::ConfigCore
+        KF${QT_MAJOR_VERSION}::ConfigGui
+    TEST_NAME
+        gtkcardopacity_test${QT_MAJOR_VERSION}
+)
+
 # Test for blur helper behavior (config-only tests, no actual blur helper)
 ecm_add_test(
     blurhelper_test.cpp

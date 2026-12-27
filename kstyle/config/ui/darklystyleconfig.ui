@@ -1746,6 +1746,42 @@
             </property>
            </widget>
           </item>
+          <item row="3" column="0">
+           <widget class="QLabel" name="_gtkCardOpacityLabel">
+            <property name="text">
+             <string>Cards and grouped rows:</string>
+            </property>
+            <property name="buddy">
+             <cstring>_gtkCardOpacity</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="3" column="1">
+           <widget class="QSlider" name="_gtkCardOpacity">
+            <property name="accessibleName">
+             <string>Cards and grouped rows opacity</string>
+            </property>
+            <property name="maximum">
+             <number>100</number>
+            </property>
+            <property name="orientation">
+             <enum>Qt::Orientation::Horizontal</enum>
+            </property>
+           </widget>
+          </item>
+          <item row="3" column="2">
+           <widget class="QSpinBox" name="_gtkCardOpacityPercent">
+            <property name="accessibleName">
+             <string>Cards and grouped rows opacity percentage</string>
+            </property>
+            <property name="suffix">
+             <string notr="true">%</string>
+            </property>
+            <property name="maximum">
+             <number>100</number>
+            </property>
+           </widget>
+          </item>
          </layout>
         </widget>
        </item>

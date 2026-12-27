@@ -7,6 +7,7 @@ struct GtkSurfaceOpacity {
     int window = 100;
     int header = 100;
     int popup = 100;
+    int card = 100;
 
     bool operator==(const GtkSurfaceOpacity &) const = default;
 };
