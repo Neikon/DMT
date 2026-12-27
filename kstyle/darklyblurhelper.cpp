@@ -188,7 +188,7 @@ QRegion BlurHelper::blurRegion(QWidget *widget) const
     } else {
         // blur entire window
         const bool frostDialog = qobject_cast<QDialog *>(widget) && !widget->isFullScreen() && StyleConfigData::menuOpacity() < 100;
-        if (frostDialog || Darkly::qtWindowOpacityApplies(widget, _isDolphin, _isKonsole)
+        if (frostDialog || Darkly::qtSurfaceOpacityApplies(widget, _isDolphin, _isKonsole)
             || widget->palette().color(QPalette::Window).alpha() < 255) {
             return QRegion(rect);
         }

@@ -110,6 +110,12 @@ StyleConfig::StyleConfig(QWidget *parent)
     connect(_panelOpacityPercent, QOverload<int>::of(&QSpinBox::valueChanged), _panelOpacity, &QSlider::setValue);
     connect(_panelOpacity, &QSlider::valueChanged, this, &StyleConfig::updateChanged);
 
+    connect(_qtWindowOpacity, &QSlider::valueChanged, _qtWindowOpacityPercent, &QSpinBox::setValue);
+    connect(_qtWindowOpacityPercent, qOverload<int>(&QSpinBox::valueChanged), _qtWindowOpacity, &QSlider::setValue);
+    connect(_qtWindowOpacity, &QSlider::valueChanged, this, &StyleConfig::updateChanged);
+    connect(_qtItemViewOpacity, &QSlider::valueChanged, _qtItemViewOpacityPercent, &QSpinBox::setValue);
+    connect(_qtItemViewOpacityPercent, qOverload<int>(&QSpinBox::valueChanged), _qtItemViewOpacity, &QSlider::setValue);
+    connect(_qtItemViewOpacity, &QSlider::valueChanged, this, &StyleConfig::updateChanged);
     connect(_menuOpacity, &QAbstractSlider::valueChanged, this, &StyleConfig::updateChanged);
     connect(_menuOpacity, SIGNAL(valueChanged(int)), _menuOpacitySpinBox, SLOT(setValue(int)));
     connect(_menuOpacitySpinBox, SIGNAL(valueChanged(int)), _menuOpacity, SLOT(setValue(int)));
@@ -193,6 +199,8 @@ void StyleConfig::save()
     StyleConfigData::setAnimationsDuration(_animationsDuration->value());
     StyleConfigData::setLineEditFocusAnimation(_lineEditFocusAnimation->currentIndex());
     StyleConfigData::setWindowDragMode(_windowDragMode->currentIndex());
+    StyleConfigData::setQtWindowOpacity(_qtWindowOpacity->value());
+    StyleConfigData::setQtItemViewOpacity(_qtItemViewOpacity->value());
     StyleConfigData::setMenuOpacity(_menuOpacity->value());
     StyleConfigData::setDolphinSidebarOpacity(_sidebarOpacity->value());
     StyleConfigData::setDolphinViewOpacity(_viewOpacity->value());
@@ -330,6 +338,8 @@ void StyleConfig::defaults()
         _paletteMode->setCurrentIndex(0);
     _gtkPaletteEnabled->setChecked(false);
     setGtkOpacityControls({});
+    _qtWindowOpacity->setValue(100);
+    _qtItemViewOpacity->setValue(100);
     if (_panelOpacity->isEnabled())
         _panelOpacity->setValue(defaultPanelOpacity);
 }
@@ -378,6 +388,9 @@ void StyleConfig::updateChanged()
     else if (_lineEditFocusAnimation->currentIndex() != StyleConfigData::lineEditFocusAnimation())
         modified = true;
     else if (_windowDragMode->currentIndex() != StyleConfigData::windowDragMode())
+        modified = true;
+    else if (_qtWindowOpacity->value() != StyleConfigData::qtWindowOpacity()
+             || _qtItemViewOpacity->value() != StyleConfigData::qtItemViewOpacity())
         modified = true;
     else if (_menuOpacity->value() != StyleConfigData::menuOpacity()) {
         modified = true;
@@ -533,6 +546,10 @@ void StyleConfig::load()
     _animationsDuration->setValue(StyleConfigData::animationsDuration());
     _lineEditFocusAnimation->setCurrentIndex(StyleConfigData::lineEditFocusAnimation());
     _windowDragMode->setCurrentIndex(StyleConfigData::windowDragMode());
+    _qtWindowOpacity->setValue(StyleConfigData::qtWindowOpacity());
+    _qtWindowOpacityPercent->setValue(_qtWindowOpacity->value());
+    _qtItemViewOpacity->setValue(StyleConfigData::qtItemViewOpacity());
+    _qtItemViewOpacityPercent->setValue(_qtItemViewOpacity->value());
     _menuOpacity->setValue(StyleConfigData::menuOpacity());
     _menuOpacitySpinBox->setValue(StyleConfigData::menuOpacity());
     _sidebarOpacity->setValue(StyleConfigData::dolphinSidebarOpacity());

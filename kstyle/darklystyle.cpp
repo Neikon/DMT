@@ -1111,8 +1111,8 @@ bool Style::isTranslucentWindow(const QWidget *widget) const
     // register blur is required even in konsole
     const bool frostDialog = qobject_cast<const QDialog *>(widget) && StyleConfigData::menuOpacity() < 100;
     // main windows and standard dialogs; dialogs at QtWindowOpacity 100 keep the MenuOpacity route
-    const bool qtWindowOpacity = Darkly::qtWindowOpacityApplies(widget, _isDolphin, _isKonsole);
-    if (!frostDialog && !qtWindowOpacity && !_helper->shouldWindowHaveAlpha(widget->palette(), _isDolphin) && !_isBarsOpaque)
+    const bool qtSurfaceOpacity = Darkly::qtSurfaceOpacityApplies(widget, _isDolphin, _isKonsole);
+    if (!frostDialog && !qtSurfaceOpacity && !_helper->shouldWindowHaveAlpha(widget->palette(), _isDolphin) && !_isBarsOpaque)
         return false;
 
     if (qobject_cast<const QMenu *>(widget) || qobject_cast<const QLabel *>(widget) // a floating label, as in Filelight
@@ -1242,13 +1242,12 @@ void Style::renderWindowBackground(QWidget *widget, const QRegion &region) const
         QPainter painter(widget);
         painter.setClipRegion(region);
         auto color = brush.color();
-        if (qobject_cast<QDialog *>(widget) && !widget->isFullScreen()
-            && Darkly::qtWindowOpacityApplies(widget, _isDolphin, _isKonsole))
+        if (Darkly::qtWindowOpacityApplies(widget, _isDolphin, _isKonsole)) {
             color.setAlphaF(qMin(color.alphaF(), Darkly::effectiveOpacity(StyleConfigData::qtWindowOpacity(), widget) / 100.0));
-        else if (qobject_cast<QDialog *>(widget) && !widget->isFullScreen())
+            painter.setCompositionMode(QPainter::CompositionMode_Source);
+        } else if (qobject_cast<QDialog *>(widget) && !widget->isFullScreen()) {
             color.setAlphaF(qMin(color.alphaF(), StyleConfigData::menuOpacity() / 100.0));
-        else if (Darkly::qtWindowOpacityApplies(widget, _isDolphin, _isKonsole))
-            color.setAlphaF(qMin(color.alphaF(), Darkly::effectiveOpacity(StyleConfigData::qtWindowOpacity(), widget) / 100.0));
+        }
         painter.fillRect(widget->rect(), color);
 
     } else if (brush.style() == Qt::SolidPattern && brush.color().alpha() < 255 && !widget->testAttribute(Qt::WA_NoSystemBackground)
@@ -1419,7 +1418,18 @@ bool Style::framePaintsViewportBackground(const QAbstractScrollArea *scrollArea)
 }
 
 //_______________________________________________________________
-void Style::updateViewportBackground(QAbstractScrollArea *scrollArea) const
+bool Style::qtItemViewOpacityApplies(const QAbstractScrollArea *view, const QWidget *viewport) const
+{
+    return StyleConfigData::qtItemViewOpacity() < 100
+        && Darkly::isQtOpacityWindow(view->window(), _isDolphin, _isKonsole)
+        && (qobject_cast<const QListView *>(view) || qobject_cast<const QTreeView *>(view) || qobject_cast<const QTableView *>(view))
+        && viewport->backgroundRole() == QPalette::Base
+        && !view->testAttribute(Qt::WA_StyleSheetTarget) && !viewport->testAttribute(Qt::WA_StyleSheetTarget)
+        && !viewport->testAttribute(Qt::WA_OpaquePaintEvent)
+        && viewport->palette().brush(QPalette::Base).style() == Qt::SolidPattern;
+}
+
+void Style::updateViewportBackground(QAbstractScrollArea *scrollArea)
 {
     QWidget *viewport(scrollArea->viewport());
     if (!viewport)
@@ -1432,6 +1442,15 @@ void Style::updateViewportBackground(QAbstractScrollArea *scrollArea) const
 
     // translucent backgrounds must not be painted twice, by the viewport and by either the frame or the header sections.
     // Leave opaque ones alone. They hide what is below them, and Qt can scroll these viewports by moving their pixels
+    if (qtItemViewOpacityApplies(scrollArea, viewport) && _helper->hasAlphaChannel(scrollArea->window())) {
+        addEventFilter(viewport);
+        if (viewport->autoFillBackground()) {
+            viewport->setAutoFillBackground(false);
+            viewport->setProperty(DarklyPrivate::viewportAutoFillDisabled, true);
+        }
+        return;
+    }
+
     bool alreadyPainted(isTranslucent(QPalette::Active) || isTranslucent(QPalette::Inactive) || isTranslucent(QPalette::Disabled));
     if (alreadyPainted) {
         const auto header(qobject_cast<const QHeaderView *>(scrollArea));
@@ -1471,6 +1490,8 @@ void Style::unpolish(QWidget *widget)
         delete DolphinViewFilter::find(scrollArea);
 
         QWidget *viewport(scrollArea->viewport());
+        if (viewport)
+            viewport->removeEventFilter(this);
         if (viewport && viewport->property(DarklyPrivate::viewportAutoFillDisabled).toBool()) {
             viewport->setAutoFillBackground(true);
             viewport->setProperty(DarklyPrivate::viewportAutoFillDisabled, QVariant());
@@ -2422,8 +2443,21 @@ bool Style::eventFilter(QObject *object, QEvent *event)
             widget->update();
 
         if (event->type() == QEvent::Paint) {
-            if (widget->isWindow())
-                renderWindowBackground(widget, static_cast<QPaintEvent *>(event)->region());
+            const auto &region = static_cast<QPaintEvent *>(event)->region();
+            if (widget->isWindow()) {
+                renderWindowBackground(widget, region);
+            } else if (StyleConfigData::qtItemViewOpacity() < 100) {
+                const auto *view = qobject_cast<QAbstractScrollArea *>(widget->parentWidget());
+                if (view && view->viewport() == widget && qtItemViewOpacityApplies(view, widget)
+                    && _helper->hasAlphaChannel(view->window())) {
+                    auto color = widget->palette().color(QPalette::Base);
+                    color.setAlphaF(qMin(color.alphaF(), Darkly::effectiveOpacity(StyleConfigData::qtItemViewOpacity(), view->window()) / 100.0));
+                    QPainter painter(widget);
+                    painter.setClipRegion(region);
+                    painter.setCompositionMode(QPainter::CompositionMode_Source);
+                    painter.fillRect(widget->rect(), color);
+                }
+            }
 
         } else if ((event->type() == QEvent::PaletteChange || event->type() == QEvent::ParentChange || event->type() == QEvent::Show)
                    && _translucentWidgets.contains(widget)) {
