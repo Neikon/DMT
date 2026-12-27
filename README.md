@@ -69,7 +69,7 @@ env -u QT_STYLE_OVERRIDE QT_QPA_PLATFORMTHEME=kde \
   QT_QUICK_CONTROLS_STYLE=org.neikon.dmt APP
 ```
 
-For a local installation outside Qt's default import paths, add the installation's QML directory to `QML_IMPORT_PATH`. For KDE Flatpaks with the matching DMT style extension installed and DMT selected through `kdeglobals`, use:
+For a local installation outside Qt's default paths, add the installation's QML directory to `QML_IMPORT_PATH` and its Qt plugins directory to `QT_PLUGIN_PATH`. For KDE Flatpaks with the matching DMT style extension installed and DMT selected through `kdeglobals`, use:
 
 ```sh
 flatpak run --unset-env=QT_STYLE_OVERRIDE --env=QT_QPA_PLATFORMTHEME=kde \
