@@ -45,3 +45,5 @@ done
 ```
 
 The build produces five individual Flatpak launcher entries and bundles DMT's Qt style built against the target runtime into the three Qt apps. These test bundles use a Wayland-only sandbox without host file access. See the [Wayland testing checklist](../../docs/wayland-testing.md) for running the ten-cell matrix.
+
+By default the Qt sandboxes see only their own `dmtrc`, not the host `~/.config/dmtrc`, even though they report `QStyle: dmt`. To test with your host settings, use the read-only per-app opt-in documented in [Flatpak apps and DMT settings](../../README.md#flatpak-apps-and-dmt-settings), for example `flatpak run --filesystem=xdg-config/dmtrc:ro io.github.Neikon.DMT.Gallery.Flatpak.Widgets`. Qt Quick and Kirigami controls use `org.kde.desktop`, so `dmtrc` settings do not change their appearance.
