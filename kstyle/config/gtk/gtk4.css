@@ -54,3 +54,114 @@ popover > contents, popover > arrow {
   background-color: @dmt_popup_bg;
   color: @tooltip_text_breeze;
 }
+
+/* The stock theme hardcodes greys and blue here; use the DMT palette instead.
+   Disabled rules from the stock theme keep higher specificity. */
+notebook > stack:not(:only-child) {
+  background-color: transparent;
+}
+
+notebook > header {
+  background-color: @dmt_header_bg;
+  border-color: alpha(@theme_fg_color, 0.18);
+}
+
+notebook > header > tabs > tab:hover {
+  background-color: alpha(@theme_fg_color, 0.08);
+}
+
+notebook > header.top > tabs > tab:hover { box-shadow: inset 0 -4px alpha(@theme_fg_color, 0.18); }
+notebook > header.bottom > tabs > tab:hover { box-shadow: inset 0 4px alpha(@theme_fg_color, 0.18); }
+notebook > header.left > tabs > tab:hover { box-shadow: inset -4px 0 alpha(@theme_fg_color, 0.18); }
+notebook > header.right > tabs > tab:hover { box-shadow: inset 4px 0 alpha(@theme_fg_color, 0.18); }
+
+notebook > header.top > tabs > tab:checked { box-shadow: inset 0 -4px @theme_selected_bg_color_breeze; }
+notebook > header.bottom > tabs > tab:checked { box-shadow: inset 0 4px @theme_selected_bg_color_breeze; }
+notebook > header.left > tabs > tab:checked { box-shadow: inset -4px 0 @theme_selected_bg_color_breeze; }
+notebook > header.right > tabs > tab:checked { box-shadow: inset 4px 0 @theme_selected_bg_color_breeze; }
+
+notebook:focus:focus-visible > header > tabs > tab:checked,
+notebook > header > tabs > arrow:focus:focus-visible,
+switch:focus:focus-visible, checkbutton:focus:focus-visible,
+scale:focus:focus-visible > trough, scale > trough > slider {
+  outline-color: @theme_view_active_decoration_color_breeze;
+}
+
+progressbar > trough, scale > trough, scale > trough > fill {
+  background-color: alpha(@theme_fg_color, 0.08);
+  border-color: alpha(@theme_fg_color, 0.18);
+}
+
+progressbar > trough > progress, scale > trough > highlight {
+  border-color: @theme_selected_bg_color_breeze;
+}
+
+row:selected progressbar > trough > progress, row:selected scale > trough > highlight {
+  border-color: shade(@theme_selected_bg_color_breeze, 0.7);
+}
+
+check:checked, radio:checked, check:indeterminate, radio:indeterminate {
+  background-color: @theme_selected_bg_color_breeze;
+  background-image: none;
+  border-color: shade(@theme_selected_bg_color_breeze, 0.7);
+}
+
+check:checked:hover, radio:checked:hover, check:indeterminate:hover, radio:indeterminate:hover {
+  background-color: shade(@theme_selected_bg_color_breeze, 0.9);
+  background-image: none;
+}
+
+check:checked:active, radio:checked:active, check:indeterminate:active, radio:indeterminate:active {
+  background-color: shade(@theme_selected_bg_color_breeze, 0.85);
+  background-image: none;
+}
+
+check:checked:disabled, radio:checked:disabled, check:indeterminate:disabled, radio:indeterminate:disabled {
+  background-color: @insensitive_selected_bg_color_breeze;
+  background-image: none;
+  border-color: alpha(@theme_fg_color, 0.18);
+  color: @insensitive_selected_fg_color_breeze;
+}
+
+switch:checked {
+  border-color: shade(@theme_selected_bg_color_breeze, 0.7);
+}
+
+switch:checked > slider {
+  border-color: shade(@theme_selected_bg_color_breeze, 0.7);
+}
+
+switch:checked:disabled, switch:checked:disabled > slider {
+  border-color: alpha(@theme_fg_color, 0.18);
+}
+
+/* Spinbuttons paint on the widget (horizontal) or its text child (vertical);
+   common.css only covers entry, so the stock grey/white base leaked through. */
+spinbutton:not(.vertical), spinbutton.vertical > text {
+  background-color: @theme_base_color;
+  color: @theme_text_color;
+}
+
+spinbutton:disabled:not(.vertical), spinbutton.vertical > text:disabled {
+  background-color: @insensitive_base_color_breeze;
+  color: @insensitive_base_fg_color_breeze;
+}
+
+spinbutton:focus-within:not(.vertical), spinbutton.vertical > text:focus-within {
+  outline-color: @theme_view_active_decoration_color_breeze;
+}
+
+spinbutton:not(.vertical) > text > selection,
+spinbutton.vertical > text > selection, spinbutton.vertical > text > text > selection,
+entry > text > selection {
+  background-color: @theme_selected_bg_color_breeze;
+  color: @theme_selected_fg_color_breeze;
+}
+
+spinbutton:not(.vertical) > text > selection:focus-within,
+spinbutton.vertical > text > selection:focus-within,
+spinbutton.vertical > text > text > selection:focus-within,
+entry > text > selection:focus-within {
+  background-color: @theme_selected_bg_color_breeze;
+  color: @theme_selected_fg_color_breeze;
+}
