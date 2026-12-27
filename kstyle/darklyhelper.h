@@ -286,7 +286,7 @@ public:
                            const QPoint *pointer = nullptr) const;
 
     //* toolbutton frame
-    void renderToolButtonFrame(QPainter *, const QRect &, const QColor &color, bool sunken) const;
+    void renderToolButtonFrame(QPainter *, const QRect &, const QColor &color, bool sunken, int fillOpacity = StyleConfigData::qtButtonOpacity()) const;
 
     //* toolbutton frame
     void renderToolBoxFrame(QPainter *, const QRect &, int tabWidth, const QColor &color) const;

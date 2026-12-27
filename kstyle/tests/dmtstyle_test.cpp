@@ -17,6 +17,7 @@
 #include <QStyleOptionToolButton>
 #include <QStyleOptionViewItem>
 #include <QStylePlugin>
+#include <QTabBar>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -448,6 +449,60 @@ private Q_SLOTS:
         QCOMPARE(image.pixelColor(16, 8), image.pixelColor(16, 23));
         QVERIFY(image.pixelColor(16, 8) != image.pixelColor(16, 16));
         QCOMPARE(image.pixelColor(16, 26).alpha(), 0);
+    }
+
+    void controlBackgroundOpacity()
+    {
+        KConfig config(QStringLiteral("dmtrc"));
+        auto settings = config.group("Style");
+        const QStringList keys{QStringLiteral("QtButtonOpacity"), QStringLiteral("QtInputOpacity"),
+                               QStringLiteral("QtTabOpacity"), QStringLiteral("QtSelectionOpacity")};
+        const auto restore = qScopeGuard([&] {
+            for (const auto &key : keys)
+                settings.deleteEntry(key);
+            config.sync();
+        });
+
+        QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
+        auto *plugin = qobject_cast<QStylePlugin *>(loader.instance());
+        QVERIFY2(plugin, qPrintable(loader.errorString()));
+
+        for (const int opacity : {100, 0}) {
+            for (const auto &key : keys)
+                settings.writeEntry(key, opacity);
+            config.sync();
+            std::unique_ptr<QStyle> style(plugin->create(QStringLiteral("DMT")));
+            QVERIFY(style);
+            const auto render = [&](QStyleOption &option, auto draw) {
+                option.rect = QRect(0, 0, 180, 48);
+                option.state = QStyle::State_Enabled | QStyle::State_Active | QStyle::State_Selected;
+                QImage image(option.rect.size(), QImage::Format_ARGB32_Premultiplied);
+                image.fill(Qt::transparent);
+                QPainter painter(&image);
+                draw(painter);
+                painter.end();
+                return image.pixelColor(90, 20).alpha();
+            };
+
+            QStyleOptionButton button;
+            QStyleOptionFrame input;
+            QStyleOptionTab tab;
+            tab.shape = QTabBar::RoundedNorth;
+            tab.position = QStyleOptionTab::OnlyOneTab;
+            QStyleOptionViewItem selection;
+            const int alphas[] = {
+                render(button, [&](QPainter &p) { style->drawPrimitive(QStyle::PE_PanelButtonCommand, &button, &p); }),
+                render(input, [&](QPainter &p) { style->drawPrimitive(QStyle::PE_FrameLineEdit, &input, &p); }),
+                render(tab, [&](QPainter &p) { style->drawControl(QStyle::CE_TabBarTabShape, &tab, &p); }),
+                render(selection, [&](QPainter &p) { style->drawPrimitive(QStyle::PE_PanelItemViewItem, &selection, &p); }),
+            };
+            for (const int alpha : alphas) {
+                if (opacity == 0)
+                    QCOMPARE(alpha, 0);
+                else
+                    QVERIFY(alpha > 0);
+            }
+        }
     }
 
     void itemViewFramesFollowItemViewOpacity()

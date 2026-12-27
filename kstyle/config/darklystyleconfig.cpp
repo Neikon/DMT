@@ -35,6 +35,8 @@
 #include <QMessageBox>
 #include <QProcess>
 #include <QStandardPaths>
+
+#include <utility>
 #include <KLocalizedString>
 
 extern "C" {
@@ -110,12 +112,16 @@ StyleConfig::StyleConfig(QWidget *parent)
     connect(_panelOpacityPercent, QOverload<int>::of(&QSpinBox::valueChanged), _panelOpacity, &QSlider::setValue);
     connect(_panelOpacity, &QSlider::valueChanged, this, &StyleConfig::updateChanged);
 
-    connect(_qtWindowOpacity, &QSlider::valueChanged, _qtWindowOpacityPercent, &QSpinBox::setValue);
-    connect(_qtWindowOpacityPercent, qOverload<int>(&QSpinBox::valueChanged), _qtWindowOpacity, &QSlider::setValue);
-    connect(_qtWindowOpacity, &QSlider::valueChanged, this, &StyleConfig::updateChanged);
-    connect(_qtItemViewOpacity, &QSlider::valueChanged, _qtItemViewOpacityPercent, &QSpinBox::setValue);
-    connect(_qtItemViewOpacityPercent, qOverload<int>(&QSpinBox::valueChanged), _qtItemViewOpacity, &QSlider::setValue);
-    connect(_qtItemViewOpacity, &QSlider::valueChanged, this, &StyleConfig::updateChanged);
+    for (const auto &[slider, percent] : {std::pair{_qtWindowOpacity, _qtWindowOpacityPercent},
+                                          std::pair{_qtItemViewOpacity, _qtItemViewOpacityPercent},
+                                          std::pair{_qtButtonOpacity, _qtButtonOpacityPercent},
+                                          std::pair{_qtInputOpacity, _qtInputOpacityPercent},
+                                          std::pair{_qtTabOpacity, _qtTabOpacityPercent},
+                                          std::pair{_qtSelectionOpacity, _qtSelectionOpacityPercent}}) {
+        connect(slider, &QSlider::valueChanged, percent, &QSpinBox::setValue);
+        connect(percent, qOverload<int>(&QSpinBox::valueChanged), slider, &QSlider::setValue);
+        connect(slider, &QSlider::valueChanged, this, &StyleConfig::updateChanged);
+    }
     connect(_menuOpacity, &QAbstractSlider::valueChanged, this, &StyleConfig::updateChanged);
     connect(_menuOpacity, SIGNAL(valueChanged(int)), _menuOpacitySpinBox, SLOT(setValue(int)));
     connect(_menuOpacitySpinBox, SIGNAL(valueChanged(int)), _menuOpacity, SLOT(setValue(int)));
@@ -201,6 +207,10 @@ void StyleConfig::save()
     StyleConfigData::setWindowDragMode(_windowDragMode->currentIndex());
     StyleConfigData::setQtWindowOpacity(_qtWindowOpacity->value());
     StyleConfigData::setQtItemViewOpacity(_qtItemViewOpacity->value());
+    StyleConfigData::setQtButtonOpacity(_qtButtonOpacity->value());
+    StyleConfigData::setQtInputOpacity(_qtInputOpacity->value());
+    StyleConfigData::setQtTabOpacity(_qtTabOpacity->value());
+    StyleConfigData::setQtSelectionOpacity(_qtSelectionOpacity->value());
     StyleConfigData::setMenuOpacity(_menuOpacity->value());
     StyleConfigData::setDolphinSidebarOpacity(_sidebarOpacity->value());
     StyleConfigData::setDolphinViewOpacity(_viewOpacity->value());
@@ -340,6 +350,10 @@ void StyleConfig::defaults()
     setGtkOpacityControls({});
     _qtWindowOpacity->setValue(100);
     _qtItemViewOpacity->setValue(100);
+    _qtButtonOpacity->setValue(100);
+    _qtInputOpacity->setValue(100);
+    _qtTabOpacity->setValue(100);
+    _qtSelectionOpacity->setValue(100);
     if (_panelOpacity->isEnabled())
         _panelOpacity->setValue(defaultPanelOpacity);
 }
@@ -390,7 +404,11 @@ void StyleConfig::updateChanged()
     else if (_windowDragMode->currentIndex() != StyleConfigData::windowDragMode())
         modified = true;
     else if (_qtWindowOpacity->value() != StyleConfigData::qtWindowOpacity()
-             || _qtItemViewOpacity->value() != StyleConfigData::qtItemViewOpacity())
+             || _qtItemViewOpacity->value() != StyleConfigData::qtItemViewOpacity()
+             || _qtButtonOpacity->value() != StyleConfigData::qtButtonOpacity()
+             || _qtInputOpacity->value() != StyleConfigData::qtInputOpacity()
+             || _qtTabOpacity->value() != StyleConfigData::qtTabOpacity()
+             || _qtSelectionOpacity->value() != StyleConfigData::qtSelectionOpacity())
         modified = true;
     else if (_menuOpacity->value() != StyleConfigData::menuOpacity()) {
         modified = true;
@@ -550,6 +568,14 @@ void StyleConfig::load()
     _qtWindowOpacityPercent->setValue(_qtWindowOpacity->value());
     _qtItemViewOpacity->setValue(StyleConfigData::qtItemViewOpacity());
     _qtItemViewOpacityPercent->setValue(_qtItemViewOpacity->value());
+    _qtButtonOpacity->setValue(StyleConfigData::qtButtonOpacity());
+    _qtButtonOpacityPercent->setValue(_qtButtonOpacity->value());
+    _qtInputOpacity->setValue(StyleConfigData::qtInputOpacity());
+    _qtInputOpacityPercent->setValue(_qtInputOpacity->value());
+    _qtTabOpacity->setValue(StyleConfigData::qtTabOpacity());
+    _qtTabOpacityPercent->setValue(_qtTabOpacity->value());
+    _qtSelectionOpacity->setValue(StyleConfigData::qtSelectionOpacity());
+    _qtSelectionOpacityPercent->setValue(_qtSelectionOpacity->value());
     _menuOpacity->setValue(StyleConfigData::menuOpacity());
     _menuOpacitySpinBox->setValue(StyleConfigData::menuOpacity());
     _sidebarOpacity->setValue(StyleConfigData::dolphinSidebarOpacity());

@@ -1081,7 +1081,8 @@ void Helper::renderButtonFrame(QPainter *painter,
     const auto ink = hasFocus ? palette.color(QPalette::HighlightedText) : text;
     const auto edge = hasFocus ? focusColor(palette) : alphaColor(text, 0.18);
     const qreal hover = mode == AnimationHover ? qBound<qreal>(0, opacity, 1) : qreal(mouseOver);
-    const QColor fill = KColorUtils::mix(color, ink, sunken ? 0.17 : 0.07 * hover);
+    const qreal fillOpacity = StyleConfigData::qtButtonOpacity() / 100.0;
+    const QColor fill = alphaColor(KColorUtils::mix(color, ink, sunken ? 0.17 : 0.07 * hover), fillOpacity);
 
     if (enabled && !sunken) {
         const QColor shadow = alphaColor(palette.color(QPalette::Window).darker(180), 0.19);
@@ -1099,7 +1100,7 @@ void Helper::renderButtonFrame(QPainter *painter,
 
     if (enabled && hover > 0) {
         QRadialGradient light(pointer ? QPointF(*pointer) : shape.center(), qBound<qreal>(24, shape.width() * 0.65, 110));
-        light.setColorAt(0, alphaColor(ink, 0.18 * hover));
+        light.setColorAt(0, alphaColor(ink, 0.18 * hover * fillOpacity));
         light.setColorAt(1, alphaColor(ink, 0));
         painter->setPen(Qt::NoPen);
         painter->setBrush(light);
@@ -1108,7 +1109,7 @@ void Helper::renderButtonFrame(QPainter *painter,
 }
 
 //______________________________________________________________________________
-void Helper::renderToolButtonFrame(QPainter *painter, const QRect &rect, const QColor &color, bool sunken) const
+void Helper::renderToolButtonFrame(QPainter *painter, const QRect &rect, const QColor &color, bool sunken, int fillOpacity) const
 {
     // do nothing for invalid color
     if (!color.isValid())
@@ -1120,7 +1121,7 @@ void Helper::renderToolButtonFrame(QPainter *painter, const QRect &rect, const Q
     const QRectF baseRect(rect.adjusted(1, 1, -1, -1));
     const qreal radius = buttonRadius(baseRect);
     const QColor ink = QApplication::palette().color(QPalette::ButtonText);
-    renderWell(painter, baseRect, radius, sunken ? KColorUtils::mix(color, ink, 0.08) : color, alphaColor(ink, 0.15));
+    renderWell(painter, baseRect, radius, alphaColor(sunken ? KColorUtils::mix(color, ink, 0.08) : color, fillOpacity / 100.0), alphaColor(ink, 0.15));
 }
 
 //______________________________________________________________________________
@@ -1197,7 +1198,7 @@ void Helper::renderSelection(QPainter *painter, const QRect &rect, const QColor 
 {
     painter->setRenderHint(QPainter::Antialiasing);
     painter->setPen(Qt::NoPen);
-    painter->setBrush(color);
+    painter->setBrush(alphaColor(color, StyleConfigData::qtSelectionOpacity() / 100.0));
 
     QPainterPath path(roundedPath(rect, corners, radius));
     painter->drawPath(path);

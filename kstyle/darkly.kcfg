@@ -331,6 +331,30 @@
       <max>100</max>
     </entry>
 
+    <entry name="QtButtonOpacity" type="Int">
+      <default>100</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+
+    <entry name="QtInputOpacity" type="Int">
+      <default>100</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+
+    <entry name="QtTabOpacity" type="Int">
+      <default>100</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+
+    <entry name="QtSelectionOpacity" type="Int">
+      <default>100</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+
     <entry name="GtkWindowOpacity" type="Int">
       <default>100</default>
       <min>0</min>
