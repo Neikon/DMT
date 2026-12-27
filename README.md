@@ -58,7 +58,7 @@ Material 3 reads local wallpaper images, including Plasma wallpaper packages, or
 
 ## Qt Widgets background opacity
 
-In **DMT Settings → Transparency → Qt Widgets**, adjust the backgrounds of standard windows and dialogs separately from lists, trees, and tables, including their alternating rows and headers. The same section has independent controls for button fills, fields and selectors, tabs and their strip, and item selection fills. The controls adjust the painted backgrounds while keeping text and icons at their normal opacity. Reopen Qt Widgets apps after applying a change. At **100%**, each control restores the previous appearance for that surface. Standard dialogs at 100% retain the existing menu opacity behavior. Dolphin and Konsole use their own settings. App-drawn content can still cover the translucent background. Enable a blur effect in KWin to blur what shows through.
+In **DMT Settings → Transparency → Qt Widgets**, adjust the backgrounds of standard windows and dialogs separately from lists, trees, and tables, including their alternating rows, headers, and table grid lines. The same section has independent controls for button fills, fields and selectors, tabs and their strip, and item selection fills. The controls adjust the painted backgrounds while keeping text and icons at their normal opacity. Reopen Qt Widgets apps after applying a change. At **100%**, each control restores the previous appearance for that surface. Standard dialogs at 100% retain the existing menu opacity behavior. Dolphin and Konsole use their own settings. App-drawn content can still cover the translucent background. Enable a blur effect in KWin to blur what shows through.
 
 ## Qt Quick and Kirigami window opacity
 
