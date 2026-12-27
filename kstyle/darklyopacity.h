@@ -10,13 +10,15 @@
 
 namespace Darkly
 {
-//* true if QtWindowOpacity applies to this window: a main Qt::Window only.
-//* Dialogs keep the MenuOpacity route, and Dolphin/Konsole keep their own.
+//* true if QtWindowOpacity applies to this window: a main Qt::Window or a
+//* standard (non-fullscreen) QDialog. Fullscreen dialogs keep their opaque
+//* path and Dolphin/Konsole keep their own routes.
 inline bool qtWindowOpacityApplies(const QWidget *widget, bool isDolphin, bool isKonsole)
 {
-    return widget && widget->isWindow() && widget->windowType() == Qt::Window
-        && !qobject_cast<const QDialog *>(widget) && !isDolphin && !isKonsole
-        && StyleConfigData::qtWindowOpacity() < 100;
+    return widget && widget->isWindow()
+        && (widget->windowType() == Qt::Window || widget->windowType() == Qt::Dialog)
+        && !(qobject_cast<const QDialog *>(widget) && widget->isFullScreen())
+        && !isDolphin && !isKonsole && StyleConfigData::qtWindowOpacity() < 100;
 }
 //* opacity (0-100) to paint a translucent area of widget's window with:
 //* fully opaque while the window is inactive, if OpaqueInactiveWindows is set

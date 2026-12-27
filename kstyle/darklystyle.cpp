@@ -1110,7 +1110,7 @@ bool Style::isTranslucentWindow(const QWidget *widget) const
 
     // register blur is required even in konsole
     const bool frostDialog = qobject_cast<const QDialog *>(widget) && StyleConfigData::menuOpacity() < 100;
-    // main Qt::Window windows only; dialogs keep their MenuOpacity route
+    // main windows and standard dialogs; dialogs at QtWindowOpacity 100 keep the MenuOpacity route
     const bool qtWindowOpacity = Darkly::qtWindowOpacityApplies(widget, _isDolphin, _isKonsole);
     if (!frostDialog && !qtWindowOpacity && !_helper->shouldWindowHaveAlpha(widget->palette(), _isDolphin) && !_isBarsOpaque)
         return false;
@@ -1242,7 +1242,10 @@ void Style::renderWindowBackground(QWidget *widget, const QRegion &region) const
         QPainter painter(widget);
         painter.setClipRegion(region);
         auto color = brush.color();
-        if (qobject_cast<QDialog *>(widget) && !widget->isFullScreen())
+        if (qobject_cast<QDialog *>(widget) && !widget->isFullScreen()
+            && Darkly::qtWindowOpacityApplies(widget, _isDolphin, _isKonsole))
+            color.setAlphaF(qMin(color.alphaF(), Darkly::effectiveOpacity(StyleConfigData::qtWindowOpacity(), widget) / 100.0));
+        else if (qobject_cast<QDialog *>(widget) && !widget->isFullScreen())
             color.setAlphaF(qMin(color.alphaF(), StyleConfigData::menuOpacity() / 100.0));
         else if (Darkly::qtWindowOpacityApplies(widget, _isDolphin, _isKonsole))
             color.setAlphaF(qMin(color.alphaF(), Darkly::effectiveOpacity(StyleConfigData::qtWindowOpacity(), widget) / 100.0));

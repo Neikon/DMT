@@ -76,6 +76,19 @@ ecm_add_test(
         styleconfig_test${QT_MAJOR_VERSION}
 )
 
+# Test for QtWindowOpacity eligibility (main windows and standard dialogs)
+ecm_add_test(
+    qtwindowopacity_test.cpp
+    ${test_config_SRCS}
+    LINK_LIBRARIES
+        Qt${QT_MAJOR_VERSION}::Test
+        Qt${QT_MAJOR_VERSION}::Widgets
+        KF${QT_MAJOR_VERSION}::ConfigCore
+        KF${QT_MAJOR_VERSION}::ConfigGui
+    TEST_NAME
+        qtwindowopacity_test${QT_MAJOR_VERSION}
+)
+
 # Test for OpaqueInactiveWindows (opaque translucent areas while the window is inactive)
 ecm_add_test(
     opaqueinactivewindows_test.cpp
