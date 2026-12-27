@@ -1,0 +1,4 @@
+module org.neikon.dmt
+import org.kde.desktop auto
+ApplicationWindow 1.0 ApplicationWindow.qml
+Page 1.0 Page.qml

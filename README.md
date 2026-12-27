@@ -60,6 +60,26 @@ Material 3 reads local wallpaper images, including Plasma wallpaper packages, or
 
 In **DMT Settings → Transparency → Qt Widgets**, adjust the backgrounds of standard windows and dialogs separately from lists, trees, and tables. Reopen Qt Widgets apps after applying a change. At **100%**, each control restores the previous appearance for that surface. Standard dialogs at 100% retain the existing menu opacity behavior. Dolphin and Konsole use their own settings. App-drawn content can still cover the translucent background. Enable a blur effect in KWin to blur what shows through.
 
+## Qt Quick and Kirigami window opacity
+
+The optional `org.neikon.dmt` Qt Quick Controls style uses the same **Window and dialog background** setting for standard application windows and the pages inside them. It keeps KDE's controls through `org.kde.desktop`. Custom app backgrounds, popups and item views can still paint their own surfaces. Select DMT as the KDE widget style first, then launch the app with:
+
+```sh
+env -u QT_STYLE_OVERRIDE QT_QPA_PLATFORMTHEME=kde \
+  QT_QUICK_CONTROLS_STYLE=org.neikon.dmt APP
+```
+
+For a local installation outside Qt's default import paths, add the installation's QML directory to `QML_IMPORT_PATH`. For KDE Flatpaks with the matching DMT style extension installed and DMT selected through `kdeglobals`, use:
+
+```sh
+flatpak run --unset-env=QT_STYLE_OVERRIDE --env=QT_QPA_PLATFORMTHEME=kde \
+  --env=QT_QUICK_CONTROLS_STYLE=org.neikon.dmt \
+  --env=QML_IMPORT_PATH=/usr/share/runtime/lib/plugins/DMT/qml \
+  --filesystem=xdg-config/dmtrc:ro APP_ID
+```
+
+Reopen the app after changing the opacity. At **100%**, standard backgrounds retain their KDE appearance.
+
 ## Plasma panel opacity
 
 With **DMT** selected in **Plasma Style**, open **DMT Settings → Transparency → Plasma** and adjust **Panel background** from 0% to 100%. Click **Apply** to update all Plasma panels. The slider changes the panel background fill. KWin's active blur effect controls the blur behind it. DMT replaces the current custom opacity variant each time you apply a different value. The default 90% restores the original DMT Plasma style and removes the custom variant.

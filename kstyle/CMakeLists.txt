@@ -134,6 +134,10 @@ if (NOT FOR_FLATPAK)
     install(FILES dmt.themerc  DESTINATION  ${KDE_INSTALL_DATADIR}/kstyle/themes)
 endif()
 
+if (QT_MAJOR_VERSION EQUAL 6 AND NOT FOR_FLATPAK)
+    install(DIRECTORY quick/org DESTINATION "${KDE_INSTALL_QMLDIR}")
+endif()
+
 ########### subdirectories ###############
 
 if (QT_MAJOR_VERSION EQUAL "6" AND TARGET "KF6::KCMUtils" AND NOT FOR_FLATPAK)
