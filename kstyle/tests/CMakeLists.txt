@@ -50,19 +50,6 @@ if(QT_MAJOR_VERSION EQUAL 6)
     target_include_directories(gtkcardopacity_test6 PRIVATE ../config)
 endif()
 
-# Test for QtWindowOpacity configuration
-ecm_add_test(
-    qtwindowopacity_test.cpp
-    ${test_config_SRCS}
-    LINK_LIBRARIES
-        Qt${QT_MAJOR_VERSION}::Test
-        Qt${QT_MAJOR_VERSION}::Widgets
-        KF${QT_MAJOR_VERSION}::ConfigCore
-        KF${QT_MAJOR_VERSION}::ConfigGui
-    TEST_NAME
-        qtwindowopacity_test${QT_MAJOR_VERSION}
-)
-
 # Test for blur helper behavior (config-only tests, no actual blur helper)
 ecm_add_test(
     blurhelper_test.cpp

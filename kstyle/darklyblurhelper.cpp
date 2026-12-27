@@ -29,6 +29,7 @@
 //////////////////////////////////////////////////////////////////////////////
 
 #include "darklyblurhelper.h"
+#include "darklyopacity.h"
 #include "darklypropertynames.h"
 #include "darklystyleconfigdata.h"
 #include "darklywindowalpha.h"
@@ -101,7 +102,7 @@ BlurHelper::BlurHelper(QObject *parent)
 }
 
 //___________________________________________________________
-void BlurHelper::registerWidget(QWidget *widget, const bool isDolphin)
+void BlurHelper::registerWidget(QWidget *widget, const bool isDolphin, const bool isKonsole)
 {
     // install event filter
     addEventFilter(widget);
@@ -110,6 +111,7 @@ void BlurHelper::registerWidget(QWidget *widget, const bool isDolphin)
     update(widget);
 
     _isDolphin = isDolphin;
+    _isKonsole = isKonsole;
 }
 
 //___________________________________________________________
@@ -185,7 +187,7 @@ QRegion BlurHelper::blurRegion(QWidget *widget) const
     } else {
         // blur entire window
         const bool frostDialog = qobject_cast<QDialog *>(widget) && !widget->isFullScreen() && StyleConfigData::menuOpacity() < 100;
-        if (frostDialog || (widget->windowType() == Qt::Window && StyleConfigData::qtWindowOpacity() < 100)
+        if (frostDialog || Darkly::qtWindowOpacityApplies(widget, _isDolphin, _isKonsole)
             || widget->palette().color(QPalette::Window).alpha() < 255) {
             return QRegion(rect);
         }

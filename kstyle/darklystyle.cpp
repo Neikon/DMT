@@ -1032,7 +1032,7 @@ void Style::polish(QWidget *widget)
         setTranslucentBackground(widget);
 
         if (widget->testAttribute(Qt::WA_TranslucentBackground) && StyleConfigData::menuOpacity() < 100) {
-            _blurHelper->registerWidget(widget->window(), _isDolphin);
+            _blurHelper->registerWidget(widget->window(), _isDolphin, _isKonsole);
         }
 
     } else if (qobject_cast<QCommandLinkButton *>(widget)) {
@@ -1052,7 +1052,7 @@ void Style::polish(QWidget *widget)
     } else if (widget->inherits("QTipLabel")) {
         setTranslucentBackground(widget);
         if (StyleConfigData::menuOpacity() < 100)
-            _blurHelper->registerWidget(widget, _isDolphin);
+            _blurHelper->registerWidget(widget, _isDolphin, _isKonsole);
 
     } else if (qobject_cast<QMainWindow *>(widget)) {
         widget->setAttribute(Qt::WA_StyledBackground);
@@ -1060,7 +1060,7 @@ void Style::polish(QWidget *widget)
         addEventFilter(widget);
         // opaque menubar / toolbar / tabbar register blur
     } else if (_isBarsOpaque) {
-        _blurHelper->registerWidget(widget->window(), _isDolphin);
+        _blurHelper->registerWidget(widget->window(), _isDolphin, _isKonsole);
     }
 
     if (_toolsAreaManager->hasHeaderColors()) {
@@ -1111,7 +1111,7 @@ bool Style::isTranslucentWindow(const QWidget *widget) const
     // register blur is required even in konsole
     const bool frostDialog = qobject_cast<const QDialog *>(widget) && StyleConfigData::menuOpacity() < 100;
     // main Qt::Window windows only; dialogs keep their MenuOpacity route
-    const bool qtWindowOpacity = widget->windowType() == Qt::Window && StyleConfigData::qtWindowOpacity() < 100;
+    const bool qtWindowOpacity = Darkly::qtWindowOpacityApplies(widget, _isDolphin, _isKonsole);
     if (!frostDialog && !qtWindowOpacity && !_helper->shouldWindowHaveAlpha(widget->palette(), _isDolphin) && !_isBarsOpaque)
         return false;
 
@@ -1206,7 +1206,7 @@ void Style::polishWindow(QWidget *widget)
         widget->setAttribute(Qt::WA_NoSystemBackground, false);
 
     // blur
-    _blurHelper->registerWidget(widget, _isDolphin);
+    _blurHelper->registerWidget(widget, _isDolphin, _isKonsole);
 }
 
 //______________________________________________________________
@@ -1224,7 +1224,7 @@ void Style::polishQuickWindow(QWindow *window) const
 QColor Style::capColorToWindowOpacity(QColor color, const QWidget *widget) const
 {
     const auto window = widget ? widget->window() : nullptr;
-    if (window && window->windowType() == Qt::Window && StyleConfigData::qtWindowOpacity() < 100 && _helper->hasAlphaChannel(window))
+    if (Darkly::qtWindowOpacityApplies(window, _isDolphin, _isKonsole) && _helper->hasAlphaChannel(window))
         color.setAlphaF(qMin(color.alphaF(), Darkly::effectiveOpacity(StyleConfigData::qtWindowOpacity(), window) / 100.0));
     return color;
 }
@@ -1244,7 +1244,7 @@ void Style::renderWindowBackground(QWidget *widget, const QRegion &region) const
         auto color = brush.color();
         if (qobject_cast<QDialog *>(widget) && !widget->isFullScreen())
             color.setAlphaF(qMin(color.alphaF(), StyleConfigData::menuOpacity() / 100.0));
-        else if (widget->windowType() == Qt::Window)
+        else if (Darkly::qtWindowOpacityApplies(widget, _isDolphin, _isKonsole))
             color.setAlphaF(qMin(color.alphaF(), Darkly::effectiveOpacity(StyleConfigData::qtWindowOpacity(), widget) / 100.0));
         painter.fillRect(widget->rect(), color);
 
@@ -7291,15 +7291,9 @@ bool Style::drawShapedFrameControl(const QStyleOption *option, QPainter *painter
             return true;
 
         } else {
-            // the parent style would fill the whole frame opaquely, covering the translucent
-            // window background; punch a hole and fill at QtWindowOpacity instead
-            const auto window = widget ? widget->window() : nullptr;
-            if (window && window->windowType() == Qt::Window && StyleConfigData::qtWindowOpacity() < 100 && _helper->hasAlphaChannel(window)
-                && frameOpt->lineWidth > 0) {
-                _helper->renderTransparentArea(painter, option->rect);
-                painter->fillRect(option->rect, capColorToWindowOpacity(option->palette.color(QPalette::Base), widget));
-                return true;
-            }
+            // Let the parent style draw the panel (border included). Capping its
+            // fill here would drop the border and re-compose over the window
+            // background; scroll areas in the gallery go through PE_Frame.
             break;
         }
     }
