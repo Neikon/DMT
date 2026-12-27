@@ -134,6 +134,7 @@ public:
     bool framePaintsViewportBackground(const QAbstractScrollArea *) const;
 
     //* make sure that the background of a scrollarea is only painted once
+    QColor qtItemViewBackground(const QWidget *viewport) const;
     bool qtItemViewOpacityApplies(const QAbstractScrollArea *, const QWidget *) const;
     void updateViewportBackground(QAbstractScrollArea *);
 

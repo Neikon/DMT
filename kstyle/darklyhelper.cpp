@@ -473,11 +473,11 @@ void Helper::renderFocusLine(QPainter *painter, const QRect &rect, const QColor 
 }
 
 //______________________________________________________________________________
-void Helper::renderFrame(QPainter *painter, const QRect &rect, const QColor &color, const bool enabled, const bool isWindow) const
+void Helper::renderFrame(QPainter *painter, const QRect &rect, const QColor &color, const bool enabled, const bool isWindow, bool replaceFill) const
 {
     const QRectF bounds = QRectF(frameRect(rect, isWindow)).adjusted(-0.5, -0.5, 0.5, 0.5);
     const QColor edge = alphaColor(QApplication::palette().color(enabled ? QPalette::Active : QPalette::Disabled, QPalette::WindowText), 0.14);
-    renderWell(painter, bounds, frameRadius(PenWidth::NoPen, -1), color, edge);
+    renderWell(painter, bounds, frameRadius(PenWidth::NoPen, -1), color, edge, replaceFill);
 }
 
 //______________________________________________________________________________

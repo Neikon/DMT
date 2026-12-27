@@ -206,7 +206,7 @@ public:
     void renderFocusLine(QPainter *, const QRect &, const QColor &) const;
 
     //* generic frame
-    void renderFrame(QPainter *, const QRect &, const QColor &color, const bool enabled = true, const bool isWindow = false) const;
+    void renderFrame(QPainter *, const QRect &, const QColor &color, const bool enabled = true, const bool isWindow = false, bool replaceFill = false) const;
 
     //* side panel frame
     void renderSidePanelFrame(QPainter *, const QRect &, const QColor &outline, Side) const;
