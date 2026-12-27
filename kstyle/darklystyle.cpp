@@ -4779,14 +4779,26 @@ bool Style::drawFramePrimitive(const QStyleOption *option, QPainter *painter, co
         const Side side(reverseLayout ? SideRight : SideLeft);
         if ((widget->window()->windowFlags() & Qt::WindowType_Mask) == Qt::Dialog) {
             QColor background(palette.color(QPalette::Base));
+            bool useSource = false;
 
             if (StyleConfigData::dolphinSidebarOpacity() < 100 && _isDolphin) {
                 _helper->renderTransparentArea(painter, rect);
 
                 background.setAlphaF(effectiveOpacity(StyleConfigData::dolphinSidebarOpacity(), widget) / 100.0);
+            } else if (const auto *scrollArea = qobject_cast<const QAbstractScrollArea *>(widget);
+                       scrollArea && scrollArea->viewport() && qtItemViewOpacityApplies(scrollArea, scrollArea->viewport())
+                           && _helper->hasAlphaChannel(widget->window())) {
+                // Match the viewport fill (QtItemViewOpacity, Source) so the
+                // 4px band around it does not stay opaque or accumulate.
+                background.setAlphaF(qMin(background.alphaF(), effectiveOpacity(StyleConfigData::qtItemViewOpacity(), widget->window()) / 100.0));
+                useSource = true;
             }
 
+            if (useSource)
+                painter->setCompositionMode(QPainter::CompositionMode_Source);
             painter->fillRect(rect, background);
+            if (useSource)
+                painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
         }
         _helper->renderSidePanelFrame(painter, rect, outline, side);
 
