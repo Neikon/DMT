@@ -5,10 +5,19 @@
 
 #include "darklystyleconfigdata.h"
 
+#include <QDialog>
 #include <QWidget>
 
 namespace Darkly
 {
+//* true if QtWindowOpacity applies to this window: a main Qt::Window only.
+//* Dialogs keep the MenuOpacity route, and Dolphin/Konsole keep their own.
+inline bool qtWindowOpacityApplies(const QWidget *widget, bool isDolphin, bool isKonsole)
+{
+    return widget && widget->isWindow() && widget->windowType() == Qt::Window
+        && !qobject_cast<const QDialog *>(widget) && !isDolphin && !isKonsole
+        && StyleConfigData::qtWindowOpacity() < 100;
+}
 //* opacity (0-100) to paint a translucent area of widget's window with:
 //* fully opaque while the window is inactive, if OpaqueInactiveWindows is set
 inline int effectiveOpacity(int opacity, const QWidget *widget)

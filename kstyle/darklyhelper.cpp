@@ -1163,7 +1163,7 @@ void Helper::renderToolBoxFrame(QPainter *painter, const QRect &rect, int tabWid
 }
 
 //______________________________________________________________________________
-void Helper::renderTabWidgetFrame(QPainter *painter, const QRect &rect, const QColor &color, Corners corners) const
+void Helper::renderTabWidgetFrame(QPainter *painter, const QRect &rect, const QColor &color, Corners corners, bool replaceFill) const
 {
     painter->setRenderHint(QPainter::Antialiasing);
 
@@ -1179,9 +1179,16 @@ void Helper::renderTabWidgetFrame(QPainter *painter, const QRect &rect, const QC
     else
         painter->setBrush(Qt::NoBrush);
 
+    // Replace (not composite over) a capped fill, so it keeps the capped
+    // alpha instead of stacking on the window background already at that alpha.
+    if (replaceFill)
+        painter->setCompositionMode(QPainter::CompositionMode_Source);
+
     // render
     QPainterPath path(roundedPath(frameRect, corners, radius));
     painter->drawPath(path);
+
+    painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
     renderSurfaceOutline(painter, frameRect, corners, radius, alphaColor(QApplication::palette().color(QPalette::WindowText), 0.14));
 }
 
@@ -1322,16 +1329,29 @@ void Helper::renderLineEditWipe(QPainter *painter,
 }
 
 //______________________________________________________________________________
-void Helper::renderWell(QPainter *painter, const QRectF &rect, qreal radius, const QColor &color, const QColor &edge) const
+void Helper::renderWell(QPainter *painter, const QRectF &rect, qreal radius, const QColor &color, const QColor &edge, bool replaceFill) const
 {
 
     if (rect.isEmpty())
         return;
 
     painter->setRenderHint(QPainter::Antialiasing);
-    painter->setPen(QPen(edge, 1));
-    painter->setBrush(color);
-    painter->drawRoundedRect(rect, radius, radius);
+    if (replaceFill) {
+        // Fill only, replacing the window background inside the shape; the
+        // border is then drawn normally over it.
+        painter->setCompositionMode(QPainter::CompositionMode_Source);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(color);
+        painter->drawRoundedRect(rect, radius, radius);
+        painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
+        painter->setPen(QPen(edge, 1));
+        painter->setBrush(Qt::NoBrush);
+        painter->drawRoundedRect(rect, radius, radius);
+    } else {
+        painter->setPen(QPen(edge, 1));
+        painter->setBrush(color);
+        painter->drawRoundedRect(rect, radius, radius);
+    }
 }
 
 //______________________________________________________________________________

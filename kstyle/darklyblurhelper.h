@@ -50,7 +50,7 @@ public:
     BlurHelper(QObject *);
 
     //! register widget
-    void registerWidget(QWidget *, const bool isDolphin);
+    void registerWidget(QWidget *, const bool isDolphin, const bool isKonsole = false);
 
     //! register widget
     void unregisterWidget(QWidget *);
@@ -97,6 +97,7 @@ protected Q_SLOTS:
 
 private:
     bool _isDolphin = false;
+    bool _isKonsole = false;
     bool _translucentTitlebar = false;
 };
 

@@ -292,7 +292,7 @@ public:
     void renderToolBoxFrame(QPainter *, const QRect &, int tabWidth, const QColor &color) const;
 
     //* tab widget frame
-    void renderTabWidgetFrame(QPainter *, const QRect &, const QColor &color, Corners corners) const;
+    void renderTabWidgetFrame(QPainter *, const QRect &, const QColor &color, Corners corners, bool replaceFill = false) const;
 
     //* selection frame
     void renderSelection(QPainter *, const QRect &, const QColor &, Corners, qreal radius) const;
@@ -312,7 +312,7 @@ public:
                         const qreal opacity) const;
 
     //* group box
-    void renderWell(QPainter *, const QRectF &, qreal radius, const QColor &color, const QColor &edge) const;
+    void renderWell(QPainter *, const QRectF &, qreal radius, const QColor &color, const QColor &edge, bool replaceFill = false) const;
 
     //* checkbox
     void renderCheckBox(QPainter *,

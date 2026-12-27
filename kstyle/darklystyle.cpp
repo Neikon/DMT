@@ -1032,7 +1032,7 @@ void Style::polish(QWidget *widget)
         setTranslucentBackground(widget);
 
         if (widget->testAttribute(Qt::WA_TranslucentBackground) && StyleConfigData::menuOpacity() < 100) {
-            _blurHelper->registerWidget(widget->window(), _isDolphin);
+            _blurHelper->registerWidget(widget->window(), _isDolphin, _isKonsole);
         }
 
     } else if (qobject_cast<QCommandLinkButton *>(widget)) {
@@ -1052,7 +1052,7 @@ void Style::polish(QWidget *widget)
     } else if (widget->inherits("QTipLabel")) {
         setTranslucentBackground(widget);
         if (StyleConfigData::menuOpacity() < 100)
-            _blurHelper->registerWidget(widget, _isDolphin);
+            _blurHelper->registerWidget(widget, _isDolphin, _isKonsole);
 
     } else if (qobject_cast<QMainWindow *>(widget)) {
         widget->setAttribute(Qt::WA_StyledBackground);
@@ -1060,7 +1060,7 @@ void Style::polish(QWidget *widget)
         addEventFilter(widget);
         // opaque menubar / toolbar / tabbar register blur
     } else if (_isBarsOpaque) {
-        _blurHelper->registerWidget(widget->window(), _isDolphin);
+        _blurHelper->registerWidget(widget->window(), _isDolphin, _isKonsole);
     }
 
     if (_toolsAreaManager->hasHeaderColors()) {
@@ -1110,7 +1110,9 @@ bool Style::isTranslucentWindow(const QWidget *widget) const
 
     // register blur is required even in konsole
     const bool frostDialog = qobject_cast<const QDialog *>(widget) && StyleConfigData::menuOpacity() < 100;
-    if (!frostDialog && !_helper->shouldWindowHaveAlpha(widget->palette(), _isDolphin) && !_isBarsOpaque)
+    // main Qt::Window windows only; dialogs keep their MenuOpacity route
+    const bool qtWindowOpacity = Darkly::qtWindowOpacityApplies(widget, _isDolphin, _isKonsole);
+    if (!frostDialog && !qtWindowOpacity && !_helper->shouldWindowHaveAlpha(widget->palette(), _isDolphin) && !_isBarsOpaque)
         return false;
 
     if (qobject_cast<const QMenu *>(widget) || qobject_cast<const QLabel *>(widget) // a floating label, as in Filelight
@@ -1204,7 +1206,7 @@ void Style::polishWindow(QWidget *widget)
         widget->setAttribute(Qt::WA_NoSystemBackground, false);
 
     // blur
-    _blurHelper->registerWidget(widget, _isDolphin);
+    _blurHelper->registerWidget(widget, _isDolphin, _isKonsole);
 }
 
 //______________________________________________________________
@@ -1219,6 +1221,14 @@ void Style::polishQuickWindow(QWindow *window) const
 }
 
 //______________________________________________________________
+QColor Style::capColorToWindowOpacity(QColor color, const QWidget *widget) const
+{
+    const auto window = widget ? widget->window() : nullptr;
+    if (Darkly::qtWindowOpacityApplies(window, _isDolphin, _isKonsole) && _helper->hasAlphaChannel(window))
+        color.setAlphaF(qMin(color.alphaF(), Darkly::effectiveOpacity(StyleConfigData::qtWindowOpacity(), window) / 100.0));
+    return color;
+}
+
 void Style::renderWindowBackground(QWidget *widget, const QRegion &region) const
 {
     const auto &palette(widget->palette());
@@ -1234,6 +1244,8 @@ void Style::renderWindowBackground(QWidget *widget, const QRegion &region) const
         auto color = brush.color();
         if (qobject_cast<QDialog *>(widget) && !widget->isFullScreen())
             color.setAlphaF(qMin(color.alphaF(), StyleConfigData::menuOpacity() / 100.0));
+        else if (Darkly::qtWindowOpacityApplies(widget, _isDolphin, _isKonsole))
+            color.setAlphaF(qMin(color.alphaF(), Darkly::effectiveOpacity(StyleConfigData::qtWindowOpacity(), widget) / 100.0));
         painter.fillRect(widget->rect(), color);
 
     } else if (brush.style() == Qt::SolidPattern && brush.color().alpha() < 255 && !widget->testAttribute(Qt::WA_NoSystemBackground)
@@ -5032,7 +5044,7 @@ bool Style::drawFrameMenuPrimitive(const QStyleOption *option, QPainter *painter
 }
 
 //______________________________________________________________
-bool Style::drawFrameGroupBoxPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *) const
+bool Style::drawFrameGroupBoxPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
     // cast option and check
     const auto frameOption(qstyleoption_cast<const QStyleOptionFrame *>(option));
@@ -5045,7 +5057,8 @@ bool Style::drawFrameGroupBoxPrimitive(const QStyleOption *option, QPainter *pai
 
     // normal frame
     const auto &palette(option->palette);
-    const auto background(_helper->wellBackgroundColor(palette, false));
+    const auto uncappedBackground(_helper->wellBackgroundColor(palette, false));
+    const auto background(capColorToWindowOpacity(uncappedBackground, widget));
     // const State& state( option->state );
     // const bool mouseOver ( widget->property("HOVER").toBool() );  // can cause crashes
 
@@ -5058,7 +5071,8 @@ bool Style::drawFrameGroupBoxPrimitive(const QStyleOption *option, QPainter *pai
 
     painter->setClipRegion(option->rect);
     _helper->renderWell(painter, QRectF(option->rect).adjusted(3.5, 3.5, -3.5, -3.5), _helper->frameRadius(),
-                        background, _helper->alphaColor(palette.color(QPalette::WindowText), 0.12));
+                        background, _helper->alphaColor(palette.color(QPalette::WindowText), 0.12),
+                        background.alphaF() < uncappedBackground.alphaF());
 
     return true;
 }
@@ -5090,8 +5104,9 @@ bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *pa
 
     // define colors
     const auto &palette(option->palette);
-    const auto background(_helper->frameBackgroundColor(palette));
-    _helper->renderTabWidgetFrame(painter, option->rect, background, AllCorners);
+    const auto uncappedBackground(_helper->frameBackgroundColor(palette));
+    const auto background(capColorToWindowOpacity(uncappedBackground, widget));
+    _helper->renderTabWidgetFrame(painter, option->rect, background, AllCorners, background.alphaF() < uncappedBackground.alphaF());
 
     return true;
 }
@@ -7277,9 +7292,7 @@ bool Style::drawShapedFrameControl(const QStyleOption *option, QPainter *painter
             // ComboBox popup frame
             drawFrameMenuPrimitive(option, painter, widget);
             return true;
-
-        } else
-            break;
+        }
     }
 
     default:

@@ -121,6 +121,9 @@ public:
     //* background of windows. This is opaque for windows that do not support translucent colors
     void renderWindowBackground(QWidget *, const QRegion &) const;
 
+    //* cap a large-area background color to QtWindowOpacity for main Qt::Window windows with an alpha channel
+    QColor capColorToWindowOpacity(QColor, const QWidget *) const;
+
     //* polish scrollarea
     void polishScrollArea(QAbstractScrollArea *);
 

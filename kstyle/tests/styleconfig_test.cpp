@@ -9,7 +9,6 @@
 #include <QSlider>
 #include <QSpinBox>
 #include <QTemporaryDir>
-#include <QStandardPaths>
 #include <QSignalSpy>
 
 #include "darklystyleconfigdata.h"
@@ -23,7 +22,6 @@ private:
 
 private Q_SLOTS:
     void initTestCase();
-    void cleanupTestCase();
     void init();
     void cleanup();
 
@@ -35,17 +33,15 @@ private Q_SLOTS:
     void testTransparencyConditionCheck();
     void testLineEditFocusAnimation();
     void testButtonCornerRadius();
+    void testQtWindowOpacity();
 };
 
 void StyleConfigTest::initTestCase()
 {
     QVERIFY(m_tempDir.isValid());
-    QStandardPaths::setTestModeEnabled(true);
-}
-
-void StyleConfigTest::cleanupTestCase()
-{
-    QStandardPaths::setTestModeEnabled(false);
+    // Never touch the real dmtrc: XDG_CONFIG_HOME alone isolates KConfig.
+    // QStandardPaths test mode would additionally redirect to shared ~/.qttest.
+    qputenv("XDG_CONFIG_HOME", m_tempDir.filePath(QStringLiteral("config")).toLocal8Bit());
 }
 
 void StyleConfigTest::init()
@@ -194,6 +190,31 @@ void StyleConfigTest::testButtonCornerRadius()
     Darkly::StyleConfigData::setButtonCornerRadius(8);
     QCOMPARE(Darkly::StyleConfigData::buttonCornerRadius(), 8);
     Darkly::StyleConfigData::setButtonCornerRadius(-1);
+}
+
+void StyleConfigTest::testQtWindowOpacity()
+{
+    // Default is fully opaque; boundaries are stored as-is.
+    QCOMPARE(Darkly::StyleConfigData::qtWindowOpacity(), 100);
+    for (int value : {0, 1, 55, 99, 100}) {
+        Darkly::StyleConfigData::setQtWindowOpacity(value);
+        QCOMPARE(Darkly::StyleConfigData::qtWindowOpacity(), value);
+    }
+
+    // Independent from the dialog and Dolphin routes.
+    Darkly::StyleConfigData::setQtWindowOpacity(55);
+    Darkly::StyleConfigData::setMenuOpacity(90);
+    Darkly::StyleConfigData::setDolphinViewOpacity(30);
+    QCOMPARE(Darkly::StyleConfigData::qtWindowOpacity(), 55);
+    QCOMPARE(Darkly::StyleConfigData::menuOpacity(), 90);
+    QCOMPARE(Darkly::StyleConfigData::dolphinViewOpacity(), 30);
+
+    // Persists to the (temporary) config profile.
+    Darkly::StyleConfigData::self()->save();
+    Darkly::StyleConfigData::self()->setDefaults();
+    QCOMPARE(Darkly::StyleConfigData::qtWindowOpacity(), 100);
+    Darkly::StyleConfigData::self()->load();
+    QCOMPARE(Darkly::StyleConfigData::qtWindowOpacity(), 55);
 }
 
 QTEST_MAIN(StyleConfigTest)
