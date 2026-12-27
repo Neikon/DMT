@@ -262,7 +262,7 @@ void Style::updateDolphinSelectionStyle()
     // Dolphin self-paints (fixed radius 5) when the style name is "breeze", so an
     // explicit ButtonCornerRadius must go through the DMT primitive instead. Auto
     // keeps the breeze route and its current appearance.
-    const QString name = (_isDolphin && StyleConfigData::newDolphinSelectionStyle() && StyleConfigData::buttonCornerRadius() < 0)
+    const QString name = (_isDolphin && StyleConfigData::buttonCornerRadius() < 0)
         ? QStringLiteral("breeze")
         : QStringLiteral("dmt");
     setObjectName(name);
@@ -278,7 +278,7 @@ bool Style::isDolphinCurrentFocus(const QStyleOption *option) const
     // other selected items do not. With an explicit radius the Breeze
     // self-paint is bypassed, so DMT draws the outline itself.
     return (option->state & State_HasFocus) && option->styleObject && option->styleObject->inherits("KItemListWidget")
-        && StyleConfigData::newDolphinSelectionStyle() && StyleConfigData::buttonCornerRadius() >= 0;
+        && StyleConfigData::buttonCornerRadius() >= 0;
 }
 
 //______________________________________________________________
@@ -5578,10 +5578,10 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
     // Dolphin (KItemListWidget) reports its item widgets through styleObject.
     const bool dolphinItem = _isDolphin || (option->styleObject && option->styleObject->inherits("KItemListWidget"));
     const bool explicitButtonRadius = StyleConfigData::buttonCornerRadius() >= 0;
-    // Explicit radius with the new selection style reaches DMT instead of Dolphin's
-    // breeze self-paint (see updateDolphinSelectionStyle); keep its less saturated
-    // fill and hover, with the configured radius.
-    const bool breezeEquivalent = dolphinItem && explicitButtonRadius && StyleConfigData::newDolphinSelectionStyle();
+    // Explicit radius reaches DMT instead of Dolphin's breeze self-paint
+    // (see updateDolphinSelectionStyle); keep its less saturated fill and
+    // hover, with the configured radius.
+    const bool breezeEquivalent = dolphinItem && explicitButtonRadius;
 
     // change color to implement mouse over
     if (!hasCustomBackground) {

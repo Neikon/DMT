@@ -439,14 +439,7 @@
          </property>
         </widget>
        </item>
-       <item row="15" column="0" colspan="2">
-        <widget class="QCheckBox" name="_newDolphinSelectionStyle">
-         <property name="text">
-          <string>Use less saturated selection colors in Dolphin</string>
-         </property>
-        </widget>
-       </item>
-       <item row="16" column="0">
+       <item row="15" column="0">
         <widget class="QLabel" name="label_16">
          <property name="text">
           <string>Tint for inactive Konsole terminals:</string>
@@ -456,27 +449,14 @@
          </property>
         </widget>
        </item>
-       <item row="16" column="1" alignment="Qt::AlignmentFlag::AlignTrailing">
+       <item row="15" column="1" alignment="Qt::AlignmentFlag::AlignTrailing">
         <widget class="KColorButton" name="_terminalInactiveTint">
          <property name="alphaChannelEnabled">
           <bool>true</bool>
          </property>
         </widget>
        </item>
-       <item row="17" column="0" colspan="2">
-        <spacer name="generalBottomSpacer">
-         <property name="orientation">
-          <enum>Qt::Orientation::Vertical</enum>
-         </property>
-         <property name="sizeHint" stdset="0">
-          <size>
-           <width>0</width>
-           <height>0</height>
-          </size>
-         </property>
-        </spacer>
-       </item>
-       <item row="18" column="0" colspan="2">
+       <item row="16" column="0" colspan="2">
         <widget class="QLabel" name="_versionNumber">
          <property name="font">
           <font>
