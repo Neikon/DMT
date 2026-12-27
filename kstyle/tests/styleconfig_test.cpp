@@ -34,6 +34,7 @@ private Q_SLOTS:
     void testOpacityAlphaConversion();
     void testTransparencyConditionCheck();
     void testLineEditFocusAnimation();
+    void testButtonCornerRadius();
 };
 
 void StyleConfigTest::initTestCase()
@@ -182,6 +183,17 @@ void StyleConfigTest::testLineEditFocusAnimation()
 
     Darkly::StyleConfigData::setLineEditFocusAnimation(Darkly::StyleConfigData::LFA_FADE);
     QCOMPARE(Darkly::StyleConfigData::lineEditFocusAnimation(), int(Darkly::StyleConfigData::LFA_FADE));
+}
+
+void StyleConfigTest::testButtonCornerRadius()
+{
+    // -1 is the auto (capsule) default; 0 is square.
+    QCOMPARE(Darkly::StyleConfigData::buttonCornerRadius(), -1);
+    Darkly::StyleConfigData::setButtonCornerRadius(0);
+    QCOMPARE(Darkly::StyleConfigData::buttonCornerRadius(), 0);
+    Darkly::StyleConfigData::setButtonCornerRadius(8);
+    QCOMPARE(Darkly::StyleConfigData::buttonCornerRadius(), 8);
+    Darkly::StyleConfigData::setButtonCornerRadius(-1);
 }
 
 QTEST_MAIN(StyleConfigTest)

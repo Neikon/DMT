@@ -55,6 +55,13 @@
       <max>16</max>
     </entry>
 
+    <!-- button corner radius: -1 = auto (capsule), 0 = square -->
+    <entry name="ButtonCornerRadius" type="Int">
+      <default>-1</default>
+      <min>-1</min>
+      <max>32</max>
+    </entry>
+
     <!-- button size -->
     <entry name="ButtonHeight" type="Int">
       <default>5</default>

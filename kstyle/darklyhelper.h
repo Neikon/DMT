@@ -432,6 +432,14 @@ public:
         return qMax(StyleConfigData::cornerRadius() - (0.5 * penWidth) + bias, 0.0);
     }
 
+    //* button radius: -1 = auto (capsule), otherwise clamped to half the smaller side
+    qreal buttonRadius(const QRectF &rect) const
+    {
+        const qreal cap = qMin(rect.width(), rect.height()) / 2;
+        const int configured = StyleConfigData::buttonCornerRadius();
+        return configured < 0 ? cap : qBound<qreal>(0, configured, cap);
+    }
+
     //* part of a widget that is used by renderFrame. The background is one pixel larger
     QRect frameRect(const QRect &, const bool isWindow = false) const;
 
