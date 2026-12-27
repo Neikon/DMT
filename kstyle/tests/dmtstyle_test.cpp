@@ -259,94 +259,22 @@ private Q_SLOTS:
         }
     }
 
-    void dolphinItemViewSelectionUsesButtonCornerRadius()
-    {
-        // The plugin has its own StyleConfigData singleton, so edit dmtrc and
-        // construct a fresh style per case (construction reloads the config).
-        KConfig config(QStringLiteral("dmtrc"));
-        KConfigGroup common(&config, QStringLiteral("Common"));
-        KConfigGroup styleGroup(&config, QStringLiteral("Style"));
-        const int originalCornerRadius = common.readEntry(QStringLiteral("CornerRadius"), 12);
-        const int originalButtonRadius = common.readEntry(QStringLiteral("ButtonCornerRadius"), -1);
-        const bool originalNewSelection = styleGroup.readEntry(QStringLiteral("NewDolphinSelectionStyle"), false);
-        const auto restoreConfig = qScopeGuard([&] {
-            common.writeEntry(QStringLiteral("CornerRadius"), originalCornerRadius);
-            common.writeEntry(QStringLiteral("ButtonCornerRadius"), originalButtonRadius);
-            styleGroup.writeEntry(QStringLiteral("NewDolphinSelectionStyle"), originalNewSelection);
-            config.sync();
-        });
-        common.writeEntry(QStringLiteral("CornerRadius"), 1);
-        styleGroup.writeEntry(QStringLiteral("NewDolphinSelectionStyle"), false);
-
-        QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
-        auto plugin = qobject_cast<QStylePlugin *>(loader.instance());
-        QVERIFY2(plugin, qPrintable(loader.errorString()));
-        const auto makeStyle = [&]() -> std::unique_ptr<QStyle> {
-            std::unique_ptr<QStyle> style(plugin->create(QStringLiteral("DMT")));
-            if (!style)
-                return {};
-            return style;
-        };
-
-        // Dolphin (KItemListView) draws PE_PanelItemViewItem with the KItemListWidget
-        // as styleObject and a plain viewport widget.
-        KItemListWidget graphicsWidget;
-        QWidget viewport;
-        const auto render = [&](QStyle *style, QStyle::State state) {
-            QStyleOptionViewItem option;
-            option.rect = QRect(0, 0, 120, 28);
-            option.state = state | QStyle::State_Enabled | QStyle::State_Active;
-            option.viewItemPosition = QStyleOptionViewItem::OnlyOne;
-            option.styleObject = &graphicsWidget;
-            option.palette.setColor(QPalette::Highlight, QColor("#3f7fbf"));
-            QImage image(option.rect.size(), QImage::Format_ARGB32_Premultiplied);
-            image.fill(Qt::transparent);
-            QPainter painter(&image);
-            style->drawPrimitive(QStyle::PE_PanelItemViewItem, &option, &painter, &viewport);
-            painter.end();
-            return image;
-        };
-        const auto renderWithRadius = [&](int buttonRadius, QStyle::State state) {
-            common.writeEntry(QStringLiteral("ButtonCornerRadius"), buttonRadius);
-            config.sync();
-            auto style = makeStyle();
-            if (!style)
-                return QImage();
-            return render(style.get(), state);
-        };
-
-        QVERIFY(renderWithRadius(0, QStyle::State_Selected).pixelColor(0, 0).alpha() > 200);
-
-        const QImage selected = renderWithRadius(8, QStyle::State_Selected);
-        QCOMPARE(selected.pixelColor(1, 1).alpha(), 0);
-        QVERIFY(selected.pixelColor(60, 14).alpha() > 200);
-        const QImage hovered = renderWithRadius(8, QStyle::State_MouseOver);
-        QCOMPARE(hovered.pixelColor(1, 1).alpha(), 0);
-        QVERIFY(hovered.pixelColor(60, 14).alpha() > 0);
-
-        // Auto keeps the generic CornerRadius (1), not the capsule.
-        QVERIFY(renderWithRadius(-1, QStyle::State_Selected).pixelColor(0, 7).alpha() > 200);
-    }
-
     void dolphinItemViewSelectionKeepsBreezeColorsWithExplicitRadius()
     {
-        // With NewDolphinSelectionStyle an explicit radius bypasses Dolphin's
-        // breeze self-paint, so DMT must keep its translucent fill and hover
-        // (Highlight 0.32, selected+hover 0.40, hover-only Text 0.06).
+        // An explicit radius bypasses Dolphin's breeze self-paint, so DMT
+        // must keep its translucent fill and hover (Highlight 0.32,
+        // selected+hover 0.40, hover-only Text 0.06).
         KConfig config(QStringLiteral("dmtrc"));
         KConfigGroup common(&config, QStringLiteral("Common"));
         const int originalCornerRadius = common.readEntry(QStringLiteral("CornerRadius"), 12);
         const int originalButtonRadius = common.readEntry(QStringLiteral("ButtonCornerRadius"), -1);
         KConfigGroup styleGroup(&config, QStringLiteral("Style"));
-        const bool originalNewSelection = styleGroup.readEntry(QStringLiteral("NewDolphinSelectionStyle"), false);
         const auto restoreConfig = qScopeGuard([&] {
             common.writeEntry(QStringLiteral("CornerRadius"), originalCornerRadius);
             common.writeEntry(QStringLiteral("ButtonCornerRadius"), originalButtonRadius);
-            styleGroup.writeEntry(QStringLiteral("NewDolphinSelectionStyle"), originalNewSelection);
             config.sync();
         });
         common.writeEntry(QStringLiteral("CornerRadius"), 1);
-        styleGroup.writeEntry(QStringLiteral("NewDolphinSelectionStyle"), true);
 
         QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
         auto plugin = qobject_cast<QStylePlugin *>(loader.instance());
@@ -393,13 +321,10 @@ private Q_SLOTS:
         KConfigGroup common(&config, QStringLiteral("Common"));
         const int originalButtonRadius = common.readEntry(QStringLiteral("ButtonCornerRadius"), -1);
         KConfigGroup styleGroup(&config, QStringLiteral("Style"));
-        const bool originalNewSelection = styleGroup.readEntry(QStringLiteral("NewDolphinSelectionStyle"), false);
         const auto restoreConfig = qScopeGuard([&] {
             common.writeEntry(QStringLiteral("ButtonCornerRadius"), originalButtonRadius);
-            styleGroup.writeEntry(QStringLiteral("NewDolphinSelectionStyle"), originalNewSelection);
             config.sync();
         });
-        styleGroup.writeEntry(QStringLiteral("NewDolphinSelectionStyle"), true);
 
         QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
         auto plugin = qobject_cast<QStylePlugin *>(loader.instance());
@@ -430,17 +355,14 @@ private Q_SLOTS:
         KConfigGroup styleGroup(&config, QStringLiteral("Style"));
         const int originalButtonRadius = common.readEntry(QStringLiteral("ButtonCornerRadius"), -1);
         const int originalCornerRadius = common.readEntry(QStringLiteral("CornerRadius"), 12);
-        const bool originalNewSelection = styleGroup.readEntry(QStringLiteral("NewDolphinSelectionStyle"), false);
         const bool originalFocusIndicator = styleGroup.readEntry(QStringLiteral("ViewDrawFocusIndicator"), true);
         const auto restoreConfig = qScopeGuard([&] {
             common.writeEntry(QStringLiteral("CornerRadius"), originalCornerRadius);
             common.writeEntry(QStringLiteral("ButtonCornerRadius"), originalButtonRadius);
-            styleGroup.writeEntry(QStringLiteral("NewDolphinSelectionStyle"), originalNewSelection);
             styleGroup.writeEntry(QStringLiteral("ViewDrawFocusIndicator"), originalFocusIndicator);
             config.sync();
         });
         common.writeEntry(QStringLiteral("CornerRadius"), 1);
-        styleGroup.writeEntry(QStringLiteral("NewDolphinSelectionStyle"), true);
         styleGroup.writeEntry(QStringLiteral("ViewDrawFocusIndicator"), false);
 
         QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
