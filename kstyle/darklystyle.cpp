@@ -259,7 +259,10 @@ template struct Rob<QStyle_setName, &QStyle::setName>;
 
 void Style::updateDolphinSelectionStyle()
 {
-    const QString name = (_isDolphin && StyleConfigData::newDolphinSelectionStyle())
+    // Dolphin self-paints (fixed radius 5) when the style name is "breeze", so an
+    // explicit ButtonCornerRadius must go through the DMT primitive instead. Auto
+    // keeps the breeze route and its current appearance.
+    const QString name = (_isDolphin && StyleConfigData::newDolphinSelectionStyle() && StyleConfigData::buttonCornerRadius() < 0)
         ? QStringLiteral("breeze")
         : QStringLiteral("dmt");
     setObjectName(name);
@@ -5551,12 +5554,29 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
     else
         color = palette.color(colorGroup, QPalette::Highlight);
 
+    // Dolphin (KItemListWidget) reports its item widgets through styleObject.
+    const bool dolphinItem = _isDolphin || (option->styleObject && option->styleObject->inherits("KItemListWidget"));
+    const bool explicitButtonRadius = StyleConfigData::buttonCornerRadius() >= 0;
+    // Explicit radius with the new selection style reaches DMT instead of Dolphin's
+    // breeze self-paint (see updateDolphinSelectionStyle); keep its less saturated
+    // fill and hover, with the configured radius.
+    const bool breezeEquivalent = dolphinItem && explicitButtonRadius && StyleConfigData::newDolphinSelectionStyle();
+
     // change color to implement mouse over
-    if (mouseOver && !hasCustomBackground) {
-        if (!selected)
-            color.setAlphaF(0.2);
-        else
-            color = color.lighter(110);
+    if (!hasCustomBackground) {
+        if (breezeEquivalent) {
+            if (selected) {
+                color.setAlphaF(mouseOver ? 0.40 : 0.32);
+            } else if (mouseOver) {
+                color = palette.color(colorGroup, QPalette::Text);
+                color.setAlphaF(0.06);
+            }
+        } else if (mouseOver) {
+            if (!selected)
+                color.setAlphaF(0.2);
+            else
+                color = color.lighter(110);
+        }
     }
 
     if (widget) {
@@ -5571,10 +5591,9 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
                         corners |= CornersRight;
                 }
 
-                // Dolphin (KItemListView) follows ButtonCornerRadius when set explicitly;
+                // Dolphin follows ButtonCornerRadius when set explicitly;
                 // Auto keeps CornerRadius so its current appearance is unchanged.
-                const bool dolphinItem = _isDolphin || qobject_cast<const QGraphicsWidget *>(option->styleObject);
-                const qreal radius = dolphinItem && StyleConfigData::buttonCornerRadius() >= 0
+                const qreal radius = dolphinItem && explicitButtonRadius
                                          ? _helper->buttonRadius(rect)
                                          : StyleConfigData::cornerRadius();
                 _helper->renderSelection(painter, rect, color, corners, radius);
