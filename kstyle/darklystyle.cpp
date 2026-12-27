@@ -1436,6 +1436,20 @@ bool Style::qtItemViewOpacityApplies(const QAbstractScrollArea *view, const QWid
         && viewport->palette().brush(QPalette::Base).style() == Qt::SolidPattern;
 }
 
+int Style::qtItemViewFillOpacity(const QAbstractScrollArea *view) const
+{
+    if (!view || !view->viewport() || !qtItemViewOpacityApplies(view, view->viewport()) || !_helper->hasAlphaChannel(view->window()))
+        return 100;
+    return Darkly::effectiveOpacity(StyleConfigData::qtItemViewOpacity(), view->window());
+}
+
+int Style::qtHeaderFillOpacity(const QWidget *widget) const
+{
+    return widget && !widget->testAttribute(Qt::WA_StyleSheetTarget)
+        ? qtItemViewFillOpacity(qobject_cast<const QAbstractItemView *>(widget->parentWidget()))
+        : 100;
+}
+
 void Style::updateViewportBackground(QAbstractScrollArea *scrollArea)
 {
     QWidget *viewport(scrollArea->viewport());
@@ -4890,7 +4904,7 @@ void Style::renderHeaderMargins(QPainter *painter, const QAbstractScrollArea *sc
         _helper->setClipAround(painter, rect, edges);
         painter->setRenderHint(QPainter::Antialiasing);
         painter->setPen(Qt::NoPen);
-        painter->setBrush(palette.color(QPalette::Button));
+        painter->setBrush(_helper->alphaColor(palette.color(QPalette::Button), qtHeaderFillOpacity(widget) / 100.0));
         painter->drawRoundedRect(frameRect, _helper->frameContentsRadius(), _helper->frameContentsRadius());
 
         // same lines as in drawHeaderSectionControl
@@ -5571,15 +5585,29 @@ bool Style::drawPanelTipLabelPrimitive(const QStyleOption *option, QPainter *pai
 //___________________________________________________________________________________
 bool Style::drawPanelItemViewRowPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
-    // only selected cells of table views need special rendering
-    const auto viewItemOption = qstyleoption_cast<const QStyleOptionViewItem *>(option);
-    if (!(viewItemOption && viewItemOption->showDecorationSelected && (option->state & State_Selected) && qobject_cast<const QTableView *>(widget)))
+    const auto *item = qstyleoption_cast<const QStyleOptionViewItem *>(option);
+    if (!item)
         return false;
 
-    // render (alternate) background
-    QStyleOptionViewItem copy(*viewItemOption);
-    copy.state &= ~State_Selected;
+    const bool roundedSelection = item->showDecorationSelected && (item->state & State_Selected) && qobject_cast<const QTableView *>(widget);
+    const int fillOpacity = qtItemViewFillOpacity(qobject_cast<const QAbstractItemView *>(widget));
+    const bool translucentAlternate = (item->features & QStyleOptionViewItem::Alternate) && fillOpacity < 100;
+    if (!roundedSelection && !translucentAlternate)
+        return false;
+
+    QStyleOptionViewItem copy(*item);
+    if (translucentAlternate) {
+        for (const auto group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
+            const auto &brush = item->palette.brush(group, QPalette::AlternateBase);
+            if (brush.style() == Qt::SolidPattern)
+                copy.palette.setColor(group, QPalette::AlternateBase, _helper->alphaColor(brush.color(), fillOpacity / 100.0));
+        }
+    }
+    if (roundedSelection)
+        copy.state &= ~State_Selected;
     ParentStyleClass::drawPrimitive(PE_PanelItemViewRow, &copy, painter, widget);
+    if (!roundedSelection)
+        return true;
 
     // parent style fills the full rect, which sticks out of the rounded selection rendered by drawPanelItemViewItemPrimitive
     QPalette::ColorGroup colorGroup(QPalette::Disabled);
@@ -5638,9 +5666,12 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
         const auto &brush(palette.brush(colorGroup, QPalette::AlternateBase));
         const bool renderedByView((qobject_cast<const QTreeView *>(widget) || qobject_cast<const QTableView *>(widget) || qobject_cast<const QListView *>(widget))
                                   && !widget->inherits("KCategorizedView"));
-        if (brush.isOpaque() || !renderedByView) {
+        const int fillOpacity = qtItemViewFillOpacity(abstractItemView);
+        if (!renderedByView || (brush.isOpaque() && fillOpacity == 100)) {
             painter->setPen(Qt::NoPen);
-            painter->setBrush(brush);
+            painter->setBrush(brush.style() == Qt::SolidPattern
+                                  ? QBrush(_helper->alphaColor(brush.color(), fillOpacity / 100.0))
+                                  : brush);
             painter->drawRect(rect);
         }
     }
@@ -7454,6 +7485,13 @@ bool Style::drawHeaderSectionControl(const QStyleOption *option, QPainter *paint
     else
         color = normal;
 
+    const int fillOpacity = qtHeaderFillOpacity(widget);
+    color = _helper->alphaColor(color, fillOpacity / 100.0);
+    const auto compositionMode = painter->compositionMode();
+    // Replace the opaque backing that QHeaderView can paint behind its sections.
+    if (fillOpacity < 100)
+        painter->setCompositionMode(QPainter::CompositionMode_Source);
+
     // make the top left corner of the first header rounded so that it doest poke out of the view
     // this is not needed for header views, which have a margin
     if (isFirst && horizontal && !qobject_cast<const QHeaderView *>(widget)) {
@@ -7477,6 +7515,9 @@ bool Style::drawHeaderSectionControl(const QStyleOption *option, QPainter *paint
         painter->setPen(Qt::NoPen);
         painter->drawRect(rect);
     }
+
+    if (fillOpacity < 100)
+        painter->setCompositionMode(compositionMode);
 
     // outline and separators
     const QRectF bottomLine(rect.left(), rect.bottom(), rect.width(), 1);
@@ -7504,7 +7545,7 @@ bool Style::drawHeaderSectionControl(const QStyleOption *option, QPainter *paint
 }
 
 //___________________________________________________________________________________
-bool Style::drawHeaderEmptyAreaControl(const QStyleOption *option, QPainter *painter, const QWidget *) const
+bool Style::drawHeaderEmptyAreaControl(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
     // use the same background as in drawHeaderPrimitive
     const auto &rect(option->rect);
@@ -7515,9 +7556,15 @@ bool Style::drawHeaderEmptyAreaControl(const QStyleOption *option, QPainter *pai
 
     // fill
     painter->setRenderHint(QPainter::Antialiasing, false);
-    painter->setBrush(palette.color(QPalette::Button));
+    const int fillOpacity = qtHeaderFillOpacity(widget);
+    const auto compositionMode = painter->compositionMode();
+    if (fillOpacity < 100)
+        painter->setCompositionMode(QPainter::CompositionMode_Source);
+    painter->setBrush(_helper->alphaColor(palette.color(QPalette::Button), fillOpacity / 100.0));
     painter->setPen(Qt::NoPen);
     painter->drawRect(rect);
+    if (fillOpacity < 100)
+        painter->setCompositionMode(compositionMode);
 
     // outline
     if (horizontal) {
