@@ -566,6 +566,9 @@ private:
 
     void updateDolphinSelectionStyle();
 
+    //* Dolphin current item asking for its focus outline (explicit radius, new selection style)
+    bool isDolphinCurrentFocus(const QStyleOption *option) const;
+
     //*@name scrollbar button types (for addLine and subLine )
     //@{
     ScrollBarButtonType _addLineButtons = SingleButton;

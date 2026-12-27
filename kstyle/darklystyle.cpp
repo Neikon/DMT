@@ -272,6 +272,15 @@ void Style::updateDolphinSelectionStyle()
 #endif
 }
 
+bool Style::isDolphinCurrentFocus(const QStyleOption *option) const
+{
+    // Only Dolphin's current item gets PE_FrameFocusRect (State_HasFocus);
+    // other selected items do not. With an explicit radius the Breeze
+    // self-paint is bypassed, so DMT draws the outline itself.
+    return (option->state & State_HasFocus) && option->styleObject && option->styleObject->inherits("KItemListWidget")
+        && StyleConfigData::newDolphinSelectionStyle() && StyleConfigData::buttonCornerRadius() >= 0;
+}
+
 //______________________________________________________________
 //* prepares windows for translucent colors, which look black if the native window has no alpha channel
 class TranslucentWindowFilter : public QObject {
@@ -2056,7 +2065,9 @@ void Style::drawPrimitive(PrimitiveElement element, const QStyleOption *option, 
         fcn = &Style::drawFrameWindowPrimitive;
         break;
     case PE_FrameFocusRect:
-        fcn = _frameFocusPrimitive;
+        // Dolphin's current-item outline is independent of the generic view
+        // focus indicator, as the Breeze route drew its own.
+        fcn = isDolphinCurrentFocus(option) ? &Style::drawFrameFocusRectPrimitive : _frameFocusPrimitive;
         break;
     case PE_Widget:
         fcn = &Style::drawWidgetPrimitive;
@@ -4964,6 +4975,16 @@ bool Style::drawFrameFocusRectPrimitive(const QStyleOption *option, QPainter *pa
     }
 
     const State &state(option->state);
+
+    // Dolphin current item: outline at the same radius as the selection fill,
+    // even when selected (the Breeze route drew it for the current item only).
+    if (isDolphinCurrentFocus(option)) {
+        QColor focusColor(option->palette.color(QPalette::Highlight));
+        focusColor = option->palette.color(QPalette::Base).lightnessF() > 0.5 ? focusColor.darker(110) : focusColor.lighter(110);
+        focusColor.setAlphaF((state & (State_Selected | State_MouseOver)) ? 1.0 : 0.8);
+        _helper->renderSurfaceOutline(painter, QRectF(option->rect), _helper->buttonRadius(option->rect), focusColor);
+        return true;
+    }
 
     // no focus indicator on selected list items
     // and QGraphicsWidget (Dolphin)

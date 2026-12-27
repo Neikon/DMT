@@ -4,8 +4,8 @@
 #include <QGraphicsWidget>
 #include <QImage>
 #include <QScrollArea>
-#include <QStandardPaths>
 #include <QLineEdit>
+#include <QStyleOption>
 #include <QPainter>
 #include <QPluginLoader>
 #include <QScopeGuard>
@@ -48,13 +48,9 @@ private Q_SLOTS:
     {
         QVERIFY(m_tempDir.isValid());
         // Never touch the real dmtrc: the plugin loads its config on construction.
-        QStandardPaths::setTestModeEnabled(true);
+        // XDG_CONFIG_HOME alone isolates KConfig/QStandardPaths; QStandardPaths
+        // test mode would additionally redirect to ~/.qttest.
         qputenv("XDG_CONFIG_HOME", m_tempDir.filePath(QStringLiteral("config")).toLocal8Bit());
-    }
-
-    void cleanupTestCase()
-    {
-        QStandardPaths::setTestModeEnabled(false);
     }
     void toolButtonLabelRespectsQuickDisplayMode()
     {
@@ -420,6 +416,89 @@ private Q_SLOTS:
         };
         QCOMPARE(nameForRadius(-1), QStringLiteral("breeze"));
         QCOMPARE(nameForRadius(8), QStringLiteral("dmt"));
+    }
+
+    void dolphinCurrentFocusKeepsRoundedOutlineWithExplicitRadius()
+    {
+        // Dolphin asks DMT for PE_FrameFocusRect only for the current item, with
+        // styleObject = KItemListWidget. With an explicit radius the Breeze
+        // self-paint is bypassed, so DMT must draw the same-radius outline
+        // itself -- even when the generic view focus indicator is off, as the
+        // Breeze route drew its own outline independently.
+        KConfig config(QStringLiteral("dmtrc"));
+        KConfigGroup common(&config, QStringLiteral("Common"));
+        KConfigGroup styleGroup(&config, QStringLiteral("Style"));
+        const int originalButtonRadius = common.readEntry(QStringLiteral("ButtonCornerRadius"), -1);
+        const int originalCornerRadius = common.readEntry(QStringLiteral("CornerRadius"), 12);
+        const bool originalNewSelection = styleGroup.readEntry(QStringLiteral("NewDolphinSelectionStyle"), false);
+        const bool originalFocusIndicator = styleGroup.readEntry(QStringLiteral("ViewDrawFocusIndicator"), true);
+        const auto restoreConfig = qScopeGuard([&] {
+            common.writeEntry(QStringLiteral("CornerRadius"), originalCornerRadius);
+            common.writeEntry(QStringLiteral("ButtonCornerRadius"), originalButtonRadius);
+            styleGroup.writeEntry(QStringLiteral("NewDolphinSelectionStyle"), originalNewSelection);
+            styleGroup.writeEntry(QStringLiteral("ViewDrawFocusIndicator"), originalFocusIndicator);
+            config.sync();
+        });
+        common.writeEntry(QStringLiteral("CornerRadius"), 1);
+        styleGroup.writeEntry(QStringLiteral("NewDolphinSelectionStyle"), true);
+        styleGroup.writeEntry(QStringLiteral("ViewDrawFocusIndicator"), false);
+
+        QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
+        auto plugin = qobject_cast<QStylePlugin *>(loader.instance());
+        QVERIFY2(plugin, qPrintable(loader.errorString()));
+        KItemListWidget graphicsWidget;
+        QWidget viewport;
+        const auto renderFocus = [&](int buttonRadius, QStyle::State state, bool withFill) {
+            common.writeEntry(QStringLiteral("ButtonCornerRadius"), buttonRadius);
+            config.sync();
+            std::unique_ptr<QStyle> style(plugin->create(QStringLiteral("DMT")));
+            if (!style)
+                return QImage();
+            QImage image(QSize(120, 28), QImage::Format_ARGB32_Premultiplied);
+            image.fill(Qt::transparent);
+            QPainter painter(&image);
+            if (withFill) {
+                QStyleOptionViewItem fill;
+                fill.rect = QRect(0, 0, 120, 28);
+                fill.state = QStyle::State_Selected | QStyle::State_Enabled | QStyle::State_Active;
+                fill.viewItemPosition = QStyleOptionViewItem::OnlyOne;
+                fill.styleObject = &graphicsWidget;
+                fill.palette.setColor(QPalette::Highlight, QColor("#3f7fbf"));
+                fill.palette.setColor(QPalette::Base, QColor("#1a1d24"));
+                style->drawPrimitive(QStyle::PE_PanelItemViewItem, &fill, &painter, &viewport);
+            }
+            QStyleOptionFocusRect focus;
+            focus.rect = QRect(0, 0, 120, 28);
+            focus.state = state | QStyle::State_Enabled;
+            focus.styleObject = &graphicsWidget;
+            focus.palette.setColor(QPalette::Highlight, QColor("#3f7fbf"));
+            focus.palette.setColor(QPalette::Base, QColor("#1a1d24"));
+            style->drawPrimitive(QStyle::PE_FrameFocusRect, &focus, &painter, &viewport);
+            painter.end();
+            return image;
+        };
+
+        // Focus only (no fill): outline on the top edge, nothing inside.
+        const QImage sharp = renderFocus(0, QStyle::State_HasFocus | QStyle::State_Selected, false);
+        QVERIFY2(sharp.pixelColor(60, 0).alpha() > 200, "radius 0 should draw a focus outline");
+        QCOMPARE(sharp.pixelColor(60, 14).alpha(), 0);
+        const QImage rounded = renderFocus(8, QStyle::State_HasFocus | QStyle::State_Selected, false);
+        QVERIFY2(rounded.pixelColor(60, 0).alpha() > 200, "radius 8 should draw a focus outline");
+        QCOMPARE(rounded.pixelColor(0, 0).alpha(), 0);
+        QCOMPARE(rounded.pixelColor(60, 14).alpha(), 0);
+        // Not current (no HasFocus): no outline, so multi-selection is not outlined.
+        QCOMPARE(renderFocus(8, QStyle::State_Selected, false).pixelColor(60, 0).alpha(), 0);
+
+        // Outline over the selected fill, same radius.
+        const QImage sharpFill = renderFocus(0, QStyle::State_HasFocus | QStyle::State_Selected, true);
+        QVERIFY2(sharpFill.pixelColor(60, 0).alpha() > 200, "radius 0 outline should sit over the fill");
+        QVERIFY2(sharpFill.pixelColor(60, 14).alpha() > 40 && sharpFill.pixelColor(60, 14).alpha() < 140,
+                 "selected fill should keep its translucent alpha under the outline");
+        const QImage roundedFill = renderFocus(8, QStyle::State_HasFocus | QStyle::State_Selected, true);
+        QVERIFY2(roundedFill.pixelColor(60, 0).alpha() > 200, "radius 8 outline should sit over the fill");
+        QCOMPARE(roundedFill.pixelColor(0, 0).alpha(), 0);
+        QVERIFY2(roundedFill.pixelColor(60, 14).alpha() > 40 && roundedFill.pixelColor(60, 14).alpha() < 140,
+                 "selected fill should keep its translucent alpha under the outline");
     }
 
     void checkboxUsesAUniformEdge()
