@@ -56,6 +56,10 @@ With DMT Dark or DMT Light selected, open **DMT Settings → General → Color p
 
 Material 3 reads local wallpaper images, including Plasma wallpaper packages, or a solid color when the wallpaper plugin exposes one. Plugins that do not expose an image or a color use the Material fallback. [Material 3 color sources](https://m3.material.io/styles/color/dynamic/choosing-a-source)
 
+## Qt Widgets background opacity
+
+In **DMT Settings → Transparency → Qt Widgets**, adjust the backgrounds of standard windows and dialogs separately from lists, trees, and tables. Reopen Qt Widgets apps after applying a change. At **100%**, each control restores the previous appearance for that surface. Standard dialogs at 100% retain the existing menu opacity behavior. Dolphin and Konsole use their own settings. App-drawn content can still cover the translucent background. Enable a blur effect in KWin to blur what shows through.
+
 ## Plasma panel opacity
 
 With **DMT** selected in **Plasma Style**, open **DMT Settings → Transparency → Plasma** and adjust **Panel background** from 0% to 100%. Click **Apply** to update all Plasma panels. The slider changes the panel background fill. KWin's active blur effect controls the blur behind it. DMT replaces the current custom opacity variant each time you apply a different value. The default 90% restores the original DMT Plasma style and removes the custom variant.

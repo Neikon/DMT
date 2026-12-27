@@ -325,6 +325,12 @@
       <max>100</max>
     </entry>
 
+    <entry name="QtItemViewOpacity" type="Int">
+      <default>100</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+
     <entry name="GtkWindowOpacity" type="Int">
       <default>100</default>
       <min>0</min>

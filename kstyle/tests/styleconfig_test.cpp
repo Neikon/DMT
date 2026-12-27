@@ -11,6 +11,7 @@
 #include <QTemporaryDir>
 #include <QSignalSpy>
 
+#include "darklyopacity.h"
 #include "darklystyleconfigdata.h"
 
 class StyleConfigTest : public QObject
@@ -209,12 +210,23 @@ void StyleConfigTest::testQtWindowOpacity()
     QCOMPARE(Darkly::StyleConfigData::menuOpacity(), 90);
     QCOMPARE(Darkly::StyleConfigData::dolphinViewOpacity(), 30);
 
+    QDialog dialog;
+    QVERIFY(Darkly::qtWindowOpacityApplies(&dialog, false, false));
+    QVERIFY(!Darkly::qtWindowOpacityApplies(&dialog, true, false));
+    QVERIFY(!Darkly::qtWindowOpacityApplies(&dialog, false, true));
+    Darkly::StyleConfigData::setQtWindowOpacity(100);
+    Darkly::StyleConfigData::setQtItemViewOpacity(55);
+    QVERIFY(Darkly::qtSurfaceOpacityApplies(&dialog, false, false));
+    QVERIFY(!Darkly::qtWindowOpacityApplies(&dialog, false, false));
+    Darkly::StyleConfigData::setQtWindowOpacity(55);
+
     // Persists to the (temporary) config profile.
     Darkly::StyleConfigData::self()->save();
     Darkly::StyleConfigData::self()->setDefaults();
     QCOMPARE(Darkly::StyleConfigData::qtWindowOpacity(), 100);
     Darkly::StyleConfigData::self()->load();
     QCOMPARE(Darkly::StyleConfigData::qtWindowOpacity(), 55);
+    QCOMPARE(Darkly::StyleConfigData::qtItemViewOpacity(), 55);
 }
 
 QTEST_MAIN(StyleConfigTest)
