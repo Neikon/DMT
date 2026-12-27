@@ -60,9 +60,9 @@ Material 3 reads local wallpaper images, including Plasma wallpaper packages, or
 
 In **DMT Settings → Transparency → Qt Widgets**, adjust the backgrounds of standard windows and dialogs separately from lists, trees, and tables, including their alternating rows, headers, and table grid lines. The same section has independent controls for button fills, fields and selectors, tabs and their strip, and item selection fills. The controls adjust the painted backgrounds while keeping text and icons at their normal opacity. Reopen Qt Widgets apps after applying a change. At **100%**, each control restores the previous appearance for that surface. Standard dialogs at 100% retain the existing menu opacity behavior. Dolphin and Konsole use their own settings. App-drawn content can still cover the translucent background. Enable a blur effect in KWin to blur what shows through.
 
-## Qt Quick and Kirigami window opacity
+## Qt Quick and Kirigami opacity
 
-The optional `org.neikon.dmt` Qt Quick Controls style uses the same **Window and dialog background** setting for standard application windows and the pages inside them. It keeps KDE's controls through `org.kde.desktop`. Custom app backgrounds, popups and item views can still paint their own surfaces. Select DMT as the KDE widget style first, then launch the app with:
+The optional `org.neikon.dmt` Qt Quick Controls style uses the same **Window and dialog background** setting for standard windows, pages and dialogs. Standard menus, combo-box popups and popups use **Context Menu** opacity. KDE's `org.kde.desktop` controls delegate button, input, tab, selection and supported view backgrounds to the DMT widget plugin. These settings also apply to the corresponding standard Qt Quick Controls inside Kirigami apps. Kirigami's own surfaces and app-defined content can still paint their own backgrounds. Select DMT as the KDE widget style first, then launch the app with:
 
 ```sh
 env -u QT_STYLE_OVERRIDE QT_QPA_PLATFORMTHEME=kde \

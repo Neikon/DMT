@@ -42,7 +42,7 @@ cmake --build "$2/build" --target darkly6 --parallel "$3"
 install -Dm755 "$2/build/bin/dmt6.so" \
     /usr/share/runtime/lib/plugins/DMT/styles/dmt6.so
 install -Dm644 -t /usr/share/runtime/lib/plugins/DMT/qml/org/neikon/dmt \
-    "$1/kstyle/quick/org/neikon/dmt/"{qmldir,ApplicationWindow.qml,Page.qml}
+    "$1/kstyle/quick/org/neikon/dmt/qmldir" "$1/kstyle/quick/org/neikon/dmt/"*.qml
 platform=kf6/kirigami/platform
 test -f "/usr/lib/plugins/$platform/org.kde.desktop.so"
 mkdir -p "/usr/share/runtime/lib/plugins/DMT/$platform"
@@ -52,8 +52,8 @@ SDK
 
 test -f "$build_dir/files/styles/dmt6.so"
 test -L "$build_dir/files/kf6/kirigami/platform/org.neikon.dmt.so"
-for file in qmldir ApplicationWindow.qml Page.qml; do
-    test -f "$build_dir/files/qml/org/neikon/dmt/$file"
+for file in "$source_dir/kstyle/quick/org/neikon/dmt/"{qmldir,*.qml}; do
+    cmp "$file" "$build_dir/files/qml/org/neikon/dmt/${file##*/}"
 done
 
 flatpak build-export --runtime "$repo" "$build_dir" "$branch"

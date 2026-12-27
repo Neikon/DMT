@@ -2,3 +2,9 @@ module org.neikon.dmt
 import org.kde.desktop auto
 ApplicationWindow 1.0 ApplicationWindow.qml
 Page 1.0 Page.qml
+singleton Opacity 1.0 Opacity.qml
+internal PopupFill PopupFill.qml
+Dialog 1.0 Dialog.qml
+Menu 1.0 Menu.qml
+Popup 1.0 Popup.qml
+ComboBox 1.0 ComboBox.qml
