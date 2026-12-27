@@ -114,6 +114,17 @@ progressbar > trough > progress:disabled {
   border-color: alpha(@theme_fg_color, 0.35);
 }
 
+/* Stock dims progress text to 55% and paints the slider near-white;
+   use full-strength DMT foreground for enabled controls only. */
+progressbar:not(:disabled) > text {
+  color: @theme_fg_color;
+  opacity: 1;
+}
+
+scale > trough > slider:not(:disabled) {
+  background-color: @theme_fg_color;
+}
+
 check:checked, radio:checked, check:indeterminate, radio:indeterminate {
   background-color: @theme_selected_bg_color_breeze;
   background-image: none;
@@ -178,4 +189,20 @@ spinbutton.vertical > text > text > selection:focus-within,
 entry > text > selection:focus-within {
   background-color: @theme_selected_bg_color_breeze;
   color: @theme_selected_fg_color_breeze;
+}
+
+/* Adw rows integrate their spinbutton and combo label into the row surface;
+   restore the stock integrated look instead of the generic spinbutton/.view
+   backgrounds above. Ordinary GTK spinbuttons and dropdowns are unaffected. */
+row.spin spinbutton {
+  background: none;
+  border-spacing: 6px;
+  box-shadow: none;
+}
+
+row.combo listview.inline, row.combo listview.inline:disabled {
+  background: none;
+  border: none;
+  box-shadow: none;
+  color: inherit;
 }
