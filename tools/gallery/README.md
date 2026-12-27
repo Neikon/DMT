@@ -1,6 +1,6 @@
 # DMT test galleries
 
-These standalone galleries exercise DMT in four test apps, with two modes for the Qt Quick app. Each window uses the toolkit's own controls and your session's theme and palette. The sample workspace does not write settings or project files.
+The three gallery programs cover five toolkit variants. Each window uses the toolkit's own controls and your session's theme and palette. The sample workspace does not write settings or project files.
 
 | Gallery | Command | What it exercises |
 | --- | --- | --- |
@@ -30,11 +30,11 @@ cmake --build build-gallery
 ./tools/gallery/gtk.py --adwaita
 ```
 
-With a graphical session available, pass `--smoke` to open a window briefly and exit. To install the commands, run `cmake --install build-gallery --prefix "$HOME/.local"`. These tools build separately from the DMT theme and its RPM and DEB packages.
+With a graphical session available, pass `--smoke` to open a window briefly and exit. Run `cmake --install build-gallery --prefix "$HOME/.local/opt/dmt-gallery"` to install the commands where the Wayland smoke script looks for them. These tools build separately from the DMT theme and its RPM and DEB packages.
 
 ## Build the Flatpak variants
 
-Install the GNOME 50 runtime and the KDE 6.11 runtime and SDK from Flathub if they are missing. Run from the repository root:
+Install the GNOME 50 runtime and the KDE 6.11 runtime and SDK from Flathub if they are missing. For PR testing, use the [isolated installation in the Wayland guide](../../docs/wayland-testing.md#install-the-galleries-and-select-the-test-plugin). To install the galleries for regular use, run these commands from the repository root.
 
 ```sh
 flatpak install --user flathub org.gnome.Platform//50 org.kde.Platform//6.11 org.kde.Sdk//6.11
