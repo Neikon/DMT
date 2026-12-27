@@ -105,9 +105,41 @@ jobs:
           path: dist/*.${{ matrix.format }}
           if-no-files-found: error
 
+  flatpak-style:
+    name: Build Flatpak style ${{ matrix.branch }}
+    needs: merged-pr
+    if: needs.merged-pr.outputs.merged == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: ["6.10", "6.11"]
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          # Build the commit merged into the trusted base repository.
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install Flatpak and KDE SDKs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y \
+            "org.kde.Sdk/x86_64/${{ matrix.branch }}" \
+            "org.kde.Platform/x86_64/${{ matrix.branch }}"
+      - name: Build style extension bundle
+        run: flatpak/build-dmt-style.sh "${{ matrix.branch }}" dist
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: dmt-flatpak-style-${{ matrix.branch }}
+          path: dist/*.flatpak
+          if-no-files-found: error
+
   release:
     name: Publish GitHub release
-    needs: package
+    needs: [package, flatpak-style]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -121,7 +153,7 @@ jobs:
           pattern: dmt-*
           path: dist
           merge-multiple: true
-      - name: Publish RPM, DEB and checksums
+      - name: Publish RPM, DEB, Flatpak style bundles and checksums
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -131,8 +163,9 @@ jobs:
           shopt -s nullglob
           rpms=(*.rpm)
           debs=(*.deb)
-          [[ ${#rpms[@]} -eq 1 && ${#debs[@]} -eq 1 ]]
-          sha256sum "${rpms[@]}" "${debs[@]}" > SHA256SUMS
+          flatpaks=(*.flatpak)
+          [[ ${#rpms[@]} -eq 1 && ${#debs[@]} -eq 1 && ${#flatpaks[@]} -eq 2 ]]
+          sha256sum "${rpms[@]}" "${debs[@]}" "${flatpaks[@]}" > SHA256SUMS
 
           tag="dmt-$GITHUB_SHA"
           if draft=$(gh release view "$tag" --json isDraft --jq .isDraft); then
@@ -143,7 +176,7 @@ jobs:
           else
             gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease \
               --title "DMT · Build $GITHUB_RUN_NUMBER · ${GITHUB_SHA:0:12}" \
-              --notes "DMT development build from [${GITHUB_SHA:0:12}]($GITHUB_SERVER_URL/$GH_REPO/commit/$GITHUB_SHA). Download the package for Fedora 45 (x86_64) or Debian 13 (amd64). SHA256SUMS contains both package checksums."
+              --notes "DMT development build from [${GITHUB_SHA:0:12}]($GITHUB_SERVER_URL/$GH_REPO/commit/$GITHUB_SHA). Download the package for Fedora 45 (x86_64) or Debian 13 (amd64), or install the Flatpak style extension for KDE 6.10 or 6.11 (x86_64). SHA256SUMS contains all package checksums."
           fi
-          gh release upload "$tag" --clobber "${rpms[@]}" "${debs[@]}" SHA256SUMS
+          gh release upload "$tag" --clobber "${rpms[@]}" "${debs[@]}" "${flatpaks[@]}" SHA256SUMS
           gh release edit "$tag" --draft=false --latest=false
