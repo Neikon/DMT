@@ -2245,8 +2245,27 @@ bool Style::drawWidgetPrimitive(const QStyleOption *option, QPainter *painter, c
 }
 
 //______________________________________________________________
+static bool useAccentText(const QPalette &palette, int opacity, QPalette::ColorRole backgroundRole, QPalette::ColorRole textRole)
+{
+    if (opacity == 100)
+        return true;
+    const auto background = KColorUtils::mix(palette.color(backgroundRole), palette.color(QPalette::Highlight), opacity / 100.0);
+    return KColorUtils::contrastRatio(palette.color(QPalette::HighlightedText), background)
+        >= KColorUtils::contrastRatio(palette.color(textRole), background);
+}
+
 void Style::drawControl(ControlElement element, const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
+    if (element == CE_ItemViewItem && (option->state & State_Selected) && qobject_cast<const QAbstractItemView *>(widget)
+        && !useAccentText(option->palette, StyleConfigData::qtSelectionOpacity(), QPalette::Base, QPalette::Text)) {
+        if (const auto *item = qstyleoption_cast<const QStyleOptionViewItem *>(option)) {
+            auto copy = *item;
+            copy.palette.setBrush(QPalette::HighlightedText, copy.palette.brush(QPalette::Text));
+            ParentStyleClass::drawControl(element, &copy, painter, widget);
+            return;
+        }
+    }
+
     StyleControl fcn;
 
 #if DARKLY_HAVE_KSTYLE
@@ -6059,7 +6078,9 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
 
     auto contentsRect = rect;
     const bool accented = enabled && ((buttonOption->features & QStyleOptionButton::DefaultButton) || (state & State_On));
-    const auto textRole = accented ? QPalette::HighlightedText : flat ? QPalette::WindowText : QPalette::ButtonText;
+    const auto normalTextRole = flat ? QPalette::WindowText : QPalette::ButtonText;
+    const auto textRole = accented && useAccentText(palette, StyleConfigData::qtButtonOpacity(), QPalette::Window, normalTextRole)
+        ? QPalette::HighlightedText : normalTextRole;
 
     // menu arrow
     if (buttonOption->features & QStyleOptionButton::HasMenu) {
@@ -7521,7 +7542,9 @@ bool Style::drawTabBarTabLabelControl(const QStyleOption *option, QPainter *pain
 
     if (tabOption) {
         // use the highlighted text color if selected tabs use the highlight color as background
-        const bool useHighlightedText((tabOption->state & State_Selected) && StyleConfigData::tabUseHighlightColor() && !StyleConfigData::tabBarAltStyle());
+        const bool useHighlightedText((tabOption->state & State_Selected) && StyleConfigData::tabUseHighlightColor()
+            && !StyleConfigData::tabBarAltStyle()
+            && useAccentText(tabOption->palette, StyleConfigData::qtTabOpacity(), QPalette::Window, QPalette::WindowText));
 
         QStyleOptionTab highlightedTab;
         QPalette previousIconPalette;
@@ -7782,7 +7805,7 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
         }
     else {
         const auto normal(_helper->alphaColor(palette.color(QPalette::Shadow), 0.1));
-        const auto hover(_helper->alphaColor(_helper->hoverColor(palette), 0.2 * fillOpacity));
+        const auto hover(_helper->alphaColor(_helper->hoverColor(palette), 0.2));
         if (animated)
             color = KColorUtils::mix(normal, hover, opacity);
         else if (mouseOver)
@@ -7793,6 +7816,7 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
 
     const qreal fillOpacity = StyleConfigData::qtTabOpacity() / 100.0;
     backgroundColor = _helper->alphaColor(backgroundColor, fillOpacity);
+    const bool translucentTab = color.alphaF() < 1;
     color = _helper->alphaColor(color, fillOpacity);
 
     // adjust rect and define corners based on tabbar orientation
@@ -8004,7 +8028,7 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
                     rect.adjust(-3, 0, 0, 0);
                 else if (isLast)
                     rect.adjust(0, 0, 3, 0);
-                if (color.alphaF() < 1)
+                if (translucentTab)
                     rect.adjust(0, side == SideTop ? -3 : 0, 0, side == SideBottom ? 3 : 0);
 
                 // erase alpha

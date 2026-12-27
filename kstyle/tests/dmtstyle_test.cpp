@@ -481,7 +481,7 @@ private Q_SLOTS:
                 QPainter painter(&image);
                 draw(painter);
                 painter.end();
-                return image.pixelColor(90, 24).alpha();
+                return image.pixelColor(90, 20).alpha();
             };
 
             QStyleOptionButton button;
