@@ -106,6 +106,14 @@ read-only `dmtrc` grant is what lets it read your host settings:
 flatpak run --env=QT_STYLE_OVERRIDE=DMT --filesystem=xdg-config/dmtrc:ro APP_ID
 ```
 
+The command above targets Qt Widgets. For Qt Quick or Kirigami apps that try
+to load a QML style named `DMT`, unset `QT_STYLE_OVERRIDE`. On KDE Platform,
+the KDE platform theme can select DMT from `widgetStyle=DMT` in the `[KDE]`
+group of `kdeglobals`. Select `org.kde.desktop` as the Quick Controls style
+so it can delegate supported controls to the DMT widget plugin. The
+[Wayland smoke script](tools/gallery/smoke-wayland.sh) shows the launch flags
+with a temporary config file containing just that setting.
+
 Create your settings natively first (DMT Settings writes `dmtrc`); the grant
 only exposes a file that already exists. Without the grant, the app uses its
 own per-app `dmtrc` (see [Flatpak apps and DMT settings](#flatpak-apps-and-dmt-settings)).
@@ -139,7 +147,7 @@ flatpak/build-dmt-style.sh 6.11 "$HOME/dmt-style-bundles"
 
 ## Flatpak apps and DMT settings
 
-In the KDE 6.11 gallery apps tested, the sandbox reports `QStyle: dmt` while still not seeing the host settings. By default it only sees its own `~/.var/app/APP_ID/config/dmtrc`, which may be empty or stale, never the host `~/.config/dmtrc`. Selecting the plugin is not the same as loading your settings.
+The gallery apps bundle no DMT plugin: with the shared style extension installed and `QT_STYLE_OVERRIDE=DMT` selected at launch, the KDE 6.11 gallery apps tested report `QStyle: dmt` while still not seeing the host settings. Without the extension or the selection they use the runtime's default style. By default the sandbox only sees its own `~/.var/app/APP_ID/config/dmtrc`, which may be empty or stale, never the host `~/.config/dmtrc`. Selecting the plugin is not the same as loading your settings.
 
 To use your host `dmtrc` for one launch, grant read-only access to that single file:
 
@@ -151,9 +159,9 @@ The host file is mounted read-only at the sandbox’s `$XDG_CONFIG_HOME/dmtrc`, 
 
 Prerequisites and limits:
 
-- The app needs a DMT plugin built for its runtime ABI, either bundled by the app or from the matching [style extension](#flatpak-qt-apps-install-the-dmt-style-extension). Do not load the host’s Qt plugin into a Flatpak runtime.
-- `QT_STYLE_OVERRIDE=DMT` selects the style; `dmtrc` only takes effect once the plugin is loaded. In the gallery apps the style is already `dmt` by default, and Quick/Kirigami report `Controls: org.kde.desktop`.
-- Measured on the gallery controls, `ButtonHeight=17` (default 5) made the Pinned, Options and Save workspace buttons 12 px taller in Qt Widgets, Qt Quick and Kirigami, both natively and sandboxed. `org.kde.desktop` bridges some controls through DMT; other Quick controls may render themselves, so do not expect every `dmtrc` setting to affect every Quick control.
+- The app needs a DMT plugin built for its runtime ABI from the matching [style extension](#flatpak-qt-apps-install-the-dmt-style-extension); the gallery apps no longer bundle one. Do not load the host’s Qt plugin into a Flatpak runtime.
+- `QT_STYLE_OVERRIDE=DMT` selects the style; `dmtrc` only takes effect once the plugin is loaded. The gallery apps choose no style in app code, so their default `QStyle` and Quick `Controls:` style are whatever the platform or environment selects.
+- Measured on the gallery controls with DMT selected externally and the host `dmtrc` granted, `ButtonHeight=17` (default 5) made the Pinned, Options and Save workspace buttons 12 px taller in Qt Widgets, Qt Quick and Kirigami, both natively and sandboxed. The Quick comparison selected `QT_QUICK_CONTROLS_STYLE=org.kde.desktop`, which bridges some controls through DMT; other Quick controls may render themselves, so do not expect every `dmtrc` setting to affect every Quick control.
 - No host palette transfer was measured. The grant exposes only `dmtrc`, not `kdeglobals`, and DMT polishes the palette the app already has; a missing `kdeglobals` alone does not prove a palette mismatch.
 
 To make the grant persistent for one app, use a user override instead of the flag:

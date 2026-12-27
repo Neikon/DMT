@@ -19,11 +19,8 @@ int main(int argc, char **argv)
         : flatpakId);
     if (!flatpakId.isEmpty())
         app.setApplicationName(app.applicationName() + " (Flatpak)");
-    if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
-        QQuickStyle::setStyle("org.kde.desktop");
-        QQuickStyle::setFallbackStyle("Fusion");
-    }
-
+    // No Quick style is chosen here: Qt/platform/user selection applies, as
+    // for an ordinary app. The loaded style is logged below.
     QQmlApplicationEngine engine;
     engine.load(QUrl(kirigami ? "qrc:/dmt/gallery/KirigamiGallery.qml" : "qrc:/dmt/gallery/Quick.qml"));
     if (engine.rootObjects().isEmpty())
