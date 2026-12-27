@@ -64,7 +64,7 @@ Plasma may take a moment to redraw the panel after applying a change. If it stil
 
 ## GTK and libadwaita colors
 
-In **DMT Settings → General**, select **Use DMT colors in GTK and libadwaita apps**. It uses Plasma’s GTK color export and follows the current Plasma palette, including Pastel and Material 3. Reopen GTK apps after toggling the option or changing colors if they keep a cached palette. Flatpaks need access to the GTK configuration and may use their own stylesheet.
+In **DMT Settings → General**, select **Use DMT colors in GTK and libadwaita apps**. It uses Plasma’s GTK color export and follows the current Plasma palette, including Pastel and Material 3. Reopen GTK apps after toggling the option or changing colors if they keep a cached palette. Flatpaks need the read-only opt-in under [Flatpak apps and DMT settings](#flatpak-apps-and-dmt-settings) and may use their own stylesheet.
 
 In **DMT Settings → Transparency → GTK and libadwaita**, set the opacity of window backgrounds, header bars, and menus and popovers. **100%** is opaque and is the default for all three. Text and controls retain their own opacity. Apps with their own opaque surfaces may cover the tinted background. The compositor controls background blur. Apps that do not request it can use Better Blur DX’s optional per-window rules.
 
@@ -96,6 +96,49 @@ flatpak override --user --filesystem=xdg-config/dmtrc:ro APP_ID
 ```
 
 Revoke only this grant with `flatpak override --user --nofilesystem=xdg-config/dmtrc APP_ID` (it leaves a negation entry, which is fine, and preserves the app’s other overrides). Use `flatpak override --user --reset APP_ID` only when deliberately removing every override for that app. The grant is per app ID, so re-check it after an app update.
+
+### GTK 4 and libadwaita
+
+Enable **Use DMT colors in GTK and libadwaita apps** first, so `$XDG_CONFIG_HOME/gtk-4.0/gtk.css` contains the DMT rules and `colors.css` exists. For one launch, grant the GTK 4 files read-only. In the gallery tests, plain GTK 4 needed `settings.ini` for the dark base. The CSS files were sufficient for libadwaita, whose style manager followed the session’s light or dark scheme.
+
+```sh
+# Plain GTK 4
+flatpak run \
+  --filesystem=xdg-config/gtk-4.0/gtk.css:ro \
+  --filesystem=xdg-config/gtk-4.0/colors.css:ro \
+  --filesystem=xdg-config/gtk-4.0/kde_window_geometry.css:ro \
+  --filesystem=xdg-config/gtk-4.0/settings.ini:ro \
+  APP_ID
+
+# libadwaita: drop the settings.ini flag
+flatpak run \
+  --filesystem=xdg-config/gtk-4.0/gtk.css:ro \
+  --filesystem=xdg-config/gtk-4.0/colors.css:ro \
+  --filesystem=xdg-config/gtk-4.0/kde_window_geometry.css:ro \
+  APP_ID
+```
+
+Each file is mounted read-only at the sandbox’s `$XDG_CONFIG_HOME/gtk-4.0/`, masking the per-app copy. Grant `kde_window_geometry.css` only when your generated `gtk.css` imports it (the Plasma-generated file in the gallery test does) and `colors.css` whenever it imports that. For plain GTK 4, `settings.ini` carries `gtk-application-prefer-dark-theme`: in the gallery test, CSS alone recolored the controls but left a light window background around them in dark mode, and the appearance portal reporting dark was not enough on its own. Relaunching without the flags restores the sandbox baseline.
+
+To make the grant persistent for one app, use the same flags with `flatpak override --user`, then revoke only the granted paths with `--nofilesystem=`:
+
+```sh
+flatpak override --user \
+  --filesystem=xdg-config/gtk-4.0/gtk.css:ro \
+  --filesystem=xdg-config/gtk-4.0/colors.css:ro \
+  --filesystem=xdg-config/gtk-4.0/kde_window_geometry.css:ro \
+  --filesystem=xdg-config/gtk-4.0/settings.ini:ro \
+  APP_ID
+
+flatpak override --user \
+  --nofilesystem=xdg-config/gtk-4.0/gtk.css \
+  --nofilesystem=xdg-config/gtk-4.0/colors.css \
+  --nofilesystem=xdg-config/gtk-4.0/kde_window_geometry.css \
+  --nofilesystem=xdg-config/gtk-4.0/settings.ini \
+  APP_ID
+```
+
+For a libadwaita-only grant, omit `settings.ini` from both commands. The grant exposes only files that already exist, never writes, and depends on the app’s own manifest for everything else. Apps with their own stylesheet may still override DMT colors. Reopen the app after changing the DMT palette or light/dark scheme.
 
 ## Blur in Konsole and other apps
 
