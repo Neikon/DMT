@@ -5571,7 +5571,13 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
                         corners |= CornersRight;
                 }
 
-                _helper->renderSelection(painter, rect, color, corners, StyleConfigData::cornerRadius());
+                // Dolphin (KItemListView) follows ButtonCornerRadius when set explicitly;
+                // Auto keeps CornerRadius so its current appearance is unchanged.
+                const bool dolphinItem = _isDolphin || qobject_cast<const QGraphicsWidget *>(option->styleObject);
+                const qreal radius = dolphinItem && StyleConfigData::buttonCornerRadius() >= 0
+                                         ? _helper->buttonRadius(rect)
+                                         : StyleConfigData::cornerRadius();
+                _helper->renderSelection(painter, rect, color, corners, radius);
                 return true;
             }
         }

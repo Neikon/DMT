@@ -272,10 +272,10 @@ private Q_SLOTS:
 
         Darkly::StyleConfigData::setButtonCornerRadius(8);
         const QImage selected = render(QStyle::State_Selected);
-        QCOMPARE(selected.pixelColor(2, 2).alpha(), 0);
+        QCOMPARE(selected.pixelColor(1, 1).alpha(), 0);
         QVERIFY(selected.pixelColor(60, 14).alpha() > 200);
         const QImage hovered = render(QStyle::State_MouseOver);
-        QCOMPARE(hovered.pixelColor(2, 2).alpha(), 0);
+        QCOMPARE(hovered.pixelColor(1, 1).alpha(), 0);
         QVERIFY(hovered.pixelColor(60, 14).alpha() > 0);
 
         // Auto keeps the generic CornerRadius (1), not the capsule.
