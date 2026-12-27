@@ -43,6 +43,9 @@ install -Dm755 "$2/build/bin/dmt6.so" \
     /usr/share/runtime/lib/plugins/DMT/styles/dmt6.so
 install -Dm644 -t /usr/share/runtime/lib/plugins/DMT/qml/org/neikon/dmt \
     "$1/kstyle/quick/org/neikon/dmt/qmldir" "$1/kstyle/quick/org/neikon/dmt/"*.qml
+kirigami="$(qtpaths --query QT_INSTALL_QML)/org/kde/kirigami"
+bash "$1/kstyle/quick/install-kirigami-style.sh" "$kirigami" \
+    /usr/share/runtime/lib/plugins/DMT/qml/org/kde/kirigami "$1/kstyle/quick/kirigami"
 platform=kf6/kirigami/platform
 test -f "/usr/lib/plugins/$platform/org.kde.desktop.so"
 mkdir -p "/usr/share/runtime/lib/plugins/DMT/$platform"

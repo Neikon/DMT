@@ -140,6 +140,22 @@ if (QT_MAJOR_VERSION EQUAL 6 AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT FOR_
     # Kirigami looks up its platform plugin by the active Quick style name.
     include(ECMQueryQt)
     ecm_query_qt(dmt_qt_plugins_dir QT_INSTALL_PLUGINS)
+    ecm_query_qt(dmt_qt_qml_dir QT_INSTALL_QML)
+    set(dmt_kirigami_module "${dmt_qt_qml_dir}/org/kde/kirigami")
+    if (EXISTS "${dmt_kirigami_module}/qmldir")
+        install(CODE "
+            set(destination \"${KDE_INSTALL_QMLDIR}/org/kde/kirigami\")
+            cmake_path(ABSOLUTE_PATH destination BASE_DIRECTORY \"\${CMAKE_INSTALL_PREFIX}\" NORMALIZE)
+            execute_process(
+                COMMAND bash \"${CMAKE_CURRENT_SOURCE_DIR}/quick/install-kirigami-style.sh\"
+                    \"${dmt_kirigami_module}\" \"\$ENV{DESTDIR}\${destination}\"
+                    \"${CMAKE_CURRENT_SOURCE_DIR}/quick/kirigami\" \"\${destination}\"
+                COMMAND_ERROR_IS_FATAL ANY
+            )
+        ")
+    else()
+        install(DIRECTORY quick/kirigami/ DESTINATION "${KDE_INSTALL_QMLDIR}/org/kde/kirigami/styles/org.neikon.dmt")
+    endif()
     set(dmt_kirigami_platform_dir "kf6/kirigami/platform")
     file(CREATE_LINK "${dmt_qt_plugins_dir}/${dmt_kirigami_platform_dir}/org.kde.desktop.so"
          "${CMAKE_CURRENT_BINARY_DIR}/org.neikon.dmt.so" SYMBOLIC)
