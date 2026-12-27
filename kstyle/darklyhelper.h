@@ -295,7 +295,7 @@ public:
     void renderTabWidgetFrame(QPainter *, const QRect &, const QColor &color, Corners corners) const;
 
     //* selection frame
-    void renderSelection(QPainter *, const QRect &, const QColor &, Corners) const;
+    void renderSelection(QPainter *, const QRect &, const QColor &, Corners, qreal radius) const;
 
     //* separator
     void renderSeparator(QPainter *, const QRect &, const QColor &, bool vertical = false) const;
