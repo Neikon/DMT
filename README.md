@@ -64,7 +64,7 @@ Plasma may take a moment to redraw the panel after applying a change. If it stil
 
 ## GTK and libadwaita colors
 
-In **DMT Settings → General**, select **Use DMT colors in GTK and libadwaita apps**. It uses Plasma’s GTK color export and follows the current Plasma palette, including Pastel and Material 3. Reopen GTK apps after toggling the option or changing colors if they keep a cached palette. Flatpaks need access to the GTK configuration and may use their own stylesheet.
+In **DMT Settings → General**, select **Use DMT colors in GTK and libadwaita apps**. It uses Plasma’s GTK color export and follows the current Plasma palette, including Pastel and Material 3. Reopen GTK apps after toggling the option or changing colors if they keep a cached palette. Flatpaks need the four-file read-only opt-in under [Flatpak apps and DMT settings](#flatpak-apps-and-dmt-settings) and may use their own stylesheet.
 
 In **DMT Settings → Transparency → GTK and libadwaita**, set the opacity of window backgrounds, header bars, and menus and popovers. **100%** is opaque and is the default for all three. Text and controls retain their own opacity. Apps with their own opaque surfaces may cover the tinted background. The compositor controls background blur. Apps that do not request it can use Better Blur DX’s optional per-window rules.
 
@@ -96,6 +96,36 @@ flatpak override --user --filesystem=xdg-config/dmtrc:ro APP_ID
 ```
 
 Revoke only this grant with `flatpak override --user --nofilesystem=xdg-config/dmtrc APP_ID` (it leaves a negation entry, which is fine, and preserves the app’s other overrides). Use `flatpak override --user --reset APP_ID` only when deliberately removing every override for that app. The grant is per app ID, so re-check it after an app update.
+
+### GTK 4 and libadwaita
+
+Enable **Use DMT colors in GTK and libadwaita apps** first, so `$XDG_CONFIG_HOME/gtk-4.0/gtk.css` contains the DMT rules and `colors.css` exists. For one launch, grant the four GTK 4 files read-only:
+
+```sh
+flatpak run \
+  --filesystem=xdg-config/gtk-4.0/gtk.css:ro \
+  --filesystem=xdg-config/gtk-4.0/colors.css:ro \
+  --filesystem=xdg-config/gtk-4.0/kde_window_geometry.css:ro \
+  --filesystem=xdg-config/gtk-4.0/settings.ini:ro \
+  APP_ID
+```
+
+Each file is mounted read-only at the sandbox’s `$XDG_CONFIG_HOME/gtk-4.0/`, masking the per-app copy. `gtk.css` imports `colors.css` and `kde_window_geometry.css`; `settings.ini` carries `gtk-application-prefer-dark-theme`, which plain GTK 4 needs for the dark base. The CSS alone recolored controls but left a light window background around them in the gallery test, and the appearance portal reporting dark was not enough. libadwaita keeps its own style manager, so the grant supplies the DMT palette and the matching light/dark files instead of replacing the portal.
+
+Measured on the GTK 4 gallery (native GTK 4.24, Flatpak GTK 4.22), the granted dark run reported `gtk-application-prefer-dark-theme=True` and matched the native entry, window, view, header and accent colors exactly; a light fixture with `gtk-application-prefer-dark-theme=false` matched the same way. The Adwaita gallery was already dark by default and took the DMT palette with the grant; light rendered only with the fixture grant. Relaunching without the flags restored the sandbox baseline, and no persistent override was left behind.
+
+To make the grant persistent for one app, use the same four flags with `flatpak override --user` and revoke only those four paths with `--nofilesystem=…`:
+
+```sh
+flatpak override --user \
+  --filesystem=xdg-config/gtk-4.0/gtk.css:ro \
+  --filesystem=xdg-config/gtk-4.0/colors.css:ro \
+  --filesystem=xdg-config/gtk-4.0/kde_window_geometry.css:ro \
+  --filesystem=xdg-config/gtk-4.0/settings.ini:ro \
+  APP_ID
+```
+
+The grant exposes only files that already exist, never writes, and depends on the app’s own manifest for everything else. Apps with their own stylesheet may still override DMT colors. Reopen the app after changing the DMT palette or light/dark scheme.
 
 ## Blur in Konsole and other apps
 
