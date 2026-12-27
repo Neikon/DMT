@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <QDialog>
 #include <QFile>
 #include <QGraphicsWidget>
 #include <QImage>
+#include <QListView>
 #include <QScrollArea>
 #include <QLineEdit>
 #include <QStyleOption>
@@ -446,6 +448,57 @@ private Q_SLOTS:
         QCOMPARE(image.pixelColor(16, 8), image.pixelColor(16, 23));
         QVERIFY(image.pixelColor(16, 8) != image.pixelColor(16, 16));
         QCOMPARE(image.pixelColor(16, 26).alpha(), 0);
+    }
+
+    void sidePanelDialogFrameFollowsItemViewOpacity()
+    {
+        // The 4px band around a side-panel viewport (frameContentsRect inset)
+        // must follow QtItemViewOpacity like the viewport fill, not stay opaque.
+        KConfig config(QStringLiteral("dmtrc"));
+        KConfigGroup styleGroup(&config, QStringLiteral("Style"));
+        const int originalItemViewOpacity = styleGroup.readEntry(QStringLiteral("QtItemViewOpacity"), 100);
+        const bool originalSidePanelDrawFrame = styleGroup.readEntry(QStringLiteral("SidePanelDrawFrame"), false);
+        const auto restoreConfig = qScopeGuard([&] {
+            styleGroup.writeEntry(QStringLiteral("QtItemViewOpacity"), originalItemViewOpacity);
+            styleGroup.writeEntry(QStringLiteral("SidePanelDrawFrame"), originalSidePanelDrawFrame);
+            config.sync();
+        });
+        styleGroup.writeEntry(QStringLiteral("QtItemViewOpacity"), 25);
+        styleGroup.writeEntry(QStringLiteral("SidePanelDrawFrame"), false);
+        config.sync();
+
+        QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
+        auto plugin = qobject_cast<QStylePlugin *>(loader.instance());
+        QVERIFY2(plugin, qPrintable(loader.errorString()));
+        std::unique_ptr<QStyle> style(plugin->create(QStringLiteral("DMT")));
+        QVERIFY(style != nullptr);
+
+        QDialog dialog;
+        dialog.setAttribute(Qt::WA_TranslucentBackground);
+        QListView list(&dialog);
+        list.setProperty("_kde_side_panel_view", true);
+        list.viewport()->setBackgroundRole(QPalette::Base);
+        QPalette palette;
+        palette.setColor(QPalette::Base, QColor(34, 52, 68));
+        list.setPalette(palette);
+        list.viewport()->setPalette(palette);
+
+        QStyleOptionFrame frame;
+        frame.state = QStyle::State_Sunken | QStyle::State_Enabled;
+        frame.rect = QRect(0, 0, 120, 80);
+        frame.palette = palette;
+
+        QImage image(frame.rect.size(), QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        QPainter painter(&image);
+        style->drawPrimitive(QStyle::PE_Frame, &frame, &painter, &list);
+        painter.end();
+
+        // 25% of 255, in the band (x=2) and the centre, not opaque 255.
+        for (const int x : {2, 60}) {
+            const int alpha = image.pixelColor(x, 40).alpha();
+            QVERIFY2(alpha >= 60 && alpha <= 68, qPrintable(QStringLiteral("alpha %1 at x=%2, expected ~64").arg(alpha).arg(x)));
+        }
     }
 
 };
