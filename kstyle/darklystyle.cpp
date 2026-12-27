@@ -6418,7 +6418,10 @@ bool Style::drawMenuBarItemControl(const QStyleOption *option, QPainter *painter
         painter->setRenderHints(QPainter::Antialiasing);
         painter->setBrush(backgroundColor);
         painter->setPen(Qt::NoPen);
-        painter->drawRoundedRect(rect.adjusted(1, 1, -1, -1), StyleConfigData::cornerRadius(), StyleConfigData::cornerRadius());
+        // Menu bar item highlight follows ButtonCornerRadius like buttons (auto = capsule).
+        const QRect highlightRect(rect.adjusted(1, 1, -1, -1));
+        const qreal radius = _helper->buttonRadius(highlightRect);
+        painter->drawRoundedRect(highlightRect, radius, radius);
     }
 
     /*
@@ -6540,11 +6543,10 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
         painter->setRenderHints(QPainter::Antialiasing);
         painter->setBrush(color);
         painter->setPen(Qt::NoPen);
-        const qreal radius = _helper->frameRadius(0, -1);
-        if (StyleConfigData::cornerRadius() > 1)
-            painter->drawRoundedRect(sunken ? rect.adjusted(2, 2, -2, -2) : rect.adjusted(1, 1, -1, -1), radius, radius);
-        else
-            painter->drawRoundedRect(sunken ? rect.adjusted(1, 1, -1, -1) : rect, radius, radius);
+        // Menu item highlight follows ButtonCornerRadius like buttons (auto = capsule).
+        const QRect highlightRect(sunken ? rect.adjusted(2, 2, -2, -2) : rect.adjusted(1, 1, -1, -1));
+        const qreal radius = _helper->buttonRadius(highlightRect);
+        painter->drawRoundedRect(highlightRect, radius, radius);
     }
 
     // get rect available for contents
