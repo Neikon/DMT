@@ -54,7 +54,8 @@ constexpr auto veilKey = "VeilEnabled";
 Darkly::GtkSurfaceOpacity savedGtkOpacity()
 {
     return {Darkly::StyleConfigData::gtkWindowOpacity(), Darkly::StyleConfigData::gtkHeaderOpacity(), Darkly::StyleConfigData::gtkPopupOpacity(),
-            Darkly::StyleConfigData::gtkCardOpacity()};
+            Darkly::StyleConfigData::gtkCardOpacity(), Darkly::StyleConfigData::gtkButtonOpacity(), Darkly::StyleConfigData::gtkInputOpacity(),
+            Darkly::StyleConfigData::gtkTabOpacity(), Darkly::StyleConfigData::gtkSelectionOpacity()};
 }
 
 QString dmtBaseScheme(const QString &scheme)
@@ -98,7 +99,11 @@ StyleConfig::StyleConfig(QWidget *parent)
     for (const auto &[slider, percent] : {std::pair{_gtkWindowOpacity, _gtkWindowOpacityPercent},
                                           std::pair{_gtkHeaderOpacity, _gtkHeaderOpacityPercent},
                                           std::pair{_gtkPopupOpacity, _gtkPopupOpacityPercent},
-                                          std::pair{_gtkCardOpacity, _gtkCardOpacityPercent}}) {
+                                          std::pair{_gtkCardOpacity, _gtkCardOpacityPercent},
+                                          std::pair{_gtkButtonOpacity, _gtkButtonOpacityPercent},
+                                          std::pair{_gtkInputOpacity, _gtkInputOpacityPercent},
+                                          std::pair{_gtkTabOpacity, _gtkTabOpacityPercent},
+                                          std::pair{_gtkSelectionOpacity, _gtkSelectionOpacityPercent}}) {
         connect(slider, &QSlider::valueChanged, percent, &QSpinBox::setValue);
         connect(percent, &QSpinBox::valueChanged, slider, &QSlider::setValue);
         connect(slider, &QSlider::valueChanged, this, &StyleConfig::updateChanged);
@@ -284,7 +289,8 @@ void StyleConfig::save()
 
 GtkSurfaceOpacity StyleConfig::gtkOpacityControls() const
 {
-    return {_gtkWindowOpacity->value(), _gtkHeaderOpacity->value(), _gtkPopupOpacity->value(), _gtkCardOpacity->value()};
+    return {_gtkWindowOpacity->value(), _gtkHeaderOpacity->value(), _gtkPopupOpacity->value(), _gtkCardOpacity->value(),
+            _gtkButtonOpacity->value(), _gtkInputOpacity->value(), _gtkTabOpacity->value(), _gtkSelectionOpacity->value()};
 }
 
 void StyleConfig::setGtkOpacityControls(const GtkSurfaceOpacity &opacity)
@@ -297,6 +303,14 @@ void StyleConfig::setGtkOpacityControls(const GtkSurfaceOpacity &opacity)
     _gtkPopupOpacityPercent->setValue(opacity.popup);
     _gtkCardOpacity->setValue(opacity.card);
     _gtkCardOpacityPercent->setValue(opacity.card);
+    _gtkButtonOpacity->setValue(opacity.button);
+    _gtkButtonOpacityPercent->setValue(opacity.button);
+    _gtkInputOpacity->setValue(opacity.input);
+    _gtkInputOpacityPercent->setValue(opacity.input);
+    _gtkTabOpacity->setValue(opacity.tab);
+    _gtkTabOpacityPercent->setValue(opacity.tab);
+    _gtkSelectionOpacity->setValue(opacity.selection);
+    _gtkSelectionOpacityPercent->setValue(opacity.selection);
 }
 
 void StyleConfig::saveGtkPalette()
@@ -317,6 +331,10 @@ void StyleConfig::saveGtkPalette()
     StyleConfigData::setGtkHeaderOpacity(opacity.header);
     StyleConfigData::setGtkPopupOpacity(opacity.popup);
     StyleConfigData::setGtkCardOpacity(opacity.card);
+    StyleConfigData::setGtkButtonOpacity(opacity.button);
+    StyleConfigData::setGtkInputOpacity(opacity.input);
+    StyleConfigData::setGtkTabOpacity(opacity.tab);
+    StyleConfigData::setGtkSelectionOpacity(opacity.selection);
 }
 
 void StyleConfig::savePaletteMode()

@@ -32,6 +32,7 @@ private Q_SLOTS:
     void testCardAlphaGenerated();
     void testLegacyConfigDefaultsToOpaque();
     void testDisableRestoresPrefix();
+    void testControlAlphasOnRefresh();
 };
 
 void GtkCardOpacityTest::initTestCase()
@@ -115,6 +116,22 @@ void GtkCardOpacityTest::testDisableRestoresPrefix()
     QVERIFY(readGtkCss(4).contains(QStringLiteral("dmt_card_bg")));
     QVERIFY(Darkly::applyGtkPalette(false, {48, 45, 45, 0}));
     QCOMPARE(readGtkCss(4), QStringLiteral("@import 'colors.css';\n"));
+}
+
+void GtkCardOpacityTest::testControlAlphasOnRefresh()
+{
+    QVERIFY(Darkly::applyGtkPalette(true, {}));
+    QVERIFY(readGtkCss(4).contains(QStringLiteral("alpha(@theme_base_color, 1)")));
+    writeDmtrc("GtkButtonOpacity=25\nGtkInputOpacity=35\nGtkTabOpacity=45\nGtkSelectionOpacity=55\n");
+    Darkly::refreshGtkPalette();
+    for (const int version : {3, 4}) {
+        const auto css = readGtkCss(version);
+        QVERIFY(css.contains(QStringLiteral("alpha(mix(@theme_bg_color, @theme_fg_color, 0.08), 0.25)")));
+        QVERIFY(css.contains(QStringLiteral("alpha(@theme_base_color, 0.35)")));
+        QVERIFY(css.contains(QStringLiteral("alpha(@theme_selected_bg_color, 0.55)")));
+        QVERIFY(!css.contains(QStringLiteral("@DMT_")));
+    }
+    QVERIFY(readGtkCss(4).contains(QStringLiteral("alpha(@dmt_header_bg, 0.45)")));
 }
 
 QTEST_MAIN(GtkCardOpacityTest)

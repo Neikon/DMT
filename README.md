@@ -91,7 +91,7 @@ Plasma may take a moment to redraw the panel after applying a change. If it stil
 
 In **DMT Settings → General**, select **Use DMT colors in GTK and libadwaita apps**. It uses Plasma’s GTK color export and follows the current Plasma palette, including Pastel and Material 3. Reopen GTK apps after toggling the option or changing colors if they keep a cached palette. Flatpaks need the read-only opt-in under [Flatpak apps and DMT settings](#flatpak-apps-and-dmt-settings) and may use their own stylesheet.
 
-In **DMT Settings → Transparency → GTK and libadwaita**, set the opacity of window backgrounds, header bars, menus and popovers, and cards and grouped rows. **100%** is opaque and is the default for all four. Text and controls retain their own opacity. Apps with their own opaque surfaces may cover the tinted background. The compositor controls background blur. Apps that do not request it can use Better Blur DX’s optional per-window rules.
+In **DMT Settings → Transparency → GTK and libadwaita**, set the opacity of window backgrounds, header bars, menus and popovers, cards and grouped rows, buttons and indicators, fields and selectors, tabs, and selections. **100%** is the default for each control and applies no additional transparency. Text and state marks keep their normal opacity. Apps with their own opaque surfaces may cover the tinted background. The compositor controls background blur. Apps that do not request it can use Better Blur DX’s optional per-window rules.
 
 Clear the checkbox to remove DMT’s GTK color and opacity rules. Existing GTK stylesheets and Plasma’s own GTK integration are preserved. Turn the option off before uninstalling if you want to remove the user color rules.
 

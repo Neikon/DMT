@@ -36,9 +36,13 @@ bool writeStylesheet(const QString &path, const QByteArray &contents)
     return file.open(QIODevice::WriteOnly) && file.write(contents) == contents.size() && file.commit();
 }
 
+QByteArray alpha(int percent)
+{
+    return QByteArray::number(std::clamp(percent, 0, 100) / 100.0);
+}
+
 QByteArray surfaceColors(const GtkSurfaceOpacity &opacity)
 {
-    const auto alpha = [](int percent) { return QByteArray::number(std::clamp(percent, 0, 100) / 100.0); };
     const auto window = alpha(opacity.window);
     const auto header = alpha(opacity.header);
     const auto popup = alpha(opacity.popup);
@@ -49,6 +53,19 @@ QByteArray surfaceColors(const GtkSurfaceOpacity &opacity)
         + "@define-color dmt_header_backdrop alpha(@theme_header_background_backdrop_breeze, " + header + ");\n"
         + "@define-color dmt_popup_bg alpha(@tooltip_background_breeze, " + popup + ");\n"
         + "@define-color dmt_card_bg alpha(@theme_button_background_normal_breeze, " + card + ");\n";
+}
+
+QByteArray controlColors(QByteArray style, const GtkSurfaceOpacity &opacity)
+{
+    style.replace("@DMT_BUTTON_ALPHA@", alpha(opacity.button));
+    style.replace("@DMT_BUTTON_ACCENT_FG@", opacity.button < 50 ? "@theme_fg_color" : "@theme_selected_fg_color_breeze");
+    style.replace("@DMT_INPUT_ALPHA@", alpha(opacity.input));
+    style.replace("@DMT_TAB_ALPHA@", alpha(opacity.tab));
+    style.replace("@DMT_SELECTION_ALPHA@", alpha(opacity.selection));
+    style.replace("@DMT_SELECTION_FG@", opacity.selection < 50 ? "@theme_fg_color" : "@theme_selected_fg_color_breeze");
+    style.replace("@DMT_HEADER_ALPHA@", alpha(opacity.header));
+    style.replace("@DMT_CARD_ALPHA@", alpha(opacity.card));
+    return style;
 }
 
 bool prepareStylesheet(int version, bool enabled, const GtkSurfaceOpacity &opacity, Stylesheet &style)
@@ -80,12 +97,12 @@ bool prepareStylesheet(int version, bool enabled, const GtkSurfaceOpacity &opaci
         QFile common(QStringLiteral(":/dmt/gtk/common.css"));
         if (!common.open(QIODevice::ReadOnly))
             return false;
-        style.updated += beginMarker + surfaceColors(opacity) + common.readAll().trimmed();
+        style.updated += beginMarker + surfaceColors(opacity) + controlColors(common.readAll().trimmed(), opacity);
         if (version == 4) {
             QFile gtk4(QStringLiteral(":/dmt/gtk/gtk4.css"));
             if (!gtk4.open(QIODevice::ReadOnly))
                 return false;
-            style.updated += '\n' + gtk4.readAll().trimmed();
+            style.updated += '\n' + controlColors(gtk4.readAll().trimmed(), opacity);
         }
         style.updated += endMarker;
     }
@@ -138,7 +155,8 @@ void refreshGtkPalette()
     const auto style = config.group("Style");
     updateGtkPalette(true,
                      {style.readEntry("GtkWindowOpacity", 100), style.readEntry("GtkHeaderOpacity", 100), style.readEntry("GtkPopupOpacity", 100),
-                      style.readEntry("GtkCardOpacity", 100)},
+                      style.readEntry("GtkCardOpacity", 100), style.readEntry("GtkButtonOpacity", 100),
+                      style.readEntry("GtkInputOpacity", 100), style.readEntry("GtkTabOpacity", 100), style.readEntry("GtkSelectionOpacity", 100)},
                      true);
 }
 }
