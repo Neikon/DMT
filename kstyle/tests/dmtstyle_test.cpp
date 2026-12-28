@@ -690,6 +690,43 @@ private Q_SLOTS:
         QCOMPARE(contentsTop(dolphin), 42 - 1 + 1);
     }
 
+    void dolphinDocumentTabBarSpansFullWidth()
+    {
+        // Dolphin (document mode, north tabs) has no corner widgets, so
+        // the tab bar must span the whole widget width. The right corner
+        // bound is exclusive, but the generic width computation loses the
+        // last pixel. A plain QTabWidget keeps the generic margin.
+        QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
+        auto plugin = qobject_cast<QStylePlugin *>(loader.instance());
+        QVERIFY2(plugin, qPrintable(loader.errorString()));
+        std::unique_ptr<QStyle> style(plugin->create(QStringLiteral("DMT")));
+        QVERIFY(style != nullptr);
+
+        const auto tabBarRect = [&](const QWidget &widget, Qt::LayoutDirection direction,
+                                    QSize leftCorner, QSize rightCorner) {
+            QStyleOptionTabWidgetFrame frameOpt;
+            frameOpt.rect = QRect(0, 0, 400, 300);
+            frameOpt.tabBarSize = QSize(400, 42);
+            frameOpt.shape = QTabBar::RoundedNorth;
+            frameOpt.lineWidth = 0; // document mode
+            frameOpt.direction = direction;
+            frameOpt.leftCornerWidgetSize = leftCorner;
+            frameOpt.rightCornerWidgetSize = rightCorner;
+            return style->subElementRect(QStyle::SE_TabWidgetTabBar, &frameOpt, &widget);
+        };
+
+        QTabWidget plain;
+        QCOMPARE(tabBarRect(plain, Qt::LeftToRight, QSize(0, 0), QSize(0, 0)), QRect(0, 0, 399, 42));
+
+        DolphinTabWidget dolphin;
+        QCOMPARE(tabBarRect(dolphin, Qt::LeftToRight, QSize(0, 0), QSize(0, 0)), QRect(0, 0, 400, 42));
+        QCOMPARE(tabBarRect(dolphin, Qt::LeftToRight, QSize(30, 20), QSize(10, 20)), QRect(30, 0, 360, 42));
+        QCOMPARE(tabBarRect(dolphin, Qt::RightToLeft, QSize(0, 0), QSize(0, 0)), QRect(0, 0, 400, 42));
+        // RTL mirrors the corners: the 10 px logical right corner is on
+        // the physical left, the 30 px logical left corner on the right.
+        QCOMPARE(tabBarRect(dolphin, Qt::RightToLeft, QSize(30, 20), QSize(10, 20)), QRect(10, 0, 360, 42));
+    }
+
     void connectedFramePaintsUnifiedSilhouette()
     {
         // Integrated: paint a real QTabWidget frame through PE_FrameTabWidget.
