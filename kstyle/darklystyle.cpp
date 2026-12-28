@@ -7269,8 +7269,10 @@ bool Style::drawToolBarBackgroundControl(const QStyleOption *option, QPainter *p
     const bool dolphinHorizontalToolbar = _isDolphin && (option->state & State_Horizontal);
     if ((StyleConfigData::toolBarOpacity() < 100 && !_isOpaque)
         || (dolphinHorizontalToolbar && StyleConfigData::toolBarOpacity() == 100)) {
-        opacityBackground = _helper->transparentBarBgColor(dolphinHorizontalToolbar ? palette.color(QPalette::Window) : opacityBackground,
-                                                           painter, rect, BarType::ToolBar, widget);
+        // The toolbar's own Window role is overridden by the tools-area palette.
+        if (dolphinHorizontalToolbar)
+            opacityBackground = widget->window()->palette().color(QPalette::Window);
+        opacityBackground = _helper->transparentBarBgColor(opacityBackground, painter, rect, BarType::ToolBar, widget);
         painter->fillRect(rect, opacityBackground);
     }
 
