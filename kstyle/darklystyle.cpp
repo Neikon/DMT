@@ -5177,6 +5177,103 @@ bool Style::drawFrameGroupBoxPrimitive(const QStyleOption *option, QPainter *pai
     return true;
 }
 
+// Connected silhouette: one closed path around the frame plus the selected
+// tab (north orientation). Concave shoulder fillets join the tab sides to the
+// frame edge; a tab flush with a frame edge continues straight, with its
+// outer corner integrated into the frame corner.
+static QPainterPath connectedUnionPathNorth(const QRectF &frame, const QRectF &tab, qreal radius)
+{
+    const qreal rf = qMin(radius, qMin(frame.width(), frame.height()) / 2.0);
+    const qreal tl = qMax(tab.left() + 1, frame.left());
+    const qreal tr = qMin(tab.right() - 1, frame.right());
+    const qreal tt = tab.top() + 1;
+    const qreal above = frame.top() - tt;
+    if (tr - tl < 2 || above < 1)
+        return QPainterPath(); // no usable protrusion: caller falls back
+
+    const bool flushLeft = tl <= frame.left() + 1;
+    const bool flushRight = tr >= frame.right() - 1;
+    const qreal tabLeft = flushLeft ? frame.left() : tl;
+    const qreal tabRight = flushRight ? frame.right() : tr;
+    qreal rc = qMin(rf, qMin((tabRight - tabLeft) / 2.0, above));
+    // Keep each shoulder start east/west of the frame corner arc, so the
+    // two never cross when the tab sits close to a frame edge.
+    qreal rsL = flushLeft ? 0 : qMin(rf, qMin(tabLeft - frame.left() - rf, above - rc));
+    qreal rsR = flushRight ? 0 : qMin(rf, qMin(frame.right() - rf - tabRight, above - rc));
+    if (rsL < 0) rsL = 0;
+    if (rsR < 0) rsR = 0;
+
+    QPainterPath path;
+    if (flushLeft) {
+        path.moveTo(frame.left(), tt + rc);
+        path.arcTo(QRectF(tabLeft, tt, 2 * rc, 2 * rc), 180, -90);
+    } else {
+        path.moveTo(frame.left() + rf, frame.top());
+        if (rsL > 0) {
+            path.lineTo(tabLeft + rsL, frame.top());
+            path.arcTo(QRectF(tabLeft, frame.top() - 2 * rsL, 2 * rsL, 2 * rsL), 270, -90);
+        } else {
+            path.lineTo(tabLeft, frame.top());
+        }
+        path.lineTo(tabLeft, tt + rc);
+        path.arcTo(QRectF(tabLeft, tt, 2 * rc, 2 * rc), 180, -90);
+    }
+    path.lineTo(tabRight - rc, tt);
+    path.arcTo(QRectF(tabRight - 2 * rc, tt, 2 * rc, 2 * rc), 90, -90);
+    if (flushRight) {
+        path.lineTo(frame.right(), frame.bottom() - rf);
+    } else {
+        if (rsR > 0) {
+            path.lineTo(tabRight, frame.top() - rsR);
+            path.arcTo(QRectF(tabRight, frame.top() - 2 * rsR, 2 * rsR, 2 * rsR), 180, 90);
+        } else {
+            path.lineTo(tabRight, frame.top());
+        }
+        path.lineTo(frame.right() - rf, frame.top());
+        path.arcTo(QRectF(frame.right() - 2 * rf, frame.top(), 2 * rf, 2 * rf), 90, -90);
+        path.lineTo(frame.right(), frame.bottom() - rf);
+    }
+    path.arcTo(QRectF(frame.right() - 2 * rf, frame.bottom() - 2 * rf, 2 * rf, 2 * rf), 0, -90);
+    path.lineTo(frame.left() + rf, frame.bottom());
+    path.arcTo(QRectF(frame.left(), frame.bottom() - 2 * rf, 2 * rf, 2 * rf), 270, -90);
+    if (flushLeft) {
+        path.lineTo(frame.left(), tt + rc);
+    } else {
+        path.lineTo(frame.left(), frame.top() + rf);
+        path.arcTo(QRectF(frame.left(), frame.top(), 2 * rf, 2 * rf), 180, -90);
+    }
+    path.closeSubpath();
+    return path;
+}
+
+// Build the union path for any orientation by transforming the geometry into
+// north orientation, building the path there, and transforming it back.
+static QPainterPath connectedUnionPath(const QRectF &frame, const QRect &tabRect, QTabBar::Shape shape, qreal radius)
+{
+    QTransform toNorth;
+    const QPointF c(frame.center());
+    switch (shape) {
+    case QTabBar::RoundedSouth:
+    case QTabBar::TriangularSouth:
+        toNorth = QTransform().translate(0, 2 * c.y()).scale(1, -1);
+        break;
+    case QTabBar::RoundedWest:
+    case QTabBar::TriangularWest:
+        // CCW: west side becomes north
+        toNorth = QTransform().translate(c.x(), c.y()).rotate(90).translate(-c.x(), -c.y());
+        break;
+    case QTabBar::RoundedEast:
+    case QTabBar::TriangularEast:
+        // CW: east side becomes north
+        toNorth = QTransform().translate(c.x(), c.y()).rotate(-90).translate(-c.x(), -c.y());
+        break;
+    default:
+        return connectedUnionPathNorth(frame, QRectF(tabRect), radius);
+    }
+    const QPainterPath northPath = connectedUnionPathNorth(toNorth.mapRect(frame), toNorth.mapRect(QRectF(tabRect)), radius);
+    return northPath.isEmpty() ? northPath : toNorth.inverted().map(northPath);
+}
+
 //___________________________________________________________________________________
 bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
@@ -5211,65 +5308,49 @@ bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *pa
     const auto &palette(option->palette);
     const auto uncappedBackground(_helper->frameBackgroundColor(palette));
     const auto background(capColorToWindowOpacity(uncappedBackground, widget));
-    _helper->renderTabWidgetFrame(painter, option->rect, background, AllCorners, background.alphaF() < uncappedBackground.alphaF());
+    const bool replaceFill = background.alphaF() < uncappedBackground.alphaF();
 
-    // Connected: the tab bar is clipped to its own rect, so bridge the gap
-    // between the selected tab and the pane frame here, in the pane color,
-    // covering the frame outline under the tab.
-    if (StyleConfigData::tabBarConnectedStyle() && !isQtQuickControl) {
-        // DocumentModeTabs returns the full rect for the pane: there is no
-        // separate pane edge to bridge, and the geometry below would be
-        // invalid. Skip, as the tab shape does with its havePane check.
+    // Connected with a real pane: draw the frame and the selected tab as one
+    // closed silhouette here, where the tab bar clip cannot truncate it.
+    // The tab shape then paints only the label for the selected tab.
+    if (StyleConfigData::tabBarConnectedStyle() && !isQtQuickControl && tabOption->lineWidth != 0) {
         const QRect paneRect = tabWidgetTabPaneRect(tabOption, widget);
         if (!paneRect.isNull() && paneRect != option->rect) {
-        if (const auto *tabWidget = qobject_cast<const QTabWidget *>(widget)) {
-            if (const auto *tabBar = tabWidget->tabBar()) {
-                const int index = tabBar->currentIndex();
-                if (index >= 0 && index < tabBar->count()) {
-                    const QRect tabRect = tabBar->tabRect(index).translated(tabBar->pos());
-                    const int edge = Metrics::Frame_FrameWidth;
-                    QRect bridge;
-                    switch (tabOption->shape) {
-                    case QTabBar::RoundedNorth:
-                    case QTabBar::TriangularNorth:
-                        bridge = QRect(tabRect.left() + 1, tabRect.bottom() + 1, tabRect.width() - 2,
-                                       option->rect.top() + edge - tabRect.bottom());
-                        break;
-                    case QTabBar::RoundedSouth:
-                    case QTabBar::TriangularSouth:
-                        bridge = QRect(tabRect.left() + 1, option->rect.bottom() - edge, tabRect.width() - 2,
-                                       tabRect.top() - option->rect.bottom() + 2 * edge);
-                        break;
-                    case QTabBar::RoundedWest:
-                    case QTabBar::TriangularWest:
-                        bridge = QRect(option->rect.left() + edge, tabRect.top() + 1,
-                                       tabRect.left() - option->rect.left() - edge + 1, tabRect.height() - 2);
-                        break;
-                    case QTabBar::RoundedEast:
-                    case QTabBar::TriangularEast:
-                        bridge = QRect(option->rect.right() - edge, tabRect.top() + 1,
-                                       tabRect.right() - option->rect.right() + 2 * edge, tabRect.height() - 2);
-                        break;
-                    default:
-                        break;
-                    }
-                    if (!bridge.isNull() && bridge.width() > 0 && bridge.height() > 0) {
-                        painter->save();
-                        painter->setRenderHint(QPainter::Antialiasing, false);
-                        painter->setPen(Qt::NoPen);
-                        painter->setBrush(background);
-                        // Same replace rule as the frame fill: a capped bridge
-                        // composited over the capped pane would darken the join.
-                        if (background.alphaF() < uncappedBackground.alphaF())
-                            painter->setCompositionMode(QPainter::CompositionMode_Source);
-                        painter->drawRect(bridge);
-                        painter->restore();
+            if (const auto *tabWidget = qobject_cast<const QTabWidget *>(widget)) {
+                if (const auto *tabBar = tabWidget->tabBar()) {
+                    const int index = tabBar->currentIndex();
+                    if (index >= 0 && index < tabBar->count() && !_tabBarData->isLocked(tabBar)) {
+                        const QRectF frameRect(QRectF(option->rect).adjusted(Metrics::Frame_FrameWidth,
+                                                                              Metrics::Frame_FrameWidth,
+                                                                              -Metrics::Frame_FrameWidth,
+                                                                              -Metrics::Frame_FrameWidth));
+                        const QPainterPath path = connectedUnionPath(frameRect, tabBar->tabRect(index).translated(tabBar->pos()),
+                                                                     tabOption->shape, _helper->frameRadius(PenWidth::NoPen, -1));
+                        if (!path.isEmpty()) {
+                            painter->save();
+                            painter->setRenderHint(QPainter::Antialiasing, true);
+                            if (replaceFill)
+                                painter->setCompositionMode(QPainter::CompositionMode_Source);
+                            painter->setPen(Qt::NoPen);
+                            painter->setBrush(background);
+                            painter->drawPath(path);
+                            painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
+                            if (!StyleConfigData::noOutline()) {
+                                QPen pen(_helper->alphaColor(palette.color(QPalette::WindowText), 0.14), 1.0);
+                                painter->setPen(pen);
+                                painter->setBrush(Qt::NoBrush);
+                                painter->drawPath(path);
+                            }
+                            painter->restore();
+                            return true;
+                        }
                     }
                 }
             }
         }
-        }
     }
+
+    _helper->renderTabWidgetFrame(painter, option->rect, background, AllCorners, replaceFill);
 
     return true;
 }
@@ -7917,6 +7998,14 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
             frameOpt.lineWidth = tabWidget->documentMode() ? 0 : 1;
             paneRect = tabWidgetTabPaneRect(&frameOpt, tabWidget);
             havePane = !paneRect.isNull() && paneRect != tabWidget->rect();
+        }
+        // The frame primitive already drew the union silhouette (and its
+        // outline) for this tab; paint only the label here.
+        if (havePane && !isDragged && !isLocked) {
+            if (const auto *tabWidget2 = (widget && widget->parentWidget()) ? qobject_cast<const QTabWidget *>(widget->parentWidget()) : nullptr) {
+                if (tabWidget2 && !tabWidget2->documentMode())
+                    return true;
+            }
         }
 
         Corners connectedCorners;

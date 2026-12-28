@@ -20,6 +20,7 @@
 #include <QStyleOptionViewItem>
 #include <QStylePlugin>
 #include <QTabBar>
+#include <QTabWidget>
 #include <QTableView>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -638,6 +639,110 @@ private Q_SLOTS:
         QCOMPARE(selected.pixelColor(60, 27), selected.pixelColor(60, 14));
         // Top edge keeps the outline.
         QVERIFY(selected.pixelColor(60, 1) != selected.pixelColor(60, 14));
+    }
+
+    void connectedFramePaintsUnifiedSilhouette()
+    {
+        // Integrated: paint a real QTabWidget frame through PE_FrameTabWidget.
+        // The selected tab's flanks and the frame outline must form one
+        // continuous trace: no gap between tab side and frame top edge, for
+        // the first tab and for an intermediate tab.
+        KConfig config(QStringLiteral("dmtrc"));
+        KConfigGroup styleGroup(&config, QStringLiteral("Style"));
+        const bool original = styleGroup.readEntry(QStringLiteral("TabBarConnectedStyle"), false);
+        const auto restoreConfig = qScopeGuard([&] {
+            styleGroup.writeEntry(QStringLiteral("TabBarConnectedStyle"), original);
+            config.sync();
+        });
+        styleGroup.writeEntry(QStringLiteral("TabBarConnectedStyle"), true);
+        config.sync();
+
+        QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
+        auto plugin = qobject_cast<QStylePlugin *>(loader.instance());
+        QVERIFY2(plugin, qPrintable(loader.errorString()));
+        std::unique_ptr<QStyle> style(plugin->create(QStringLiteral("DMT")));
+        QVERIFY(style != nullptr);
+
+        QTabWidget tabWidget;
+        tabWidget.addTab(new QWidget(&tabWidget), QStringLiteral("First"));
+        tabWidget.addTab(new QWidget(&tabWidget), QStringLiteral("Second"));
+        tabWidget.addTab(new QWidget(&tabWidget), QStringLiteral("Third"));
+        tabWidget.setDocumentMode(false);
+        tabWidget.resize(420, 320);
+        tabWidget.show();
+        QVERIFY(tabWidget.tabBar()->count() == 3);
+
+        QRect paneRect;
+        const auto renderFrame = [&](int index) {
+            tabWidget.setCurrentIndex(index);
+            QImage image(tabWidget.size(), QImage::Format_ARGB32_Premultiplied);
+            image.fill(Qt::transparent);
+            QStyleOptionTabWidgetFrame frameOpt;
+            frameOpt.rect = tabWidget.rect();
+            frameOpt.tabBarSize = tabWidget.tabBar()->size();
+            frameOpt.shape = tabWidget.tabBar()->shape();
+            frameOpt.lineWidth = 1;
+            frameOpt.palette.setColor(QPalette::Window, QColor("#1c2733"));
+            frameOpt.palette.setColor(QPalette::WindowText, QColor("#eef0fa"));
+            // QTabWidget::paintEvent passes the pane rect, not the whole
+            // widget: resolve it first, then draw with it.
+            paneRect = style->subElementRect(QStyle::SE_TabWidgetTabPane, &frameOpt, &tabWidget);
+            frameOpt.rect = paneRect;
+            QPainter painter(&image);
+            style->drawPrimitive(QStyle::PE_FrameTabWidget, &frameOpt, &painter, &tabWidget);
+            painter.end();
+            return image;
+        };
+
+        for (const int index : {0, 1}) {
+            const QImage image = renderFrame(index);
+            const QRect tabRect = tabWidget.tabBar()->tabRect(index).translated(tabWidget.tabBar()->pos());
+            const QColor interior = image.pixelColor(tabRect.left() + 10, tabRect.top() + 8);
+            QVERIFY2(interior.alpha() > 200, qPrintable(QStringLiteral("tab %1 interior not filled").arg(index)));
+            // Frame interior (below the tab bar) shares the panel fill.
+            QVERIFY(image.pixelColor(210, 200) == interior);
+            const int frameTop = paneRect.top() + 2; // Frame_FrameWidth inset
+            // No line under the active tab: just below the tab's bottom,
+            // inside its x range, is plain fill.
+            QVERIFY2(image.pixelColor(tabRect.left() + 10, tabRect.bottom() + 2) == interior,
+                     qPrintable(QStringLiteral("line under tab %1").arg(index)));
+            // Frame top edge away from the tab keeps its outline.
+            QVERIFY(image.pixelColor(410, frameTop) != interior);
+            // Vertical flanks: outline at the tab side from just below the
+            // tab top to above the shoulder (radius <= cornerRadius).
+            for (int y = tabRect.top() + 4; y <= frameTop - 12; ++y) {
+                QVERIFY2(image.pixelColor(tabRect.left() + 1, y) != interior,
+                         qPrintable(QStringLiteral("gap in left flank of tab %1 at y=%2").arg(index).arg(y)));
+                QVERIFY2(image.pixelColor(tabRect.right() - 1, y) != interior,
+                         qPrintable(QStringLiteral("gap in right flank of tab %1 at y=%2").arg(index).arg(y)));
+            }
+            if (index == 0) {
+                // First tab is flush with the frame's left edge: the left
+                // outline runs uninterrupted down to the frame's bottom.
+                const int x = paneRect.left() + 2;
+                for (int y = tabRect.top() + 4; y < paneRect.bottom() - 14; ++y) {
+                    QVERIFY2(image.pixelColor(x, y) != interior,
+                             qPrintable(QStringLiteral("gap in flush left edge at y=%2").arg(y)));
+                }
+            } else {
+                // Intermediate tab: each shoulder must reach the frame's
+                // top edge. Two rows above it, the trace is either the
+                // vertical flank or the shoulder arc (up to the corner
+                // radius away from the flank), never a gap.
+                const auto outlineNear = [&](int x0, int x1) {
+                    for (int x = x0; x <= x1; ++x) {
+                        const QColor px = image.pixelColor(x, frameTop - 2);
+                        if (px.alpha() > 0 && px != interior)
+                            return true;
+                    }
+                    return false;
+                };
+                QVERIFY2(outlineNear(tabRect.left() - 1, tabRect.left() + 12),
+                         "left shoulder does not reach the frame top edge");
+                QVERIFY2(outlineNear(tabRect.right() - 1, tabRect.right() + 12),
+                         "right shoulder does not reach the frame top edge");
+            }
+        }
     }
 
 };
