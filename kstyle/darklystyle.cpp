@@ -33,6 +33,7 @@
 #include "darklytoolsareamanager.h"
 #include "darklywidgetexplorer.h"
 #include "darklywindowmanager.h"
+#include "dmtcolors.h"
 
 #include <KColorUtils>
 #include <KIconLoader>
@@ -392,7 +393,7 @@ void Style::polish(QPalette &palette)
         for (const auto role : {QPalette::Window, QPalette::Base, QPalette::AlternateBase, QPalette::Button, QPalette::ToolTipBase}) {
             const auto base = palette.color(group, role);
             if (palette.brush(group, role).style() == Qt::SolidPattern && base.alpha() == 255)
-                palette.setColor(group, role, KColorUtils::mix(base, accent, 0.035));
+                palette.setColor(group, role, tintSurface(base, accent));
         }
     }
     _helper->keepTranslucent(palette);

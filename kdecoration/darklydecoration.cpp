@@ -21,6 +21,7 @@
  */
 
 #include "darklydecoration.h"
+#include "dmtcolors.h"
 #include "dmtmotion.h"
 
 #include "config-darkly.h"
@@ -245,7 +246,9 @@ QColor Decoration::titleBarColor() const
             return title;
 
         // Dolphin's navigation toolbar uses the window surface color.
-        QColor color = c->palette().color(group == ColorGroup::Active ? QPalette::Active : QPalette::Inactive, QPalette::Window);
+        const auto paletteGroup = group == ColorGroup::Active ? QPalette::Active : QPalette::Inactive;
+        const auto palette = c->palette();
+        QColor color = tintSurface(palette.color(paletteGroup, QPalette::Window), palette.color(paletteGroup, QPalette::Highlight));
         color.setAlpha(title.alpha());
         return color;
     };
