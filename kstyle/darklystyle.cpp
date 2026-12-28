@@ -2959,9 +2959,6 @@ bool Style::eventFilterDockWidget(QDockWidget *dockWidget, QEvent *event)
 
                 painter.fillRect(rect, backgroundColor);
 
-                if (dockWidget->y() > 0)
-                    _helper->renderOutlineLine(&painter, QRectF(rect.left(), rect.top(), rect.width(), 1), palette, Qt::TopEdge);
-
                 // side shadow
                 if (StyleConfigData::dolphinSidebarOpacity() < (palette.color(QPalette::Window).alpha() / 255) * 100) {
                     /*painter.setBrush( Qt::NoBrush );
