@@ -251,6 +251,7 @@ frame, frame > border {
 
 list.boxed-list {
   background-color: transparent;
+  border-color: alpha(alpha(@theme_fg_color, 0.18), @DMT_CARD_ALPHA@);
 }
 
 list.boxed-list > row {
