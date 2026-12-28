@@ -268,3 +268,34 @@ list.boxed-list > row:selected {
   background-color: alpha(@theme_selected_bg_color_breeze, @DMT_SELECTION_ALPHA@);
   color: @DMT_SELECTION_FG@;
 }
+
+scrollbar {
+  background-color: @dmt_view_bg;
+  border-color: alpha(alpha(@theme_fg_color, 0.18), @DMT_WINDOW_ALPHA@);
+}
+
+scrollbar.overlay-indicator:not(.dragging):not(.hovering) {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+scrollbar > range > trough > slider {
+  background-color: alpha(@theme_fg_color, @DMT_SCROLL_THUMB_ALPHA@);
+  border-color: transparent;
+}
+
+scrollbar.overlay-indicator:not(.dragging):not(.hovering) > range > trough > slider {
+  background-color: alpha(alpha(@theme_fg_color, @DMT_SCROLL_THUMB_ALPHA@), 0.65);
+}
+
+scrollbar > range > trough > slider:hover {
+  background-color: alpha(mix(@theme_fg_color, @theme_selected_bg_color_breeze, 0.20), @DMT_SCROLL_THUMB_ALPHA@);
+}
+
+scrollbar > range > trough > slider:active {
+  background-color: alpha(@theme_selected_bg_color_breeze, @DMT_SCROLL_THUMB_ALPHA@);
+}
+
+scrollbar > range > trough > slider:disabled {
+  background-color: transparent;
+}
