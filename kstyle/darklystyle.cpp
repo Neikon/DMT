@@ -5426,9 +5426,11 @@ bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *pa
     // both punch transparent holes and fill at dolphinViewOpacity. The frame background
     // here would otherwise be a fully opaque strip between them — the visible line.
     // Match the surrounding areas: punch transparent and fill at the same opacity.
+    const bool dolphinTabWidget = widget && widget->inherits("DolphinTabWidget");
     if (_isDolphin && StyleConfigData::dolphinViewOpacity() < 100 && widget && _translucentWidgets.contains(widget->window())) {
         _helper->renderTransparentArea(painter, option->rect);
-        QColor backgroundColor = option->palette.color(QPalette::Window);
+        // The pane behind the view shares the view tone (Base), not Window.
+        QColor backgroundColor = option->palette.color(dolphinTabWidget ? QPalette::Base : QPalette::Window);
         backgroundColor.setAlphaF(effectiveOpacity(StyleConfigData::dolphinViewOpacity(), widget) / 100.0);
         // Replace at the view opacity, as renderWindowBackground does, so the
         // frame does not stack a second alpha layer over the window background.
@@ -5441,7 +5443,8 @@ bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *pa
 
     // define colors
     const auto &palette(option->palette);
-    const auto uncappedBackground(_helper->frameBackgroundColor(palette));
+    // Dolphin's pane shares the file view tone (Base) with the active tab.
+    const auto uncappedBackground(dolphinTabWidget ? palette.color(QPalette::Base) : _helper->frameBackgroundColor(palette));
     const auto background(capColorToWindowOpacity(uncappedBackground, widget));
     const bool replaceFill = background.alphaF() < uncappedBackground.alphaF();
 
@@ -7259,9 +7262,15 @@ bool Style::drawToolBarBackgroundControl(const QStyleOption *option, QPainter *p
         _toolsAreaManager->palette().color((widget->isActiveWindow() || _matchInactiveTitleBar) ? QPalette::Active : QPalette::Inactive, QPalette::Window));
 
     // changes toolbar background opacity
-
-    if (StyleConfigData::toolBarOpacity() < 100 && !_isOpaque) {
-        opacityBackground = _helper->transparentBarBgColor(opacityBackground, painter, rect, BarType::ToolBar, widget);
+    // Dolphin's horizontal toolbar shares the Window tone of Places and the
+    // tab strip, even at 100, where the tools-area header would otherwise
+    // show through. Non-stylable, floating and docked toolbars already
+    // returned above; the alpha still comes from toolBarOpacity.
+    const bool dolphinHorizontalToolbar = _isDolphin && (option->state & State_Horizontal);
+    if ((StyleConfigData::toolBarOpacity() < 100 && !_isOpaque)
+        || (dolphinHorizontalToolbar && StyleConfigData::toolBarOpacity() == 100)) {
+        opacityBackground = _helper->transparentBarBgColor(dolphinHorizontalToolbar ? palette.color(QPalette::Window) : opacityBackground,
+                                                           painter, rect, BarType::ToolBar, widget);
         painter->fillRect(rect, opacityBackground);
     }
 
@@ -8171,8 +8180,13 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
             return true;
 
         QColor panelColor;
-        if (_isDolphin && StyleConfigData::dolphinViewOpacity() < 100 && widget && _translucentWidgets.contains(widget->window())) {
-            panelColor = palette.color(QPalette::Window);
+        const auto *dolphinTabWidget = (widget && widget->parentWidget())
+            ? qobject_cast<const QTabWidget *>(widget->parentWidget()) : nullptr;
+        if (dolphinTabWidget && dolphinTabWidget->inherits("DolphinTabWidget")) {
+            // Dolphin's active tab shares the file view tone (Base, the
+            // KItemListContainer background role) at DolphinViewOpacity,
+            // even at 100, where the alpha is 1.
+            panelColor = palette.color(QPalette::Base);
             panelColor.setAlphaF(effectiveOpacity(StyleConfigData::dolphinViewOpacity(), widget) / 100.0);
         } else {
             panelColor = capColorToWindowOpacity(_helper->frameBackgroundColor(palette), widget);
