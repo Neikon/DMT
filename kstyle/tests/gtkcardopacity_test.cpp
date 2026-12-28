@@ -133,6 +133,7 @@ void GtkCardOpacityTest::testControlAlphasOnRefresh()
         QVERIFY(!css.contains(QStringLiteral("@DMT_")));
     }
     QVERIFY(readGtkCss(4).contains(QStringLiteral("alpha(@dmt_header_bg, 0.45)")));
+    QVERIFY(readGtkCss(4).contains(QStringLiteral("alpha(@theme_fg_color, 0.5125)")));
 }
 
 QTEST_MAIN(GtkCardOpacityTest)

@@ -58,6 +58,9 @@ QByteArray surfaceColors(const GtkSurfaceOpacity &opacity)
 QByteArray controlColors(QByteArray style, const GtkSurfaceOpacity &opacity)
 {
     style.replace("@DMT_BUTTON_ALPHA@", alpha(opacity.button));
+    // Leave the scroll thumb visible even when button fills are transparent.
+    const auto button = std::clamp(opacity.button, 0, 100) / 100.0;
+    style.replace("@DMT_SCROLL_THUMB_ALPHA@", QByteArray::number(0.35 + 0.65 * button));
     style.replace("@DMT_BUTTON_ACCENT_FG@", opacity.button < 50 ? "@theme_fg_color" : "@theme_selected_fg_color_breeze");
     style.replace("@DMT_INPUT_ALPHA@", alpha(opacity.input));
     style.replace("@DMT_TAB_ALPHA@", alpha(opacity.tab));
