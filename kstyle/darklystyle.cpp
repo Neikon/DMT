@@ -4964,36 +4964,31 @@ bool Style::drawFramePrimitive(const QStyleOption *option, QPainter *painter, co
         if (isQtQuickControl(option, widget) && option->styleObject->property("elementType").toString() == QStringLiteral("frame"))
             background = _helper->alphaColor(background, StyleConfigData::qtItemViewOpacity() / 100.0);
 
-        QRect tabSeam;
+        QPainterPath connectedFrame;
         if (scrollArea && scrollArea->inherits("KItemListContainer")) {
             for (const QWidget *parent = scrollArea->parentWidget(); parent; parent = parent->parentWidget()) {
                 const auto *tabs = qobject_cast<const QTabWidget *>(parent);
                 if (!tabs || !tabs->inherits("DolphinTabWidget"))
                     continue;
-                if (!dolphinConnectedOutlinePath(tabs).isEmpty()) {
-                    const auto *bar = tabs->tabBar();
-                    const QRect tab = bar->tabRect(bar->currentIndex());
-                    const int left = scrollArea->mapFrom(tabs, bar->pos() + tab.topLeft()).x() + 1;
-                    const int height = _helper->frameRect(rect).top() - rect.top() + 2;
-                    tabSeam = QRect(left, rect.top(), tab.width() - 2, height).intersected(rect);
-                }
+
+                connectedFrame = dolphinConnectedOutlinePath(tabs);
+                connectedFrame.translate(scrollArea->mapFrom(tabs, QPoint()));
                 break;
             }
         }
 
-        if (!tabSeam.isEmpty()) {
-            // The Connected outline owns this join. Fill the gap under the tab without the view's top stroke.
+        if (connectedFrame.isEmpty()) {
+            _helper->renderFrame(painter, rect, background, enabled, widget && widget->isWindow(), translucentView);
+        } else {
+            // The overlay strokes this path above the tab and the viewport.
             painter->save();
+            painter->setClipRect(rect, Qt::IntersectClip);
+            painter->setRenderHint(QPainter::Antialiasing);
             if (translucentView)
                 painter->setCompositionMode(QPainter::CompositionMode_Source);
-            painter->fillRect(tabSeam, background);
+            painter->fillPath(connectedFrame, background);
             painter->restore();
-            painter->save();
-            painter->setClipRegion(QRegion(rect) - tabSeam, Qt::IntersectClip);
         }
-        _helper->renderFrame(painter, rect, background, enabled, widget && widget->isWindow(), translucentView);
-        if (!tabSeam.isEmpty())
-            painter->restore();
 
         if (scrollArea)
             renderHeaderMargins(painter, scrollArea);
