@@ -5198,7 +5198,12 @@ bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *pa
         _helper->renderTransparentArea(painter, option->rect);
         QColor backgroundColor = option->palette.color(QPalette::Window);
         backgroundColor.setAlphaF(effectiveOpacity(StyleConfigData::dolphinViewOpacity(), widget) / 100.0);
+        // Replace at the view opacity, as renderWindowBackground does, so the
+        // frame does not stack a second alpha layer over the window background.
+        painter->save();
+        painter->setCompositionMode(QPainter::CompositionMode_Source);
         painter->fillRect(option->rect, backgroundColor);
+        painter->restore();
         return true;
     }
 
@@ -5212,6 +5217,11 @@ bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *pa
     // between the selected tab and the pane frame here, in the pane color,
     // covering the frame outline under the tab.
     if (StyleConfigData::tabBarConnectedStyle() && !isQtQuickControl) {
+        // DocumentModeTabs returns the full rect for the pane: there is no
+        // separate pane edge to bridge, and the geometry below would be
+        // invalid. Skip, as the tab shape does with its havePane check.
+        const QRect paneRect = tabWidgetTabPaneRect(tabOption, widget);
+        if (!paneRect.isNull() && paneRect != option->rect) {
         if (const auto *tabWidget = qobject_cast<const QTabWidget *>(widget)) {
             if (const auto *tabBar = tabWidget->tabBar()) {
                 const int index = tabBar->currentIndex();
@@ -5248,11 +5258,16 @@ bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *pa
                         painter->setRenderHint(QPainter::Antialiasing, false);
                         painter->setPen(Qt::NoPen);
                         painter->setBrush(background);
+                        // Same replace rule as the frame fill: a capped bridge
+                        // composited over the capped pane would darken the join.
+                        if (background.alphaF() < uncappedBackground.alphaF())
+                            painter->setCompositionMode(QPainter::CompositionMode_Source);
                         painter->drawRect(bridge);
                         painter->restore();
                     }
                 }
             }
+        }
         }
     }
 
@@ -5960,7 +5975,8 @@ bool Style::drawIndicatorTabClosePrimitive(const QStyleOption *option, QPainter 
     const bool enabled(state & State_Enabled);
     const bool active(state & State_Raised);
     const bool sunken(state & State_Sunken);
-    const bool selected((state & State_Selected) && StyleConfigData::tabUseHighlightColor() && !StyleConfigData::tabBarAltStyle() && !StyleConfigData::tabBarConnectedStyle());
+    const bool selected((state & State_Selected) && StyleConfigData::tabUseHighlightColor() && !StyleConfigData::tabBarAltStyle()
+                        && (!StyleConfigData::tabBarConnectedStyle() || isQtQuickControl(option, widget)));
 
     // decide icon mode and state
     QIcon::Mode iconMode;
@@ -7651,8 +7667,9 @@ bool Style::drawTabBarTabLabelControl(const QStyleOption *option, QPainter *pain
 
     if (tabOption) {
         // use the highlighted text color if selected tabs use the highlight color as background
+        // Connected only changes real (non-Qt Quick) tabs; Qt Quick keeps the previous path.
         const bool useHighlightedText((tabOption->state & State_Selected) && StyleConfigData::tabUseHighlightColor()
-            && !StyleConfigData::tabBarAltStyle() && !StyleConfigData::tabBarConnectedStyle()
+            && !StyleConfigData::tabBarAltStyle() && (!StyleConfigData::tabBarConnectedStyle() || isQtQuickControl(option, widget))
             && useAccentText(tabOption->palette, StyleConfigData::qtTabOpacity(), QPalette::Window, QPalette::WindowText));
 
         QStyleOptionTab highlightedTab;
@@ -7945,14 +7962,23 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
         }
 
         if (handled) {
+            // A capped (translucent) panel color must replace, not composite
+            // over the already-capped background below, or the tab darkens
+            // relative to the pane. Mirror renderTabWidgetFrame.
+            const bool replaceFill = panelColor.alphaF() < 1.0;
+            painter->save();
+            if (replaceFill)
+                painter->setCompositionMode(QPainter::CompositionMode_Source);
             _helper->renderTabBarTab(painter, fillRect, panelColor, connectedCorners);
+            painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
             _helper->renderSurfaceOutline(painter, fillRect, connectedCorners, _helper->frameRadius(PenWidth::NoPen, -1),
                                           _helper->alphaColor(palette.color(QPalette::WindowText), 0.17));
             // repaint the pane-side edge with the panel color to open the outline
-            painter->save();
             painter->setRenderHint(QPainter::Antialiasing, false);
             painter->setPen(Qt::NoPen);
             painter->setBrush(panelColor);
+            if (replaceFill)
+                painter->setCompositionMode(QPainter::CompositionMode_Source);
             painter->drawRect(seamRect);
             painter->restore();
             return true;

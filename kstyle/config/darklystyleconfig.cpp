@@ -362,6 +362,12 @@ void StyleConfig::defaults()
 {
     StyleConfigData::self()->setDefaults();
     load();
+    // load() reloads from disk, resurrecting a previously saved radio; the
+    // default tab style is Darkly (no tab-style flag set).
+    _defaultTabbar->setChecked(true);
+    _oldTabbar->setChecked(false);
+    _tabBarAltStyle->setChecked(false);
+    _tabBarConnectedStyle->setChecked(false);
     if (_veilEnabled->isEnabled())
         _veilEnabled->setChecked(true);
     if (_paletteMode->isEnabled())
@@ -676,6 +682,9 @@ void StyleConfig::load()
 
     _tabBarAltStyle->setChecked(StyleConfigData::tabBarAltStyle());
     _tabBarConnectedStyle->setChecked(StyleConfigData::tabBarConnectedStyle());
+    // Darkly is the no-flag state; show it when no flag is set, and clear it
+    // when one is (the tab radios have no QButtonGroup to do this for us).
+    _defaultTabbar->setChecked(!_oldTabbar->isChecked() && !_tabBarAltStyle->isChecked() && !_tabBarConnectedStyle->isChecked());
     _tabBGColor->setColor(StyleConfigData::tabBGColor());
     _cornerRadius->setValue(StyleConfigData::cornerRadius());
     _buttonCornerRadius->setValue(StyleConfigData::buttonCornerRadius());
