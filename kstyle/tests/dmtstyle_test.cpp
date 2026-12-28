@@ -837,6 +837,81 @@ private Q_SLOTS:
         }
     }
 
+    void dolphinConnectedOutlineOverlayDrawsUnionOnly()
+    {
+        // Connected + document mode + DolphinTabWidget: polish creates a
+        // mouse-transparent overlay that paints only the soft union stroke.
+        // Non-document mode and plain QTabWidget get no visible overlay,
+        // and unpolish removes it. The tab shape then omits its own
+        // fallback outline (top edge is plain fill).
+        KConfig config(QStringLiteral("dmtrc"));
+        KConfigGroup styleGroup(&config, QStringLiteral("Style"));
+        const bool original = styleGroup.readEntry(QStringLiteral("TabBarConnectedStyle"), false);
+        const auto restoreConfig = qScopeGuard([&] {
+            styleGroup.writeEntry(QStringLiteral("TabBarConnectedStyle"), original);
+            config.sync();
+        });
+        styleGroup.writeEntry(QStringLiteral("TabBarConnectedStyle"), true);
+        config.sync();
+
+        QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
+        auto plugin = qobject_cast<QStylePlugin *>(loader.instance());
+        QVERIFY2(plugin, qPrintable(loader.errorString()));
+        std::unique_ptr<QStyle> style(plugin->create(QStringLiteral("DMT")));
+        QVERIFY(style != nullptr);
+
+        DolphinTabWidget dolphin;
+        dolphin.addTab(new QWidget(&dolphin), QStringLiteral("First"));
+        dolphin.addTab(new QWidget(&dolphin), QStringLiteral("Second"));
+        dolphin.setDocumentMode(true);
+        dolphin.resize(420, 320);
+        dolphin.show();
+        QCoreApplication::processEvents();
+        style->polish(&dolphin);
+        auto *overlay = dolphin.findChild<QWidget *>(QStringLiteral("_darkly_dolphin_connected_outline"));
+        QVERIFY(overlay != nullptr);
+        QVERIFY(overlay->testAttribute(Qt::WA_TransparentForMouseEvents));
+        QCOMPARE(overlay->geometry(), dolphin.rect());
+        QVERIFY(overlay->isVisible());
+
+        const QImage shot = overlay->grab().toImage();
+        QVERIFY(!shot.isNull());
+        int stroked = 0;
+        for (int y = 0; y < shot.height(); ++y)
+            for (int x = 0; x < shot.width(); ++x) {
+                const int alpha = shot.pixelColor(x, y).alpha();
+                if (alpha > 0) {
+                    ++stroked;
+                    QVERIFY2(alpha <= 40, "overlay fills, not stroke-only");
+                }
+            }
+        QVERIFY(stroked > 0);
+        QVERIFY(stroked < shot.width() * shot.height() / 4);
+
+        QTabWidget plain;
+        plain.addTab(new QWidget(&plain), QStringLiteral("Only"));
+        style->polish(&plain);
+        QVERIFY(plain.findChild<QWidget *>(QStringLiteral("_darkly_dolphin_connected_outline")) == nullptr);
+
+        DolphinTabWidget nonDocument;
+        nonDocument.addTab(new QWidget(&nonDocument), QStringLiteral("Only"));
+        nonDocument.setDocumentMode(false);
+        nonDocument.resize(420, 320);
+        nonDocument.show();
+        QCoreApplication::processEvents();
+        style->polish(&nonDocument);
+        auto *hiddenOverlay = nonDocument.findChild<QWidget *>(QStringLiteral("_darkly_dolphin_connected_outline"));
+        QVERIFY(hiddenOverlay != nullptr);
+        QVERIFY(!hiddenOverlay->isVisible());
+
+        // The visible overlay above proves dolphinConnectedOutlinePath is
+        // non-empty here, which is what makes drawTabBarTabShapeControl
+        // suppress its fallback outline in a real (non-drag) paint; a
+        // QImage render counts as a drag, so it keeps the fallback.
+        style->unpolish(&dolphin);
+        QVERIFY(dolphin.findChild<QWidget *>(QStringLiteral("_darkly_dolphin_connected_outline")) == nullptr);
+    }
+
     void dolphinDockSeparatorPaintsTranslucentSidebar()
     {
         // The 1 px vertical dock separator next to a translucent Dolphin

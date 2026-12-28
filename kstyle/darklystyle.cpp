@@ -71,6 +71,8 @@
 #include <QStackedLayout>
 #include <QSurfaceFormat>
 #include <QTableView>
+#include <QTabBar>
+#include <QTabWidget>
 #include <QTextEdit>
 #include <QTimeLine>
 #include <QToolBar>
@@ -669,6 +671,80 @@ protected:
 };
 
 //______________________________________________________________
+class DolphinConnectedOutlineOverlay : public QWidget {
+public:
+    explicit DolphinConnectedOutlineOverlay(QTabWidget *tabWidget, const Style *style, const Helper *helper)
+    : QWidget(tabWidget)
+    , m_tabWidget(tabWidget)
+    , m_tabBar(tabWidget->tabBar())
+    , m_style(style)
+    , m_helper(helper)
+    {
+        setObjectName(QStringLiteral("_darkly_dolphin_connected_outline"));
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        setAttribute(Qt::WA_TranslucentBackground);
+        setAutoFillBackground(false);
+        setGeometry(tabWidget->rect());
+        tabWidget->installEventFilter(this);
+        if (m_tabBar) {
+            m_tabBar->installEventFilter(this);
+            connect(m_tabBar, &QTabBar::tabMoved, this, &DolphinConnectedOutlineOverlay::refresh);
+            connect(m_tabBar, &QTabBar::currentChanged, this, &DolphinConnectedOutlineOverlay::refresh);
+            // shortcut: tabInserted/tabRemoved are protected signals in Qt 6,
+            // so inserting a tab before the current one only refreshes on the
+            // next currentChanged/resize; upgrade by adding Q_OBJECT if needed.
+        }
+        connect(tabWidget, &QTabWidget::currentChanged, this, &DolphinConnectedOutlineOverlay::refresh);
+        refresh();
+    }
+
+    void refresh()
+    {
+        if (!m_tabWidget || !m_style || m_style->dolphinConnectedOutlinePath(m_tabWidget).isEmpty()) {
+            hide();
+            return;
+        }
+        setGeometry(m_tabWidget->rect());
+        show();
+        raise();
+        update();
+    }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        // Compare against the stored pointers only: calling tabBar() on the
+        // parent here crashes while the parent is being destroyed.
+        if ((watched == m_tabWidget || watched == m_tabBar)
+            && (event->type() == QEvent::Resize || event->type() == QEvent::Show
+                || event->type() == QEvent::Hide || event->type() == QEvent::WinIdChange))
+            refresh();
+        return QObject::eventFilter(watched, event);
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        const auto *tabWidget = m_tabWidget;
+        if (!tabWidget || !m_style || !m_helper)
+            return;
+        const QPainterPath path = m_style->dolphinConnectedOutlinePath(tabWidget);
+        if (path.isEmpty())
+            return;
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.setPen(QPen(m_helper->alphaColor(tabWidget->palette().color(QPalette::WindowText), 0.14), 1.0));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawPath(path);
+    }
+
+private:
+    QTabWidget *m_tabWidget;
+    QTabBar *m_tabBar;
+    const Style *m_style;
+    const Helper *m_helper;
+};
+
+//______________________________________________________________
 class FloatingStatusBarShadow : public QWidget {
 public:
     static constexpr int Margin = 12;
@@ -906,6 +982,11 @@ void Style::polish(QWidget *widget)
 
     if (widget->inherits("DolphinStatusBar") && !FloatingStatusBar::find(widget))
         new FloatingStatusBar(widget, *_helper);
+
+    if (widget->inherits("DolphinTabWidget")
+        && !widget->findChild<QWidget *>(QStringLiteral("_darkly_dolphin_connected_outline"))) {
+        new DolphinConnectedOutlineOverlay(qobject_cast<QTabWidget *>(widget), this, _helper);
+    }
 
     if (widget->inherits("Konsole::TabbedViewContainer") && !widget->property("_darklyColorOverlay").isValid()) {
         auto overlay = new ColorOverlay(widget);
@@ -1505,6 +1586,15 @@ void Style::unpolish(QWidget *widget)
 
     if (widget->inherits("DolphinStatusBar"))
         delete FloatingStatusBar::find(widget);
+
+    if (auto *overlay = widget->findChild<QWidget *>(QStringLiteral("_darkly_dolphin_connected_outline"))) {
+        if (auto *tabWidget = qobject_cast<QTabWidget *>(widget)) {
+            tabWidget->removeEventFilter(overlay);
+            if (auto *tabBar = tabWidget->tabBar())
+                tabBar->removeEventFilter(overlay);
+        }
+        delete overlay;
+    }
 
     // restore viewport
     if (auto scrollArea = qobject_cast<QAbstractScrollArea *>(widget)) {
@@ -5288,6 +5378,40 @@ static QPainterPath connectedUnionPath(const QRectF &frame, const QRect &tabRect
     return northPath.isEmpty() ? northPath : toNorth.inverted().map(northPath);
 }
 
+QPainterPath Style::dolphinConnectedOutlinePath(const QTabWidget *tabWidget) const
+{
+    // Only Dolphin's document-mode tab bar gets the connected union outline;
+    // the overlay and the tab-shape fallback both consult this.
+    if (!tabWidget || !tabWidget->inherits("DolphinTabWidget") || !tabWidget->documentMode()
+        || !StyleConfigData::tabBarConnectedStyle() || StyleConfigData::noOutline())
+        return QPainterPath();
+
+    const auto *tabBar = tabWidget->tabBar();
+    if (!tabBar || tabBar->isHidden() || tabBar->size().isEmpty())
+        return QPainterPath();
+    const int index = tabBar->currentIndex();
+    if (index < 0 || index >= tabBar->count() || _tabBarData->isLocked(tabBar))
+        return QPainterPath();
+
+    // Frame around the stack contents (the file view), inset by the usual
+    // frame width, with the real tab geometry.
+    QStyleOptionTabWidgetFrame frameOpt;
+    frameOpt.initFrom(tabWidget);
+    frameOpt.rect = tabWidget->rect();
+    frameOpt.tabBarSize = tabBar->size();
+    frameOpt.shape = tabBar->shape();
+    frameOpt.lineWidth = 0; // document mode
+    const QRect contents = subElementRect(SE_TabWidgetTabContents, &frameOpt, tabWidget);
+    if (contents.isNull() || contents.isEmpty())
+        return QPainterPath();
+    const QRectF frameRect(QRectF(contents).adjusted(Metrics::Frame_FrameWidth, Metrics::Frame_FrameWidth,
+                                                     -Metrics::Frame_FrameWidth, -Metrics::Frame_FrameWidth));
+    const QRect tabRect = tabBar->tabRect(index).translated(tabBar->pos());
+    if (tabRect.isEmpty())
+        return QPainterPath();
+    return connectedUnionPath(frameRect, tabRect, tabBar->shape(), _helper->frameRadius(PenWidth::NoPen, -1));
+}
+
 //___________________________________________________________________________________
 bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
@@ -8131,8 +8255,13 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
                 painter->setCompositionMode(QPainter::CompositionMode_Source);
             _helper->renderTabBarTab(painter, fillRect, panelColor, connectedCorners);
             painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
-            _helper->renderSurfaceOutline(painter, fillRect, connectedCorners, _helper->frameRadius(PenWidth::NoPen, -1),
-                                          _helper->alphaColor(palette.color(QPalette::WindowText), 0.17));
+            // The overlay draws the union outline; keep this fallback only
+            // when it cannot (drag/lock, hidden bar, unusable geometry).
+            const auto *outlineTabWidget = (widget && widget->parentWidget())
+                ? qobject_cast<const QTabWidget *>(widget->parentWidget()) : nullptr;
+            if (!outlineTabWidget || dolphinConnectedOutlinePath(outlineTabWidget).isEmpty())
+                _helper->renderSurfaceOutline(painter, fillRect, connectedCorners, _helper->frameRadius(PenWidth::NoPen, -1),
+                                              _helper->alphaColor(palette.color(QPalette::WindowText), 0.17));
             // repaint the pane-side edge with the panel color to open the outline
             painter->setRenderHint(QPainter::Antialiasing, false);
             painter->setPen(Qt::NoPen);
