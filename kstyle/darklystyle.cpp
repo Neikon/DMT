@@ -6190,6 +6190,11 @@ bool Style::drawIndicatorDockWidgetResizeHandlePrimitive(const QStyleOption *opt
     if (!mainWindow || !_isDolphin || StyleConfigData::dolphinSidebarOpacity() >= 100 || option->rect.width() != 1)
         return false;
 
+    // A single handle can span several stacked docks, so repaint the
+    // intersection with each adjacent dock instead of requiring the whole
+    // handle to fit inside one dock. The 1 px slack tolerates the union
+    // pixel between stacked docks.
+    QVector<QPair<QRect, QColor>> segments;
     for (QDockWidget *dock : mainWindow->findChildren<QDockWidget *>()) {
         if (!dock->isVisible() || dock->isFloating() || !dock->inherits("DolphinDockWidget"))
             continue;
@@ -6202,20 +6207,32 @@ bool Style::drawIndicatorDockWidgetResizeHandlePrimitive(const QStyleOption *opt
         const QRect dockRect = dock->geometry();
         const bool adjacent = (area == Qt::LeftDockWidgetArea && option->rect.left() == dockRect.right() + 1)
             || (area == Qt::RightDockWidgetArea && option->rect.right() == dockRect.left() - 1);
-        if (!adjacent || option->rect.top() < dockRect.top() - 1 || option->rect.bottom() > dockRect.bottom() + 1)
+        if (!adjacent)
+            continue;
+
+        const int top = qMax(option->rect.top(), dockRect.top() - 1);
+        const int bottom = qMin(option->rect.bottom(), dockRect.bottom() + 1);
+        if (top > bottom)
             continue;
 
         // Same color/alpha as eventFilterDockWidget: replace the opaque
         // parent pixel with the sidebar's translucent Window color.
         QColor color = dock->palette().color(QPalette::Window);
         color.setAlphaF(effectiveOpacity(StyleConfigData::dolphinSidebarOpacity(), dock) / 100.0);
-        painter->save();
-        painter->setCompositionMode(QPainter::CompositionMode_Source);
-        painter->fillRect(option->rect, color);
-        painter->restore();
-        return true;
+        segments.append({QRect(option->rect.left(), top, 1, bottom - top + 1), color});
     }
-    return false;
+    if (segments.isEmpty())
+        return false;
+
+    // Paint the usual parent separator first, once, so segments that do
+    // not belong to these docks keep the habitual behavior.
+    ParentStyleClass::drawPrimitive(PE_IndicatorDockWidgetResizeHandle, option, painter, widget);
+    painter->save();
+    painter->setCompositionMode(QPainter::CompositionMode_Source);
+    for (const auto &segment : segments)
+        painter->fillRect(segment.first, segment.second);
+    painter->restore();
+    return true;
 }
 
 //___________________________________________________________________________________

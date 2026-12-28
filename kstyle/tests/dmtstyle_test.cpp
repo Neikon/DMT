@@ -804,7 +804,9 @@ private Q_SLOTS:
     {
         // The 1 px vertical dock separator next to a translucent Dolphin
         // sidebar must be repainted with the sidebar's Window color at
-        // DolphinSidebarOpacity, not left as an opaque parent pixel.
+        // DolphinSidebarOpacity, not left as an opaque parent pixel. The
+        // handle spans stacked docks, so each dock's Y segment is painted
+        // with that dock's own color.
         KConfig config(QStringLiteral("dmtrc"));
         KConfigGroup styleGroup(&config, QStringLiteral("Style"));
         const int originalOpacity = styleGroup.readEntry(QStringLiteral("DolphinSidebarOpacity"), 100);
@@ -829,40 +831,59 @@ private Q_SLOTS:
 
         QMainWindow mainWindow;
         mainWindow.setCentralWidget(new QWidget(&mainWindow));
-        DolphinDockWidget dock(QStringLiteral("Lugares"), &mainWindow);
-        dock.setWidget(new QWidget(&dock));
-        QPalette dockPalette = dock.palette();
-        dockPalette.setColor(QPalette::Window, QColor("#1c2733"));
-        dock.setPalette(dockPalette);
-        mainWindow.addDockWidget(Qt::LeftDockWidgetArea, &dock);
+        // Two stacked sidebar docks share one vertical handle spanning the
+        // combined height, as in real Dolphin with Lugares and Carpetas.
+        DolphinDockWidget places(QStringLiteral("Lugares"), &mainWindow);
+        places.setWidget(new QWidget(&places));
+        QPalette placesPalette = places.palette();
+        placesPalette.setColor(QPalette::Window, QColor("#1c2733"));
+        places.setPalette(placesPalette);
+        DolphinDockWidget folders(QStringLiteral("Carpetas"), &mainWindow);
+        folders.setWidget(new QWidget(&folders));
+        QPalette foldersPalette = folders.palette();
+        foldersPalette.setColor(QPalette::Window, QColor("#3d5a73"));
+        folders.setPalette(foldersPalette);
+        mainWindow.addDockWidget(Qt::LeftDockWidgetArea, &places);
+        mainWindow.splitDockWidget(&places, &folders, Qt::Vertical);
         // Polish before show so the window registers as translucent.
         style->polish(&mainWindow);
         mainWindow.resize(600, 400);
         mainWindow.show();
         QCoreApplication::processEvents();
-        QVERIFY(dock.isVisible());
-        QVERIFY(dock.geometry().width() > 0);
+        QVERIFY(places.isVisible() && folders.isVisible());
+        QVERIFY(places.geometry().width() > 0 && folders.geometry().width() > 0);
+        QVERIFY(places.geometry().right() == folders.geometry().right());
+        QVERIFY(places.geometry().top() != folders.geometry().top());
 
-        const QRect separator(dock.geometry().right() + 1, dock.geometry().top(), 1, dock.geometry().height());
+        const int separatorX = places.geometry().right() + 1;
+        const int top = qMin(places.geometry().top(), folders.geometry().top());
+        const int bottom = qMax(places.geometry().bottom(), folders.geometry().bottom());
+        const QRect separator(separatorX, top, 1, bottom - top + 1);
+        // The shared handle is taller than either dock alone.
+        QVERIFY(separator.height() > places.geometry().height());
+        QVERIFY(separator.height() > folders.geometry().height());
         QImage image(mainWindow.size(), QImage::Format_ARGB32_Premultiplied);
         image.fill(Qt::transparent);
         QStyleOption option;
         option.initFrom(&mainWindow);
         option.rect = separator;
         option.state = QStyle::State_Enabled | QStyle::State_Active;
-        option.palette = dock.palette();
+        option.palette = places.palette();
         QPainter painter(&image);
         style->drawPrimitive(QStyle::PE_IndicatorDockWidgetResizeHandle, &option, &painter, &mainWindow);
         painter.end();
 
-        const QColor pixel = image.pixelColor(separator.left(), separator.top() + 10);
-        QVERIFY2(pixel.alpha() > 120 && pixel.alpha() < 135,
-                 qPrintable(QStringLiteral("separator alpha %1, expected ~127").arg(pixel.alpha())));
-        // Premultiplied storage may round each channel by up to 2.
-        const QColor expected("#1c2733");
-        QVERIFY2(qAbs(pixel.red() - expected.red()) <= 2 && qAbs(pixel.green() - expected.green()) <= 2
-                     && qAbs(pixel.blue() - expected.blue()) <= 2,
-                 qPrintable(QStringLiteral("separator color %1, expected %2").arg(pixel.name(), expected.name())));
+        const auto checkSegment = [&](int y, const QColor &expected) {
+            const QColor pixel = image.pixelColor(separator.left(), y);
+            // Premultiplied storage may round each channel by up to 2.
+            return pixel.alpha() > 120 && pixel.alpha() < 135
+                && qAbs(pixel.red() - expected.red()) <= 2 && qAbs(pixel.green() - expected.green()) <= 2
+                && qAbs(pixel.blue() - expected.blue()) <= 2;
+        };
+        QVERIFY2(checkSegment(places.geometry().top() + 10, QColor("#1c2733")),
+                 qPrintable(QStringLiteral("Lugares segment not repainted with translucent sidebar color")));
+        QVERIFY2(checkSegment(folders.geometry().top() + 10, QColor("#3d5a73")),
+                 qPrintable(QStringLiteral("Carpetas segment not repainted with translucent sidebar color")));
     }
 
 };
