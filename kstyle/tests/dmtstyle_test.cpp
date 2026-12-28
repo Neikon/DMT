@@ -737,8 +737,14 @@ private Q_SLOTS:
                     }
                     return false;
                 };
-                QVERIFY2(outlineNear(tabRect.left() - 1, tabRect.left() + 12),
+                // Left shoulder is the mirror of the right one: the arc
+                // stays west of the flank, so the trace two rows above the
+                // frame top appears at or west of the flank, never east of
+                // it inside the tab.
+                QVERIFY2(outlineNear(tabRect.left() - 12, tabRect.left() + 1),
                          "left shoulder does not reach the frame top edge");
+                QVERIFY2(image.pixelColor(tabRect.left() + 10, frameTop - 2) == interior,
+                         "left shoulder arc intrudes into the tab interior");
                 QVERIFY2(outlineNear(tabRect.right() - 1, tabRect.right() + 12),
                          "right shoulder does not reach the frame top edge");
             }

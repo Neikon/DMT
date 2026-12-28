@@ -5210,8 +5210,8 @@ static QPainterPath connectedUnionPathNorth(const QRectF &frame, const QRectF &t
     } else {
         path.moveTo(frame.left() + rf, frame.top());
         if (rsL > 0) {
-            path.lineTo(tabLeft + rsL, frame.top());
-            path.arcTo(QRectF(tabLeft, frame.top() - 2 * rsL, 2 * rsL, 2 * rsL), 270, -90);
+            path.lineTo(tabLeft - rsL, frame.top());
+            path.arcTo(QRectF(tabLeft - 2 * rsL, frame.top() - 2 * rsL, 2 * rsL, 2 * rsL), 270, 90);
         } else {
             path.lineTo(tabLeft, frame.top());
         }
