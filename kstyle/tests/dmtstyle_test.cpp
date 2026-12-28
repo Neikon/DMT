@@ -15,6 +15,7 @@
 #include <QStyleOptionButton>
 #include <QStyleOptionComboBox>
 #include <QStyleOptionFrame>
+#include <QStyleOptionTab>
 #include <QStyleOptionToolButton>
 #include <QStyleOptionViewItem>
 #include <QStylePlugin>
@@ -586,6 +587,57 @@ private Q_SLOTS:
             painter.end();
             QCOMPARE(image.pixelColor(60, 40).alpha(), 64);
         }
+    }
+
+    void connectedTabShapePaintsOnlySelectedTabWithOpenSeam()
+    {
+        // Connected: inactive tabs paint nothing (text only, label control),
+        // the selected tab fills with the panel color and its pane-side
+        // (bottom, for north) edge is repainted in that color, opening the
+        // outline toward the pane instead of drawing a seam line.
+        KConfig config(QStringLiteral("dmtrc"));
+        KConfigGroup styleGroup(&config, QStringLiteral("Style"));
+        const bool original = styleGroup.readEntry(QStringLiteral("TabBarConnectedStyle"), false);
+        const auto restoreConfig = qScopeGuard([&] {
+            styleGroup.writeEntry(QStringLiteral("TabBarConnectedStyle"), original);
+            config.sync();
+        });
+        styleGroup.writeEntry(QStringLiteral("TabBarConnectedStyle"), true);
+        config.sync();
+
+        QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
+        auto plugin = qobject_cast<QStylePlugin *>(loader.instance());
+        QVERIFY2(plugin, qPrintable(loader.errorString()));
+        std::unique_ptr<QStyle> style(plugin->create(QStringLiteral("DMT")));
+        QVERIFY(style != nullptr);
+
+        const auto renderTab = [&](QStyle::State state) {
+            QStyleOptionTab tab;
+            tab.rect = QRect(0, 0, 120, 28);
+            tab.shape = QTabBar::RoundedNorth;
+            tab.position = QStyleOptionTab::OnlyOneTab;
+            tab.state = state | QStyle::State_Enabled | QStyle::State_Active;
+            tab.palette.setColor(QPalette::Window, QColor("#1c2733"));
+            tab.palette.setColor(QPalette::Base, QColor("#2a3a4d"));
+            tab.palette.setColor(QPalette::WindowText, QColor("#eef0fa"));
+            QImage image(tab.rect.size(), QImage::Format_ARGB32_Premultiplied);
+            image.fill(Qt::transparent);
+            QPainter painter(&image);
+            style->drawControl(QStyle::CE_TabBarTabShape, &tab, &painter);
+            painter.end();
+            return image;
+        };
+
+        const QImage inactive = renderTab(QStyle::State_None);
+        QCOMPARE(inactive.pixelColor(60, 14).alpha(), 0);
+        QCOMPARE(inactive.pixelColor(60, 1).alpha(), 0);
+
+        const QImage selected = renderTab(QStyle::State_Selected);
+        QVERIFY(selected.pixelColor(60, 14).alpha() > 200);
+        // Bottom (pane-side) edge: same color as the fill, no outline seam.
+        QCOMPARE(selected.pixelColor(60, 27), selected.pixelColor(60, 14));
+        // Top edge keeps the outline.
+        QVERIFY(selected.pixelColor(60, 1) != selected.pixelColor(60, 14));
     }
 
 };

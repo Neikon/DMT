@@ -5208,6 +5208,54 @@ bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *pa
     const auto background(capColorToWindowOpacity(uncappedBackground, widget));
     _helper->renderTabWidgetFrame(painter, option->rect, background, AllCorners, background.alphaF() < uncappedBackground.alphaF());
 
+    // Connected: the tab bar is clipped to its own rect, so bridge the gap
+    // between the selected tab and the pane frame here, in the pane color,
+    // covering the frame outline under the tab.
+    if (StyleConfigData::tabBarConnectedStyle() && !isQtQuickControl) {
+        if (const auto *tabWidget = qobject_cast<const QTabWidget *>(widget)) {
+            if (const auto *tabBar = tabWidget->tabBar()) {
+                const int index = tabBar->currentIndex();
+                if (index >= 0 && index < tabBar->count()) {
+                    const QRect tabRect = tabBar->tabRect(index).translated(tabBar->pos());
+                    const int edge = Metrics::Frame_FrameWidth;
+                    QRect bridge;
+                    switch (tabOption->shape) {
+                    case QTabBar::RoundedNorth:
+                    case QTabBar::TriangularNorth:
+                        bridge = QRect(tabRect.left() + 1, tabRect.bottom() + 1, tabRect.width() - 2,
+                                       option->rect.top() + edge - tabRect.bottom());
+                        break;
+                    case QTabBar::RoundedSouth:
+                    case QTabBar::TriangularSouth:
+                        bridge = QRect(tabRect.left() + 1, option->rect.bottom() - edge, tabRect.width() - 2,
+                                       tabRect.top() - option->rect.bottom() + 2 * edge);
+                        break;
+                    case QTabBar::RoundedWest:
+                    case QTabBar::TriangularWest:
+                        bridge = QRect(option->rect.left() + edge, tabRect.top() + 1,
+                                       tabRect.left() - option->rect.left() - edge + 1, tabRect.height() - 2);
+                        break;
+                    case QTabBar::RoundedEast:
+                    case QTabBar::TriangularEast:
+                        bridge = QRect(option->rect.right() - edge, tabRect.top() + 1,
+                                       tabRect.right() - option->rect.right() + 2 * edge, tabRect.height() - 2);
+                        break;
+                    default:
+                        break;
+                    }
+                    if (!bridge.isNull() && bridge.width() > 0 && bridge.height() > 0) {
+                        painter->save();
+                        painter->setRenderHint(QPainter::Antialiasing, false);
+                        painter->setPen(Qt::NoPen);
+                        painter->setBrush(background);
+                        painter->drawRect(bridge);
+                        painter->restore();
+                    }
+                }
+            }
+        }
+    }
+
     return true;
 }
 
@@ -5912,7 +5960,7 @@ bool Style::drawIndicatorTabClosePrimitive(const QStyleOption *option, QPainter 
     const bool enabled(state & State_Enabled);
     const bool active(state & State_Raised);
     const bool sunken(state & State_Sunken);
-    const bool selected((state & State_Selected) && StyleConfigData::tabUseHighlightColor() && !StyleConfigData::tabBarAltStyle());
+    const bool selected((state & State_Selected) && StyleConfigData::tabUseHighlightColor() && !StyleConfigData::tabBarAltStyle() && !StyleConfigData::tabBarConnectedStyle());
 
     // decide icon mode and state
     QIcon::Mode iconMode;
@@ -7604,7 +7652,7 @@ bool Style::drawTabBarTabLabelControl(const QStyleOption *option, QPainter *pain
     if (tabOption) {
         // use the highlighted text color if selected tabs use the highlight color as background
         const bool useHighlightedText((tabOption->state & State_Selected) && StyleConfigData::tabUseHighlightColor()
-            && !StyleConfigData::tabBarAltStyle()
+            && !StyleConfigData::tabBarAltStyle() && !StyleConfigData::tabBarConnectedStyle()
             && useAccentText(tabOption->palette, StyleConfigData::qtTabOpacity(), QPalette::Window, QPalette::WindowText));
 
         QStyleOptionTab highlightedTab;
@@ -7824,6 +7872,92 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
     // overlap
     // for QtQuickControls, ovelap is already accounted of in the option. Unlike in the qwidget case
     const int overlap(isQtQuickControl ? 0 : Metrics::TabBar_TabOverlap);
+
+    // Connected: only the selected tab is painted, with the panel color and an
+    // outline open toward the pane. Inactive tabs are text only (label control).
+    // Qt Quick keeps the previous path: its pane is not a QTabWidget frame.
+    if (StyleConfigData::tabBarConnectedStyle() && !isQtQuickControl) {
+        if (!selected)
+            return true;
+
+        QColor panelColor;
+        if (_isDolphin && StyleConfigData::dolphinViewOpacity() < 100 && widget && _translucentWidgets.contains(widget->window())) {
+            panelColor = palette.color(QPalette::Window);
+            panelColor.setAlphaF(effectiveOpacity(StyleConfigData::dolphinViewOpacity(), widget) / 100.0);
+        } else {
+            panelColor = capColorToWindowOpacity(_helper->frameBackgroundColor(palette), widget);
+        }
+
+        // Reach the pane's frame edge so the fill covers it under the tab.
+        // Without a QTabWidget parent (standalone bar) keep the 1px overlap.
+        QRect paneRect;
+        bool havePane = false;
+        if (const auto *tabWidget = (widget && widget->parentWidget()) ? qobject_cast<const QTabWidget *>(widget->parentWidget()) : nullptr) {
+            QStyleOptionTabWidgetFrame frameOpt;
+            frameOpt.rect = tabWidget->rect();
+            frameOpt.tabBarSize = widget->size();
+            frameOpt.shape = tabOption->shape;
+            frameOpt.lineWidth = tabWidget->documentMode() ? 0 : 1;
+            paneRect = tabWidgetTabPaneRect(&frameOpt, tabWidget);
+            havePane = !paneRect.isNull() && paneRect != tabWidget->rect();
+        }
+
+        Corners connectedCorners;
+        QRect fillRect(rect);
+        QRect seamRect;
+        bool handled = true;
+        switch (tabOption->shape) {
+        case QTabBar::RoundedNorth:
+        case QTabBar::TriangularNorth:
+            connectedCorners = CornersTop;
+            fillRect.adjust(1, 1, -1, 1);
+            if (havePane)
+                fillRect.setBottom(paneRect.top() - widget->pos().y());
+            seamRect = QRect(fillRect.left(), fillRect.bottom() - 1, fillRect.width(), 2);
+            break;
+        case QTabBar::RoundedSouth:
+        case QTabBar::TriangularSouth:
+            connectedCorners = CornersBottom;
+            fillRect.adjust(1, -1, -1, -1);
+            if (havePane)
+                fillRect.setTop(paneRect.bottom() - widget->pos().y());
+            seamRect = QRect(fillRect.left(), fillRect.top(), fillRect.width(), 2);
+            break;
+        case QTabBar::RoundedWest:
+        case QTabBar::TriangularWest:
+            connectedCorners = CornersLeft;
+            fillRect.adjust(1, 1, 1, -1);
+            if (havePane)
+                fillRect.setRight(paneRect.left() - widget->pos().x());
+            seamRect = QRect(fillRect.right() - 1, fillRect.top(), 2, fillRect.height());
+            break;
+        case QTabBar::RoundedEast:
+        case QTabBar::TriangularEast:
+            connectedCorners = CornersRight;
+            fillRect.adjust(-1, 1, -1, -1);
+            if (havePane)
+                fillRect.setLeft(paneRect.right() - widget->pos().x());
+            seamRect = QRect(fillRect.left(), fillRect.top(), 2, fillRect.height());
+            break;
+        default:
+            handled = false;
+            break;
+        }
+
+        if (handled) {
+            _helper->renderTabBarTab(painter, fillRect, panelColor, connectedCorners);
+            _helper->renderSurfaceOutline(painter, fillRect, connectedCorners, _helper->frameRadius(PenWidth::NoPen, -1),
+                                          _helper->alphaColor(palette.color(QPalette::WindowText), 0.17));
+            // repaint the pane-side edge with the panel color to open the outline
+            painter->save();
+            painter->setRenderHint(QPainter::Antialiasing, false);
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(panelColor);
+            painter->drawRect(seamRect);
+            painter->restore();
+            return true;
+        }
+    }
 
     // define if tab is fixed or mutable
     bool documentMode = tabOption->documentMode;

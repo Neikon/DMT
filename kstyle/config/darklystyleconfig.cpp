@@ -173,6 +173,7 @@ StyleConfig::StyleConfig(QWidget *parent)
     connect(_tabBGColor, &KColorButton::changed, this, &StyleConfig::updateChanged);
 
     connect(_tabBarAltStyle, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
+    connect(_tabBarConnectedStyle, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_cornerRadius, SIGNAL(valueChanged(int)), SLOT(updateChanged()));
     connect(_buttonCornerRadius, SIGNAL(valueChanged(int)), SLOT(updateChanged()));
     connect(_tabUseHighlightColor, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
@@ -236,6 +237,7 @@ void StyleConfig::save()
     StyleConfigData::setAdjustToDarkThemes(_adjustToDarkThemes->isChecked());
     StyleConfigData::setTabBGColor(_tabBGColor->color());
     StyleConfigData::setTabBarAltStyle(_tabBarAltStyle->isChecked());
+    StyleConfigData::setTabBarConnectedStyle(_tabBarConnectedStyle->isChecked());
     StyleConfigData::setCornerRadius(_cornerRadius->value());
     StyleConfigData::setButtonCornerRadius(_buttonCornerRadius->value());
     StyleConfigData::setTabUseHighlightColor(_tabUseHighlightColor->isChecked());
@@ -479,6 +481,8 @@ void StyleConfig::updateChanged()
         modified = true;
     else if (_tabBarAltStyle->isChecked() != StyleConfigData::tabBarAltStyle())
         modified = true;
+    else if (_tabBarConnectedStyle->isChecked() != StyleConfigData::tabBarConnectedStyle())
+        modified = true;
     else if (_cornerRadius->value() != StyleConfigData::cornerRadius())
         modified = true;
     else if (_buttonCornerRadius->value() != StyleConfigData::buttonCornerRadius())
@@ -671,6 +675,7 @@ void StyleConfig::load()
     _oldTabbar->setChecked(StyleConfigData::oldTabbar());
 
     _tabBarAltStyle->setChecked(StyleConfigData::tabBarAltStyle());
+    _tabBarConnectedStyle->setChecked(StyleConfigData::tabBarConnectedStyle());
     _tabBGColor->setColor(StyleConfigData::tabBGColor());
     _cornerRadius->setValue(StyleConfigData::cornerRadius());
     _buttonCornerRadius->setValue(StyleConfigData::buttonCornerRadius());
