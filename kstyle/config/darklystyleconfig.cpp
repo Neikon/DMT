@@ -173,6 +173,7 @@ StyleConfig::StyleConfig(QWidget *parent)
     connect(_tabBGColor, &KColorButton::changed, this, &StyleConfig::updateChanged);
 
     connect(_tabBarAltStyle, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
+    connect(_tabBarConnectedStyle, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_cornerRadius, SIGNAL(valueChanged(int)), SLOT(updateChanged()));
     connect(_buttonCornerRadius, SIGNAL(valueChanged(int)), SLOT(updateChanged()));
     connect(_tabUseHighlightColor, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
@@ -236,6 +237,7 @@ void StyleConfig::save()
     StyleConfigData::setAdjustToDarkThemes(_adjustToDarkThemes->isChecked());
     StyleConfigData::setTabBGColor(_tabBGColor->color());
     StyleConfigData::setTabBarAltStyle(_tabBarAltStyle->isChecked());
+    StyleConfigData::setTabBarConnectedStyle(_tabBarConnectedStyle->isChecked());
     StyleConfigData::setCornerRadius(_cornerRadius->value());
     StyleConfigData::setButtonCornerRadius(_buttonCornerRadius->value());
     StyleConfigData::setTabUseHighlightColor(_tabUseHighlightColor->isChecked());
@@ -360,6 +362,12 @@ void StyleConfig::defaults()
 {
     StyleConfigData::self()->setDefaults();
     load();
+    // load() reloads from disk, resurrecting a previously saved radio; the
+    // default tab style is Darkly (no tab-style flag set).
+    _defaultTabbar->setChecked(true);
+    _oldTabbar->setChecked(false);
+    _tabBarAltStyle->setChecked(false);
+    _tabBarConnectedStyle->setChecked(false);
     if (_veilEnabled->isEnabled())
         _veilEnabled->setChecked(true);
     if (_paletteMode->isEnabled())
@@ -478,6 +486,8 @@ void StyleConfig::updateChanged()
     else if (_adjustToDarkThemes->isChecked() != StyleConfigData::adjustToDarkThemes())
         modified = true;
     else if (_tabBarAltStyle->isChecked() != StyleConfigData::tabBarAltStyle())
+        modified = true;
+    else if (_tabBarConnectedStyle->isChecked() != StyleConfigData::tabBarConnectedStyle())
         modified = true;
     else if (_cornerRadius->value() != StyleConfigData::cornerRadius())
         modified = true;
@@ -671,6 +681,10 @@ void StyleConfig::load()
     _oldTabbar->setChecked(StyleConfigData::oldTabbar());
 
     _tabBarAltStyle->setChecked(StyleConfigData::tabBarAltStyle());
+    _tabBarConnectedStyle->setChecked(StyleConfigData::tabBarConnectedStyle());
+    // Darkly is the no-flag state; show it when no flag is set, and clear it
+    // when one is (the tab radios have no QButtonGroup to do this for us).
+    _defaultTabbar->setChecked(!_oldTabbar->isChecked() && !_tabBarAltStyle->isChecked() && !_tabBarConnectedStyle->isChecked());
     _tabBGColor->setColor(StyleConfigData::tabBGColor());
     _cornerRadius->setValue(StyleConfigData::cornerRadius());
     _buttonCornerRadius->setValue(StyleConfigData::buttonCornerRadius());

@@ -5,3 +5,5 @@ Target Wayland for DMT. Use the host checkout for Git and editing. Run builds an
 For GitHub issues, pull requests, agent attribution, and CI handoffs, follow the [DMT collaboration workflow](docs/github-workflow.md).
 
 Codex plans and verifies implementation, repair and test requests. Muse (`monster/muse-glimmer-1.5`) executes the plan using the [DMT delivery flow](docs/github-workflow.md#muse-led-delivery).
+
+For VM GUI checks, follow the [retry and handoff rules](docs/github-workflow.md#vm-gui-checks). Reuse verified evidence for the same behavior and revision.

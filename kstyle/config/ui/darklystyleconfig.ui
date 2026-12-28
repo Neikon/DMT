@@ -526,6 +526,13 @@
           </widget>
          </item>
          <item>
+          <widget class="QRadioButton" name="_tabBarConnectedStyle">
+           <property name="text">
+            <string>Connected</string>
+           </property>
+          </widget>
+         </item>
+         <item>
           <widget class="QCheckBox" name="_documentModeTabs">
            <property name="text">
             <string>Tabs sometimes inside frame</string>

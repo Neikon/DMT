@@ -16,14 +16,21 @@ Base PR approval on the relevant tests run with locally built code in the Bazzit
 
 ## Muse-led delivery
 
-Codex plans implementation, repair and test requests and delegates execution to Muse. Muse starts from the plan and the project guides.
+Codex investigates the code, reproduces reported problems, and breaks the plan into small tasks. Muse has an 80K context window. Give Muse one task at a time with the specific files or symbols, the requested change, and a focused acceptance check. Include only the context that task needs. Review its result before sending the next task.
 
 - **Codex** defines the scope and acceptance checks, reviews Muse's evidence and final SHA, and returns actionable findings to the same thread. Codex approves and merges the reviewed SHA and verifies CI and the published artifacts.
-- **Muse** (OpenCode `monster/muse-glimmer-1.5`) implements or tests the plan, runs the checks in the Bazzite VM and records reproducible evidence for the tested SHA. For code changes, Muse prepares the PR and fixes review findings.
+- **Muse** (OpenCode `monster/muse-glimmer-1.5`) executes the current task and reports the result, tested SHA and evidence. Assign VM checks, PR preparation and fixes from review as individual tasks when they are needed.
 
 If a check is blocked, Muse records the command attempted and its result, then completes the independent checks that are still possible.
 
 This DMT rule takes precedence over the `implementa` defaults for DMT work.
+
+### VM GUI checks
+
+- Check the result using the most direct evidence available. For settings, prefer exercising the real dialog in an isolated profile and checking the saved settings or generated files. Use desktop input when the interaction itself matters.
+- If a GUI action fails, check focus and pointer position and make one calibrated retry. If it still fails, switch to a different verification method. After five minutes without new evidence on that interaction, report the exact blocker and continue with independent checks.
+- Return the tested SHA, successful checks, blocked checks and evidence paths. Close only test windows and processes started for the check and restore any virtual input settings.
+- Codex reuses relevant evidence for the reviewed revision and stops a delegated check that duplicates an already verified result. An acceptance check still blocked goes back to Codex for another method or an explicit limitation before merge.
 
 ## Agent attribution
 
