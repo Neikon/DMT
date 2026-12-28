@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <QCoreApplication>
+#include <QDockWidget>
 #include <QDialog>
 #include <QFile>
+#include <QMainWindow>
 #include <QGraphicsWidget>
 #include <QHeaderView>
 #include <QImage>
@@ -46,6 +49,16 @@ class KItemListContainer : public QScrollArea
 class DolphinTabWidget : public QTabWidget
 {
     Q_OBJECT
+};
+
+class DolphinDockWidget : public QDockWidget
+{
+    Q_OBJECT
+public:
+    DolphinDockWidget(const QString &title, QWidget *parent)
+        : QDockWidget(title, parent)
+    {
+    }
 };
 
 class DmtStyleTest : public QObject
@@ -785,6 +798,71 @@ private Q_SLOTS:
                          "right shoulder does not reach the frame top edge");
             }
         }
+    }
+
+    void dolphinDockSeparatorPaintsTranslucentSidebar()
+    {
+        // The 1 px vertical dock separator next to a translucent Dolphin
+        // sidebar must be repainted with the sidebar's Window color at
+        // DolphinSidebarOpacity, not left as an opaque parent pixel.
+        KConfig config(QStringLiteral("dmtrc"));
+        KConfigGroup styleGroup(&config, QStringLiteral("Style"));
+        const int originalOpacity = styleGroup.readEntry(QStringLiteral("DolphinSidebarOpacity"), 100);
+        const auto restoreConfig = qScopeGuard([&] {
+            styleGroup.writeEntry(QStringLiteral("DolphinSidebarOpacity"), originalOpacity);
+            config.sync();
+        });
+        styleGroup.writeEntry(QStringLiteral("DolphinSidebarOpacity"), 50);
+        config.sync();
+
+        const QString originalAppName = qApp->applicationName();
+        const auto restoreAppName = qScopeGuard([&] { qApp->setApplicationName(originalAppName); });
+
+        QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
+        auto plugin = qobject_cast<QStylePlugin *>(loader.instance());
+        QVERIFY2(plugin, qPrintable(loader.errorString()));
+        std::unique_ptr<QStyle> style(plugin->create(QStringLiteral("DMT")));
+        QVERIFY(style != nullptr);
+
+        qApp->setApplicationName(QStringLiteral("dolphin"));
+        style->polish(qApp);
+
+        QMainWindow mainWindow;
+        mainWindow.setCentralWidget(new QWidget(&mainWindow));
+        DolphinDockWidget dock(QStringLiteral("Lugares"), &mainWindow);
+        dock.setWidget(new QWidget(&dock));
+        QPalette dockPalette = dock.palette();
+        dockPalette.setColor(QPalette::Window, QColor("#1c2733"));
+        dock.setPalette(dockPalette);
+        mainWindow.addDockWidget(Qt::LeftDockWidgetArea, &dock);
+        // Polish before show so the window registers as translucent.
+        style->polish(&mainWindow);
+        mainWindow.resize(600, 400);
+        mainWindow.show();
+        QCoreApplication::processEvents();
+        QVERIFY(dock.isVisible());
+        QVERIFY(dock.geometry().width() > 0);
+
+        const QRect separator(dock.geometry().right() + 1, dock.geometry().top(), 1, dock.geometry().height());
+        QImage image(mainWindow.size(), QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        QStyleOption option;
+        option.initFrom(&mainWindow);
+        option.rect = separator;
+        option.state = QStyle::State_Enabled | QStyle::State_Active;
+        option.palette = dock.palette();
+        QPainter painter(&image);
+        style->drawPrimitive(QStyle::PE_IndicatorDockWidgetResizeHandle, &option, &painter, &mainWindow);
+        painter.end();
+
+        const QColor pixel = image.pixelColor(separator.left(), separator.top() + 10);
+        QVERIFY2(pixel.alpha() > 120 && pixel.alpha() < 135,
+                 qPrintable(QStringLiteral("separator alpha %1, expected ~127").arg(pixel.alpha())));
+        // Premultiplied storage may round each channel by up to 2.
+        const QColor expected("#1c2733");
+        QVERIFY2(qAbs(pixel.red() - expected.red()) <= 2 && qAbs(pixel.green() - expected.green()) <= 2
+                     && qAbs(pixel.blue() - expected.blue()) <= 2,
+                 qPrintable(QStringLiteral("separator color %1, expected %2").arg(pixel.name(), expected.name())));
     }
 
 };

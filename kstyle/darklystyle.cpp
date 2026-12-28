@@ -2098,6 +2098,9 @@ void Style::drawPrimitive(PrimitiveElement element, const QStyleOption *option, 
     case PE_IndicatorToolBarSeparator:
         fcn = &Style::drawIndicatorToolBarSeparatorPrimitive;
         break;
+    case PE_IndicatorDockWidgetResizeHandle:
+        fcn = &Style::drawIndicatorDockWidgetResizeHandlePrimitive;
+        break;
     case PE_IndicatorBranch:
         fcn = &Style::drawIndicatorBranchPrimitive;
         break;
@@ -6173,6 +6176,46 @@ bool Style::drawIndicatorToolBarSeparatorPrimitive(const QStyleOption *option, Q
     _helper->renderSeparator(painter, rect, color, separatorIsVertical);
 
     return true;
+}
+
+//___________________________________________________________________________________
+bool Style::drawIndicatorDockWidgetResizeHandlePrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
+{
+    // Only the vertical separator next to a translucent Dolphin sidebar is
+    // repainted here; everything else falls back to the parent style.
+    if (option->state & State_Horizontal)
+        return false;
+
+    const auto *mainWindow = qobject_cast<const QMainWindow *>(widget);
+    if (!mainWindow || !_isDolphin || StyleConfigData::dolphinSidebarOpacity() >= 100 || option->rect.width() != 1)
+        return false;
+
+    for (QDockWidget *dock : mainWindow->findChildren<QDockWidget *>()) {
+        if (!dock->isVisible() || dock->isFloating() || !dock->inherits("DolphinDockWidget"))
+            continue;
+        const Qt::DockWidgetArea area = mainWindow->dockWidgetArea(dock);
+        if (area != Qt::LeftDockWidgetArea && area != Qt::RightDockWidgetArea)
+            continue;
+        if (dock->window() != mainWindow->window() || !_translucentWidgets.contains(dock->window()))
+            continue;
+
+        const QRect dockRect = dock->geometry();
+        const bool adjacent = (area == Qt::LeftDockWidgetArea && option->rect.left() == dockRect.right() + 1)
+            || (area == Qt::RightDockWidgetArea && option->rect.right() == dockRect.left() - 1);
+        if (!adjacent || option->rect.top() < dockRect.top() - 1 || option->rect.bottom() > dockRect.bottom() + 1)
+            continue;
+
+        // Same color/alpha as eventFilterDockWidget: replace the opaque
+        // parent pixel with the sidebar's translucent Window color.
+        QColor color = dock->palette().color(QPalette::Window);
+        color.setAlphaF(effectiveOpacity(StyleConfigData::dolphinSidebarOpacity(), dock) / 100.0);
+        painter->save();
+        painter->setCompositionMode(QPainter::CompositionMode_Source);
+        painter->fillRect(option->rect, color);
+        painter->restore();
+        return true;
+    }
+    return false;
 }
 
 //___________________________________________________________________________________
