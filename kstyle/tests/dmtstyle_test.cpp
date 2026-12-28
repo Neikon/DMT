@@ -43,6 +43,11 @@ class KItemListContainer : public QScrollArea
     Q_OBJECT
 };
 
+class DolphinTabWidget : public QTabWidget
+{
+    Q_OBJECT
+};
+
 class DmtStyleTest : public QObject
 {
     Q_OBJECT
@@ -639,6 +644,37 @@ private Q_SLOTS:
         QCOMPARE(selected.pixelColor(60, 27), selected.pixelColor(60, 14));
         // Top edge keeps the outline.
         QVERIFY(selected.pixelColor(60, 1) != selected.pixelColor(60, 14));
+    }
+
+    void dolphinDocumentContentsStartAtTabBarEnd()
+    {
+        // Dolphin (document mode, north tabs): the pane already overlaps the
+        // tab bar by TabBar_BaseOverlap - 1, so contents must start only
+        // that overlap below the pane top, flush with the bar's end. The
+        // general TabWidget_MarginWidth would leave a 3 px uncovered strip.
+        // A plain QTabWidget keeps the general margin.
+        QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
+        auto plugin = qobject_cast<QStylePlugin *>(loader.instance());
+        QVERIFY2(plugin, qPrintable(loader.errorString()));
+        std::unique_ptr<QStyle> style(plugin->create(QStringLiteral("DMT")));
+        QVERIFY(style != nullptr);
+
+        const auto contentsTop = [&](const QWidget &widget) {
+            QStyleOptionTabWidgetFrame frameOpt;
+            frameOpt.rect = QRect(0, 0, 400, 300);
+            frameOpt.tabBarSize = QSize(400, 42);
+            frameOpt.shape = QTabBar::RoundedNorth;
+            frameOpt.lineWidth = 0; // document mode
+            return style->subElementRect(QStyle::SE_TabWidgetTabContents, &frameOpt, &widget).top();
+        };
+
+        QTabWidget plain;
+        // pane top is rect.top() + (42 - 1); general margin adds 4.
+        QCOMPARE(contentsTop(plain), 42 - 1 + 4);
+
+        DolphinTabWidget dolphin;
+        // Only the 1 px overlap below the pane top: flush with the bar end.
+        QCOMPARE(contentsTop(dolphin), 42 - 1 + 1);
     }
 
     void connectedFramePaintsUnifiedSilhouette()

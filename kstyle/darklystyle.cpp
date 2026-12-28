@@ -3559,6 +3559,12 @@ QRect Style::tabWidgetTabContentsRect(const QStyleOption *option, const QWidget 
         switch (tabOption->shape) {
         case QTabBar::RoundedNorth:
         case QTabBar::TriangularNorth:
+            // Dolphin document mode: the pane already overlaps the tab bar
+            // by TabBar_BaseOverlap - 1, so only that overlap below the pane
+            // top starts the contents flush with the bar's end. The general
+            // margin would leave an uncovered strip between bar and view.
+            if (documentMode && widget && widget->inherits("DolphinTabWidget"))
+                return rect.adjusted(0, Metrics::TabBar_BaseOverlap - 1, 0, 0);
             return rect.adjusted(0, Metrics::TabWidget_MarginWidth /*+ Metrics::Frame_FrameWidth*/, 0, 0);
 
         case QTabBar::RoundedSouth:
