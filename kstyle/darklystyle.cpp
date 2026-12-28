@@ -8185,11 +8185,23 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
         const auto *dolphinTabWidget = (widget && widget->parentWidget())
             ? qobject_cast<const QTabWidget *>(widget->parentWidget()) : nullptr;
         if (dolphinTabWidget && dolphinTabWidget->inherits("DolphinTabWidget")) {
-            // Dolphin's active tab shares the file view tone (Base, the
-            // KItemListContainer background role) at DolphinViewOpacity,
-            // even at 100, where the alpha is 1.
             panelColor = palette.color(QPalette::Base);
-            panelColor.setAlphaF(effectiveOpacity(StyleConfigData::dolphinViewOpacity(), widget) / 100.0);
+            const int viewOpacity = effectiveOpacity(StyleConfigData::dolphinViewOpacity(), widget);
+            if (viewOpacity < 100 && _translucentWidgets.contains(widget->window())) {
+                // Translucent file views paint with the viewport's own palette.
+                if (const auto *page = dolphinTabWidget->currentWidget()) {
+                    for (const auto *view : page->findChildren<QAbstractScrollArea *>()) {
+                        if (view->inherits("KItemListContainer") && view->isVisible()) {
+                            const auto *viewport = view->viewport();
+                            panelColor = viewport->palette().color(viewport->backgroundRole());
+                            break;
+                        }
+                    }
+                }
+                panelColor.setAlphaF(viewOpacity / 100.0);
+            } else {
+                panelColor.setAlpha(255);
+            }
         } else {
             panelColor = capColorToWindowOpacity(_helper->frameBackgroundColor(palette), widget);
         }
