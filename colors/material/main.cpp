@@ -23,6 +23,7 @@
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QTemporaryFile>
 #include <QTextStream>
 #include <QTimer>
 #include <QUrl>
@@ -496,15 +497,19 @@ static bool selfTest()
 
 static bool accentSelfTest(QCoreApplication &app)
 {
+    const auto fail = [](int line) {
+        qWarning("Accent recovery self-test failed at line %d", line);
+        return false;
+    };
     QTemporaryDir root;
     if (!root.isValid())
-        return false;
+        return fail(__LINE__);
     const QString configDir = root.filePath(QStringLiteral("config"));
     const QString runtimeDir = root.filePath(QStringLiteral("runtime"));
     const QString stubDir = root.filePath(QStringLiteral("bin"));
     const QString stubLog = root.filePath(QStringLiteral("plasma-apply-colorscheme.log"));
     if (!QDir().mkpath(configDir) || !QDir().mkpath(runtimeDir) || !QDir().mkpath(stubDir))
-        return false;
+        return fail(__LINE__);
     qputenv("XDG_CONFIG_HOME", QFile::encodeName(configDir));
     qputenv("XDG_RUNTIME_DIR", QFile::encodeName(runtimeDir));
     qputenv("DMT_STUB_LOG", QFile::encodeName(stubLog));
@@ -512,7 +517,7 @@ static bool accentSelfTest(QCoreApplication &app)
     {
         QFile stub(stubDir + QStringLiteral("/plasma-apply-colorscheme"));
         if (!stub.open(QIODevice::WriteOnly))
-            return false;
+            return fail(__LINE__);
         stub.write("#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$DMT_STUB_LOG\"\n"
                    "test \"${DMT_STUB_FAIL:-0}\" = 0\n");
         stub.close();
@@ -538,7 +543,7 @@ static bool accentSelfTest(QCoreApplication &app)
         general.writeEntry("AccentColor", accent);
         general.writeEntry("accentColorFromWallpaper", wallpaper);
         if (!globals.sync())
-            return false;
+            return fail(__LINE__);
         KConfig state(QStringLiteral("dmt-material-colorsrc"), KConfig::SimpleConfig);
         state.reparseConfiguration();
         auto saved = state.group("AccentBeforeMaterial");
@@ -568,75 +573,80 @@ static bool accentSelfTest(QCoreApplication &app)
 
     // Startup restores the recorded accent and applies it.
     if (!seed(QStringLiteral("DMTDark"), temporary, false, original, true, true) || !runWatch())
-        return false;
+        return fail(__LINE__);
     if (std::get<0>(readGlobals()) != original || !std::get<1>(readGlobals()) || recorded())
-        return false;
+        return fail(__LINE__);
     {
         QFile log(stubLog);
         if (!log.open(QIODevice::ReadOnly) || !QString::fromUtf8(log.readAll()).contains(QStringLiteral("--accent-color #ff0a141e")))
-            return false;
+            return fail(__LINE__);
     }
     // A recorded accent without the wallpaper key restores absence.
     if (!seed(QStringLiteral("DMTDark"), temporary, false, original, true, false) || !runWatch())
-        return false;
+        return fail(__LINE__);
     if (std::get<0>(readGlobals()) != original || std::get<2>(readGlobals()) || recorded())
-        return false;
+        return fail(__LINE__);
     // A manually changed accent is preserved and the record retired.
     if (!seed(QStringLiteral("DMTDark"), {1, 2, 3, 255}, false, original, true, true) || !runWatch())
-        return false;
+        return fail(__LINE__);
     if (std::get<0>(readGlobals()) != QList<int>{1, 2, 3, 255} || std::get<1>(readGlobals()) || recorded())
-        return false;
+        return fail(__LINE__);
     // A manually changed wallpaper flag is preserved likewise.
     if (!seed(QStringLiteral("DMTDark"), temporary, true, original, true, true) || !runWatch())
-        return false;
+        return fail(__LINE__);
     if (std::get<0>(readGlobals()) != temporary || !std::get<1>(readGlobals()) || recorded())
-        return false;
+        return fail(__LINE__);
     // An active Material scheme leaves the record alone.
     if (!seed(QStringLiteral("DMTDarkMaterial"), temporary, false, original, true, true))
-        return false;
+        return fail(__LINE__);
     {
         KConfig state(QStringLiteral("dmt-material-colorsrc"), KConfig::SimpleConfig);
         QLockFile lock(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)
                        + QStringLiteral("/dmt-material-update.lock"));
         if (!lock.tryLock() || recoverPendingAccent(state) || !recorded())
-            return false;
+            return fail(__LINE__);
     }
     // A failed kdeglobals write retains the record.
     if (!seed(QStringLiteral("DMTDark"), temporary, false, original, true, true))
-        return false;
-    QFile::setPermissions(configDir, QFile::ReadOwner | QFile::ExeOwner | QFile::ReadGroup | QFile::ExeGroup
-                              | QFile::ReadOther | QFile::ExeOther);
-    runWatch();
-    QFile::setPermissions(configDir, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner | QFile::ReadGroup
-                              | QFile::ExeGroup | QFile::ReadOther | QFile::ExeOther);
-    if (std::get<0>(readGlobals()) != temporary || !recorded()) {
+        return fail(__LINE__);
+    const auto originalPermissions = QFile::permissions(configDir);
+    if (!QFile::setPermissions(configDir, originalPermissions & ~QFile::WriteOwner))
+        return fail(__LINE__);
+    // Privileged package builders may be able to write despite the mode.
+    QTemporaryFile probe(configDir + QStringLiteral("/write-probe-XXXXXX"));
+    const bool writeDenied = !probe.open();
+    if (writeDenied)
+        runWatch();
+    if (!QFile::setPermissions(configDir, originalPermissions))
+        return fail(__LINE__);
+    if (writeDenied && (std::get<0>(readGlobals()) != temporary || !recorded())) {
         qWarning("Accent recovery self-test lost the pending accent after a failed write");
-        return false;
+        return fail(__LINE__);
     }
     // A failed Plasma apply can be retried on the next startup.
     if (!seed(QStringLiteral("DMTDark"), temporary, false, original, true, true))
-        return false;
+        return fail(__LINE__);
     qputenv("DMT_STUB_FAIL", "1");
     runWatch();
     qunsetenv("DMT_STUB_FAIL");
     if (std::get<0>(readGlobals()) != temporary || !recorded()) {
         qWarning("Accent recovery self-test lost the pending accent after a failed apply");
-        return false;
+        return fail(__LINE__);
     }
     if (!runWatch() || std::get<0>(readGlobals()) != original || recorded()) {
         qWarning("Accent recovery self-test could not retry the apply");
-        return false;
+        return fail(__LINE__);
     }
     // A held update lock (racing --select) blocks recovery. The holder must
     // be a separate process: flock locks are per-process, so an in-process
     // QLockFile would not block the watcher.
     if (!seed(QStringLiteral("DMTDark"), temporary, false, original, true, true))
-        return false;
+        return fail(__LINE__);
     QProcess holder;
     holder.start(QCoreApplication::applicationFilePath(), {QStringLiteral("--hold-update-lock")});
     if (!holder.waitForReadyRead(5000) || holder.readAllStandardOutput().trimmed() != "locked") {
         qWarning("Accent recovery self-test could not acquire the update lock in the holder");
-        return false;
+        return fail(__LINE__);
     }
     const bool watched = runWatch();
     holder.kill();
