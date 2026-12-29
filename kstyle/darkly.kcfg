@@ -459,6 +459,10 @@
     <entry name="TerminalInactiveTint" type="Color">
       <default>255, 255, 255, 11</default>
     </entry>
+
+    <entry name="QuickSwitchStyle" type="Bool">
+      <default>true</default>
+    </entry>
   </group>
 
 </kcfg>

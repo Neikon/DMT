@@ -37,6 +37,7 @@ private Q_SLOTS:
     void testQtWindowOpacity();
     void testMenuOpacityTranslucentGate();
     void testPopupBackdropBlurDefault();
+    void testQuickSwitchStyleDefault();
 };
 
 void StyleConfigTest::initTestCase()
@@ -263,6 +264,20 @@ void StyleConfigTest::testPopupBackdropBlurDefault()
     Darkly::StyleConfigData::self()->load();
     QVERIFY(Darkly::StyleConfigData::popupBackdropBlur());
     Darkly::StyleConfigData::setPopupBackdropBlur(false);
+}
+
+void StyleConfigTest::testQuickSwitchStyleDefault()
+{
+    // Missing [Style] entry means the wide DMT pill; round-trips through save/load.
+    QVERIFY(Darkly::StyleConfigData::quickSwitchStyle());
+    Darkly::StyleConfigData::setQuickSwitchStyle(false);
+    QVERIFY(!Darkly::StyleConfigData::quickSwitchStyle());
+    Darkly::StyleConfigData::self()->save();
+    Darkly::StyleConfigData::self()->setDefaults();
+    QVERIFY(Darkly::StyleConfigData::quickSwitchStyle());
+    Darkly::StyleConfigData::self()->load();
+    QVERIFY(!Darkly::StyleConfigData::quickSwitchStyle());
+    Darkly::StyleConfigData::setQuickSwitchStyle(true);
 }
 
 QTEST_MAIN(StyleConfigTest)

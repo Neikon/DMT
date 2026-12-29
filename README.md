@@ -71,6 +71,8 @@ env -u QT_STYLE_OVERRIDE QT_QPA_PLATFORMTHEME=kde \
 
 Enable **Blur GTK and Qt Quick popup backgrounds** in **DMT Settings → Transparency** to blur the background behind translucent combo-box popups and dialogs that stay inside the window. Popups in separate or native windows fall back to the translucent tint; enable KWin **Blur** for those surfaces. Reopen the app after changing the setting. Veil is unchanged.
 
+Clear **Use the DMT switch design in Qt Quick and Kirigami** in **DMT Settings → General** to use KDE's stock switch instead; reopen the app to apply it.
+
 For a local installation outside Qt's default paths, add the installation's QML directory to `QML_IMPORT_PATH` and its Qt plugins directory to `QT_PLUGIN_PATH`. For KDE Flatpaks with the matching DMT style extension installed and DMT selected through `kdeglobals`, use:
 
 ```sh
