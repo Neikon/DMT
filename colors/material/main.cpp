@@ -371,6 +371,12 @@ bool hasTemporaryAccent(const KConfigGroup &general)
         && general.readEntry("AccentColor", QList<int>{}) == QList<int>{0, 0, 0, 0};
 }
 
+bool applyAccent(const QList<int> &rgb)
+{
+    const QColor accent = rgb.size() >= 3 ? QColor(rgb[0], rgb[1], rgb[2], rgb.value(3, 255)) : QColor(Qt::transparent);
+    return applyScheme({QStringLiteral("--accent-color"), accent.name(QColor::HexArgb)});
+}
+
 // Caller holds the update lock. Return false when Material is active and
 // the watcher should continue.
 bool recoverPendingAccent(KConfig &state)
@@ -378,7 +384,8 @@ bool recoverPendingAccent(KConfig &state)
     KConfig globals(globalsFile, KConfig::NoGlobals);
     globals.reparseConfiguration();
     auto general = globals.group("General");
-    if (isMaterialScheme(general.readEntry("ColorScheme", QString{})))
+    const QString scheme = general.readEntry("ColorScheme", QString{});
+    if (isMaterialScheme(scheme))
         return false;
 
     state.reparseConfiguration();
@@ -386,16 +393,15 @@ bool recoverPendingAccent(KConfig &state)
     if (!saved.readEntry("Recorded", false))
         return true;
     if (hasTemporaryAccent(general)) {
-        const auto rgb = saved.readEntry("AccentColor", QList<int>{});
-        const QColor accent = rgb.size() >= 3 ? QColor(rgb[0], rgb[1], rgb[2], rgb.value(3, 255)) : QColor(Qt::transparent);
         // Keep the temporary values until Plasma applies the accent, so a
         // failed command remains eligible for recovery at the next startup.
-        if (!applyScheme({QStringLiteral("--accent-color"), accent.name(QColor::HexArgb)})) {
+        if (!applyAccent(saved.readEntry("AccentColor", QList<int>{}))) {
             qWarning("Cannot reapply the previous Plasma accent");
             return true;
         }
         globals.reparseConfiguration();
-        if (isMaterialScheme(general.readEntry("ColorScheme", QString{})))
+        const QString currentScheme = general.readEntry("ColorScheme", QString{});
+        if (isMaterialScheme(currentScheme))
             return false;
         if (hasTemporaryAccent(general)) {
             restoreAccent(general, saved);
@@ -403,6 +409,11 @@ bool recoverPendingAccent(KConfig &state)
                 qWarning("Cannot restore the previous Plasma accent settings");
                 return true;
             }
+        } else if (currentScheme == scheme && !general.readEntry("accentColorFromWallpaper", false)) {
+            // The helper may have painted the old accent after a manual selection.
+            const auto currentAccent = general.readEntry("AccentColor", QList<int>{});
+            if (currentAccent.size() >= 3 && !applyAccent(currentAccent))
+                qWarning("Cannot reapply the newly selected Plasma accent");
         }
     }
 
@@ -521,6 +532,9 @@ static bool accentSelfTest(QCoreApplication &app)
         if (!stub.open(QIODevice::WriteOnly))
             return fail(__LINE__);
         stub.write("#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$DMT_STUB_LOG\"\n"
+                   "if [ \"${DMT_STUB_CHANGES_ACCENT:-0}\" = 1 ] && [ \"$2\" = '#ff0a141e' ]; then\n"
+                   "    printf '%s\\n' '[General]' 'ColorScheme=DMTDark' 'AccentColor=50,60,70' 'accentColorFromWallpaper=false' > \"$XDG_CONFIG_HOME/kdeglobals\"\n"
+                   "fi\n"
                    "test \"${DMT_STUB_FAIL:-0}\" = 0\n");
         stub.close();
         QFile::setPermissions(stub.fileName(), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
@@ -639,6 +653,17 @@ static bool accentSelfTest(QCoreApplication &app)
         qWarning("Accent recovery self-test could not retry the apply");
         return fail(__LINE__);
     }
+    // A selection made while the helper runs must win in the palette too.
+    if (!seed(QStringLiteral("DMTDark"), temporary, false, original, true, true))
+        return fail(__LINE__);
+    qputenv("DMT_STUB_CHANGES_ACCENT", "1");
+    const bool recovered = runWatch();
+    qunsetenv("DMT_STUB_CHANGES_ACCENT");
+    QFile changedAccentLog(stubLog);
+    if (!recovered || std::get<0>(readGlobals()) != QList<int>{50, 60, 70} || recorded()
+        || !changedAccentLog.open(QIODevice::ReadOnly)
+        || !changedAccentLog.readAll().endsWith("--accent-color #ff323c46\n"))
+        return fail(__LINE__);
     // A held update lock (racing --select) blocks recovery. The holder must
     // be a separate process: flock locks are per-process, so an in-process
     // QLockFile would not block the watcher.
