@@ -1710,6 +1710,11 @@ int Style::pixelMetric(PixelMetric metric, const QStyleOption *option, const QWi
     case PM_SpinBoxFrameWidth:
         return Metrics::SpinBox_FrameWidth;
     case PM_ToolBarFrameWidth:
+        // KPageView's actions toolbar shares the title widget's objectName and
+        // installs a proxy style zeroing PM_ToolBarItemMargin; zeroing the frame
+        // width too leaves it with no reserved width when it has no actions.
+        if (qobject_cast<const QToolBar *>(widget) && widget->objectName() == QLatin1String("KPageView::TitleWidget"))
+            return 0;
         return Metrics::ToolBar_FrameWidth;
     case PM_ToolTipLabelFrameWidth:
         return Metrics::ToolTip_FrameWidth;
