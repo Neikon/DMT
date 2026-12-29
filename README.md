@@ -62,7 +62,7 @@ In **DMT Settings → Transparency → Qt Widgets**, adjust the backgrounds of s
 
 ## Qt Quick and Kirigami opacity
 
-The optional `org.neikon.dmt` Qt Quick Controls style uses the same **Window and dialog background** setting for standard windows, pages and dialogs. Standard menus, combo-box popups and popups use **Context Menu** opacity. KDE's `org.kde.desktop` controls delegate button, input, tab, selection and supported view backgrounds to the DMT widget plugin. These settings also apply to the corresponding standard Qt Quick Controls inside Kirigami apps. Standard Quick toolbars use **Toolbar** opacity, group outlines use **List, tree and table background**, and indicator fills use **Button backgrounds**. Kirigami's standard application header uses **Toolbar** opacity, and its inline messages use **List, tree and table background**. App-defined backgrounds can still paint their own surfaces. Select DMT as the KDE widget style first, then launch the app with:
+The optional `org.neikon.dmt` Qt Quick Controls style uses the same **Window and dialog background** setting for standard windows, pages and dialogs. Standard menus, combo-box popups, popups and tooltips use **Context Menu** opacity. KDE's `org.kde.desktop` controls delegate button, input, tab, selection and supported view backgrounds to the DMT widget plugin. These settings also apply to the corresponding standard Qt Quick Controls inside Kirigami apps. Standard Quick toolbars use **Toolbar** opacity, group outlines use **List, tree and table background**, and indicator fills use **Button backgrounds**. Kirigami's standard application header uses **Toolbar** opacity, and its inline messages use **List, tree and table background**. In the **Connected** tab style, the active tab is outlined. To join that outline to its page, assign the sibling page container to the DMT TabBar's `connectedPane` property, as in the gallery. App-defined backgrounds can still paint their own surfaces. Select DMT as the KDE widget style first, then launch the app with:
 
 ```sh
 env -u QT_STYLE_OVERRIDE QT_QPA_PLATFORMTHEME=kde \
@@ -79,7 +79,7 @@ flatpak run --unset-env=QT_STYLE_OVERRIDE --env=QT_QPA_PLATFORMTHEME=kde \
   --filesystem=xdg-config/dmtrc:ro APP_ID
 ```
 
-Reopen the app after changing the opacity. At **100%**, standard backgrounds retain their KDE appearance.
+Reopen the app after changing the opacity.
 
 ## Plasma panel opacity
 

@@ -31,7 +31,6 @@
 #include <QPainter>
 #include <QtMath>
 
-#include <QDialog>
 #include <algorithm>
 
 #include <QEvent>
@@ -1875,46 +1874,6 @@ QPixmap Helper::coloredIcon(const QIcon &icon, const QPalette &palette, const QS
     return pixmap;
 }
 
-bool Helper::shouldDrawToolsArea(const QWidget *widget) const
-{
-    if (!widget) {
-        return false;
-    }
-    static bool isAuto = false;
-    static QString borderSize;
-    if (!_cachedAutoValid) {
-        KConfigGroup kdecorationGroup(_config->group(QStringLiteral("org.kde.kdecoration3")));
-        isAuto = kdecorationGroup.readEntry("BorderSizeAuto", true);
-        borderSize = kdecorationGroup.readEntry("BorderSize", "Normal");
-        _cachedAutoValid = true;
-    }
-    if (isAuto) {
-        auto window = widget->window();
-        if (qobject_cast<const QDialog *>(widget)) {
-            return true;
-        }
-        if (window) {
-            auto handle = window->windowHandle();
-            if (handle) {
-                auto toolbar = qobject_cast<const QToolBar *>(widget);
-                if (toolbar) {
-                    if (toolbar->isFloating()) {
-                        return false;
-                    }
-                }
-                return true;
-            }
-        } else {
-            return false;
-        }
-    }
-    if (borderSize != "None" && borderSize != "NoSides") {
-        return false;
-    }
-    return true;
-}
-
-//______________________________________________________________________________________
 QColor Helper::transparentBarBgColor(QColor bgColor, QPainter *painter, const QRect &rect, BarType barType, const QWidget *widget) const
 {
     if (effectiveOpacity(0, widget) == 100) {

@@ -835,6 +835,24 @@ private Q_SLOTS:
                          "right shoulder does not reach the frame top edge");
             }
         }
+
+        QObject quickFrame;
+        const QRectF quickPane(0, 40, 320, 160);
+        const QRectF quickTab(80, 0, 80, 40);
+        quickFrame.setProperty("dmtConnectedPaneRect", quickPane);
+        quickFrame.setProperty("dmtConnectedTabRect", quickTab);
+        QStyleOptionTabWidgetFrame quickOption;
+        quickOption.rect = QRect(0, 0, 320, 200);
+        quickOption.styleObject = &quickFrame;
+        QImage quickImage(quickOption.rect.size(), QImage::Format_ARGB32_Premultiplied);
+        quickImage.fill(Qt::transparent);
+        QPainter quickPainter(&quickImage);
+        style->drawPrimitive(QStyle::PE_FrameTabWidget, &quickOption, &quickPainter);
+        quickPainter.end();
+        QCOMPARE(quickImage.pixelColor(120, 40), quickImage.pixelColor(120, 80));
+        QVERIFY(quickImage.pixelColor(120, 8).alpha() > 0);
+        QCOMPARE(quickImage.pixelColor(40, 8).alpha(), 0);
+        QVERIFY(quickImage.pixelColor(280, 40) != quickImage.pixelColor(280, 80));
     }
 
     void dolphinConnectedOutlineOverlayDrawsUnionOnly()

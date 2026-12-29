@@ -6,7 +6,11 @@ singleton Opacity 1.0 Opacity.qml
 internal PopupFill PopupFill.qml
 Dialog 1.0 Dialog.qml
 Menu 1.0 Menu.qml
+MenuBar 1.0 MenuBar.qml
 Popup 1.0 Popup.qml
+ToolTip 1.0 ToolTip.qml
+TabBar 1.0 TabBar.qml
+TabButton 1.0 TabButton.qml
 ComboBox 1.0 ComboBox.qml
 ToolBar 1.0 ToolBar.qml
 GroupBox 1.0 GroupBox.qml

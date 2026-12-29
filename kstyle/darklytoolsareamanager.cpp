@@ -3,7 +3,6 @@
 
 #include <QMainWindow>
 #include <QMdiArea>
-#include <QMenuBar>
 #include <QObject>
 #include <QToolBar>
 #include <QWidget>
@@ -83,10 +82,6 @@ void ToolsAreaManager::removeWindow(const QMainWindow *window)
 
 void ToolsAreaManager::applyToolsAreaPalette(QWidget *widget) const
 {
-    // Without Header colors the tools area keeps the window background (see
-    // Style::drawWidgetPrimitive), so the bars must keep the application
-    // palette too. Otherwise their text comes from kdeglobals while their
-    // background doesn't, which is unreadable outside Plasma with qt6ct.
     widget->setPalette(_colorSchemeHasHeaderColor ? _palette : QPalette());
 }
 
@@ -132,7 +127,6 @@ bool ToolsAreaManager::tryRegisterToolBar(QPointer<const QMainWindow> window, QP
     }
 
     if (window->toolBarArea(toolbar) == Qt::TopToolBarArea) {
-        applyToolsAreaPalette(widget);
         appendIfNotAlreadyExists(window, toolbar);
         return true;
     }
@@ -150,7 +144,6 @@ void ToolsAreaManager::tryUnregisterToolBar(QPointer<const QMainWindow> window, 
     }
 
     if (window->toolBarArea(toolbar) != Qt::TopToolBarArea) {
-        widget->setPalette(window->palette());
         removeWindowToolBar(window, toolbar);
     }
 }
@@ -176,18 +169,6 @@ void ToolsAreaManager::configUpdated()
     _pageHeaders.removeAll(nullptr);
     for (const auto &header : std::as_const(_pageHeaders)) {
         applyToolsAreaPalette(header);
-    }
-
-    for (const WindowToolBars &windowToolBars : _windows) {
-        for (const auto &toolbar : windowToolBars.toolBars) {
-            if (!toolbar.isNull()) {
-                applyToolsAreaPalette(toolbar);
-            }
-        }
-
-        if (QMenuBar *menuBar = windowToolBars.window->menuBar()) {
-            applyToolsAreaPalette(menuBar);
-        }
     }
 }
 
@@ -234,20 +215,11 @@ bool ToolsAreaManager::eventFilter(QObject *watched, QEvent *event)
     }
 
     if (const QMainWindow *mw = qobject_cast<QMainWindow *>(watched)) {
-        QChildEvent *ev = nullptr;
-        if (event->type() == QEvent::ChildAdded || event->type() == QEvent::ChildRemoved) {
-            ev = static_cast<QChildEvent *>(event);
-
-            if (event->type() == QEvent::ChildAdded) {
-                QChildEvent *childEvent = static_cast<QChildEvent *>(event);
-                if (QMenuBar *menuBar = qobject_cast<QMenuBar *>(childEvent->child())) {
-                    applyToolsAreaPalette(menuBar);
-                }
-            }
-        } else {
+        if (event->type() != QEvent::ChildAdded && event->type() != QEvent::ChildRemoved) {
             return false;
         }
 
+        auto *ev = static_cast<QChildEvent *>(event);
         QPointer<QToolBar> tb = qobject_cast<QToolBar *>(ev->child());
         if (tb.isNull()) {
             return false;
@@ -289,10 +261,6 @@ void ToolsAreaManager::registerWidget(QWidget *widget)
         const auto toolBars = mainWindow->findChildren<QToolBar *>(QString(), Qt::FindDirectChildrenOnly);
         for (auto *toolBar : toolBars) {
             tryRegisterToolBar(mainWindow, toolBar);
-        }
-
-        if (QMenuBar *menuBar = mainWindow->menuBar()) {
-            applyToolsAreaPalette(menuBar);
         }
 
         return;
