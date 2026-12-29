@@ -47,6 +47,7 @@ private:
     int m_savedPaletteMode = 0;
     int m_savedPanelOpacity = 0;
     bool m_savedGtkPaletteEnabled = false;
+    bool m_savedPopupBackdropBlur = false;
     bool m_savedVeilEnabled = true;
     std::list<QString> _shadowSizes = {"None", "Small", "Medium", "Large", "VeryLarge"};
 

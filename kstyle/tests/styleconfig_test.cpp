@@ -36,6 +36,7 @@ private Q_SLOTS:
     void testButtonCornerRadius();
     void testQtWindowOpacity();
     void testMenuOpacityTranslucentGate();
+    void testPopupBackdropBlurDefault();
 };
 
 void StyleConfigTest::initTestCase()
@@ -248,6 +249,20 @@ void StyleConfigTest::testMenuOpacityTranslucentGate()
     QVERIFY(Darkly::menuOpacityTranslucent());
     Darkly::StyleConfigData::setMenuOpacity(100);
     QVERIFY(!Darkly::menuOpacityTranslucent());
+}
+
+void StyleConfigTest::testPopupBackdropBlurDefault()
+{
+    // Shared [Style] key: off by default, round-trips through save/load.
+    QVERIFY(!Darkly::StyleConfigData::popupBackdropBlur());
+    Darkly::StyleConfigData::setPopupBackdropBlur(true);
+    QVERIFY(Darkly::StyleConfigData::popupBackdropBlur());
+    Darkly::StyleConfigData::self()->save();
+    Darkly::StyleConfigData::self()->setDefaults();
+    QVERIFY(!Darkly::StyleConfigData::popupBackdropBlur());
+    Darkly::StyleConfigData::self()->load();
+    QVERIFY(Darkly::StyleConfigData::popupBackdropBlur());
+    Darkly::StyleConfigData::setPopupBackdropBlur(false);
 }
 
 QTEST_MAIN(StyleConfigTest)

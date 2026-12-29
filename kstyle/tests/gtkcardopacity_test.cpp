@@ -37,6 +37,7 @@ private Q_SLOTS:
     void testControlAlphasOnRefresh();
     void testWindowCornerRadius();
     void testButtonCornerRadius();
+    void testPopupBackdropBlur();
 };
 
 void GtkCardOpacityTest::initTestCase()
@@ -197,6 +198,59 @@ void GtkCardOpacityTest::testButtonCornerRadius()
     writeDmtrc("[Common]\nButtonCornerRadius=-1\n");
     Darkly::refreshGtkPalette();
     QVERIFY(readGtkCss(4).contains(rule.arg(999)));
+}
+
+void GtkCardOpacityTest::testPopupBackdropBlur()
+{
+    const auto popoverRule = QStringLiteral("popover > contents {\n  backdrop-filter: blur(12px);\n}");
+    const auto messageRule = QStringLiteral("window.csd.dialog.message {\n  backdrop-filter: blur(12px);\n}");
+    const auto sheetRule = QStringLiteral("dialog sheet.background {\n  backdrop-filter: blur(12px);\n}");
+
+    // Off by default: no backdrop-filter in either stylesheet, and the #64 rim stays.
+    QVERIFY(Darkly::applyGtkPalette(true, {48, 45, 45, 45}));
+    QVERIFY(!readGtkCss(4).contains(QStringLiteral("backdrop-filter")));
+    QVERIFY(!readGtkCss(3).contains(QStringLiteral("backdrop-filter")));
+    QVERIFY(readGtkCss(4).contains(QStringLiteral("window.csd.dialog.message {\n  box-shadow:")));
+
+    // Enabled with both surfaces translucent: all three selectors, GTK 4 only.
+    QVERIFY(Darkly::applyGtkPalette(true, {48, 45, 45, 45, 100, 100, 100, 100, true}));
+    QVERIFY(readGtkCss(4).contains(popoverRule));
+    QVERIFY(readGtkCss(4).contains(messageRule));
+    QVERIFY(readGtkCss(4).contains(sheetRule));
+    QVERIFY(!readGtkCss(3).contains(QStringLiteral("backdrop-filter")));
+    QVERIFY(readGtkCss(4).contains(QStringLiteral("window.csd.dialog.message {\n  box-shadow:")));
+
+    // Opaque surfaces never get the filter, even when enabled.
+    QVERIFY(Darkly::applyGtkPalette(true, {100, 100, 100, 100, 100, 100, 100, 100, true}));
+    QVERIFY(!readGtkCss(4).contains(QStringLiteral("backdrop-filter")));
+
+    // Each opacity gates only its own selectors.
+    QVERIFY(Darkly::applyGtkPalette(true, {100, 100, 45, 100, 100, 100, 100, 100, true}));
+    QVERIFY(readGtkCss(4).contains(popoverRule));
+    QVERIFY(!readGtkCss(4).contains(messageRule));
+    QVERIFY(!readGtkCss(4).contains(sheetRule));
+
+    QVERIFY(Darkly::applyGtkPalette(true, {48, 100, 100, 100, 100, 100, 100, 100, true}));
+    QVERIFY(!readGtkCss(4).contains(popoverRule));
+    QVERIFY(readGtkCss(4).contains(messageRule));
+    QVERIFY(readGtkCss(4).contains(sheetRule));
+
+    // Refresh reads the persisted key, toggling it with unchanged opacities.
+    QVERIFY(Darkly::applyGtkPalette(true, {48, 45, 45, 45}));
+    writeDmtrc("[Style]\nGtkWindowOpacity=48\nGtkHeaderOpacity=45\nGtkPopupOpacity=45\nGtkCardOpacity=45\nPopupBackdropBlur=true\n");
+    Darkly::refreshGtkPalette();
+    QVERIFY(readGtkCss(4).contains(popoverRule));
+    QVERIFY(readGtkCss(4).contains(messageRule));
+    QVERIFY(readGtkCss(4).contains(sheetRule));
+
+    writeDmtrc("[Style]\nGtkWindowOpacity=48\nGtkHeaderOpacity=45\nGtkPopupOpacity=45\nGtkCardOpacity=45\nPopupBackdropBlur=false\n");
+    Darkly::refreshGtkPalette();
+    QVERIFY(!readGtkCss(4).contains(QStringLiteral("backdrop-filter")));
+
+    // Legacy config without the key defaults to off.
+    writeDmtrc("[Style]\nGtkWindowOpacity=48\nGtkPopupOpacity=45\n");
+    Darkly::refreshGtkPalette();
+    QVERIFY(!readGtkCss(4).contains(QStringLiteral("backdrop-filter")));
 }
 
 QTEST_MAIN(GtkCardOpacityTest)

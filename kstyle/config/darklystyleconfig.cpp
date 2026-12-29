@@ -55,7 +55,8 @@ Darkly::GtkSurfaceOpacity savedGtkOpacity()
 {
     return {Darkly::StyleConfigData::gtkWindowOpacity(), Darkly::StyleConfigData::gtkHeaderOpacity(), Darkly::StyleConfigData::gtkPopupOpacity(),
             Darkly::StyleConfigData::gtkCardOpacity(), Darkly::StyleConfigData::gtkButtonOpacity(), Darkly::StyleConfigData::gtkInputOpacity(),
-            Darkly::StyleConfigData::gtkTabOpacity(), Darkly::StyleConfigData::gtkSelectionOpacity()};
+            Darkly::StyleConfigData::gtkTabOpacity(), Darkly::StyleConfigData::gtkSelectionOpacity(),
+            Darkly::StyleConfigData::popupBackdropBlur()};
 }
 
 QString dmtBaseScheme(const QString &scheme)
@@ -96,6 +97,7 @@ StyleConfig::StyleConfig(QWidget *parent)
     connect(_paletteMode, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &StyleConfig::updateChanged);
     connect(_gtkPaletteEnabled, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_gtkPaletteEnabled, &QAbstractButton::toggled, _gtkOpacitySettings, &QWidget::setEnabled);
+    connect(_popupBackdropBlur, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     for (const auto &[slider, percent] : {std::pair{_gtkWindowOpacity, _gtkWindowOpacityPercent},
                                           std::pair{_gtkHeaderOpacity, _gtkHeaderOpacityPercent},
                                           std::pair{_gtkPopupOpacity, _gtkPopupOpacityPercent},
@@ -305,7 +307,8 @@ void StyleConfig::save()
 GtkSurfaceOpacity StyleConfig::gtkOpacityControls() const
 {
     return {_gtkWindowOpacity->value(), _gtkHeaderOpacity->value(), _gtkPopupOpacity->value(), _gtkCardOpacity->value(),
-            _gtkButtonOpacity->value(), _gtkInputOpacity->value(), _gtkTabOpacity->value(), _gtkSelectionOpacity->value()};
+            _gtkButtonOpacity->value(), _gtkInputOpacity->value(), _gtkTabOpacity->value(), _gtkSelectionOpacity->value(),
+            _popupBackdropBlur->isChecked()};
 }
 
 void StyleConfig::setGtkOpacityControls(const GtkSurfaceOpacity &opacity)
@@ -331,10 +334,14 @@ void StyleConfig::setGtkOpacityControls(const GtkSurfaceOpacity &opacity)
 void StyleConfig::saveGtkPalette()
 {
     const bool enabled = _gtkPaletteEnabled->isChecked();
-    const auto opacity = gtkOpacityControls();
+    const bool blur = _popupBackdropBlur->isChecked();
+    auto opacity = gtkOpacityControls();
+    opacity.popupBackdropBlur = blur;
     const auto previous = savedGtkOpacity();
-    if ((enabled != m_savedGtkPaletteEnabled || (enabled && opacity != previous)) && !applyGtkPalette(enabled, opacity)) {
+    if ((enabled != m_savedGtkPaletteEnabled || (enabled && (opacity != previous || blur != m_savedPopupBackdropBlur)))
+        && !applyGtkPalette(enabled, opacity)) {
         _gtkPaletteEnabled->setChecked(m_savedGtkPaletteEnabled);
+        _popupBackdropBlur->setChecked(m_savedPopupBackdropBlur);
         setGtkOpacityControls(previous);
         QMessageBox::warning(this, i18n("DMT Settings"),
                              i18n("Could not update the GTK stylesheets. Make sure Plasma’s GTK integration is installed and the user stylesheets are writable."));
@@ -342,6 +349,8 @@ void StyleConfig::saveGtkPalette()
     }
 
     m_savedGtkPaletteEnabled = enabled;
+    m_savedPopupBackdropBlur = blur;
+    StyleConfigData::setPopupBackdropBlur(blur);
     StyleConfigData::setGtkWindowOpacity(opacity.window);
     StyleConfigData::setGtkHeaderOpacity(opacity.header);
     StyleConfigData::setGtkPopupOpacity(opacity.popup);
@@ -386,6 +395,7 @@ void StyleConfig::defaults()
     if (_paletteMode->isEnabled())
         _paletteMode->setCurrentIndex(0);
     _gtkPaletteEnabled->setChecked(false);
+    _popupBackdropBlur->setChecked(false);
     setGtkOpacityControls({});
     _qtWindowOpacity->setValue(100);
     _qtItemViewOpacity->setValue(100);
@@ -555,6 +565,7 @@ void StyleConfig::updateChanged()
     emit changed(modified || _veilEnabled->isChecked() != m_savedVeilEnabled
                  || _paletteMode->currentIndex() != m_savedPaletteMode
                  || _gtkPaletteEnabled->isChecked() != m_savedGtkPaletteEnabled
+                 || _popupBackdropBlur->isChecked() != m_savedPopupBackdropBlur
                  || gtkOpacityControls() != savedGtkOpacity()
                  || _panelOpacity->value() != m_savedPanelOpacity);
 }
@@ -567,6 +578,8 @@ void StyleConfig::load()
     m_savedGtkPaletteEnabled = gtkPaletteEnabled();
     _gtkPaletteEnabled->setChecked(m_savedGtkPaletteEnabled);
     _gtkOpacitySettings->setEnabled(m_savedGtkPaletteEnabled);
+    m_savedPopupBackdropBlur = StyleConfigData::popupBackdropBlur();
+    _popupBackdropBlur->setChecked(m_savedPopupBackdropBlur);
     setGtkOpacityControls(savedGtkOpacity());
 
     const auto panelOpacity = plasmaPanelOpacity();
