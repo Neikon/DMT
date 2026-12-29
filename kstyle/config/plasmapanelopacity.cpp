@@ -4,6 +4,7 @@
 #include <KConfig>
 #include <KConfigGroup>
 
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -74,9 +75,22 @@ bool metadataMatches(const QDir &folder, const QString &key, int expected)
     return !QFileInfo(folder.absolutePath()).isSymLink() && metadata(folder).value(key).toInt(-1) == expected;
 }
 
+bool isContentHash(const QString &text)
+{
+    if (text.size() != 12)
+        return false;
+    for (const QChar &c : text) {
+        if (!c.isDigit() && (c < QLatin1Char('a') || c > QLatin1Char('f')))
+            return false;
+    }
+    return true;
+}
+
 // Read-only recognition of every managed format. v1-v6 carry only a panel
 // value, v7 adds a popup value, v10 reports the pair with default controls,
-// and v8/v9/v11 carry an explicit controls value.
+// and v8/v9/v11 carry an explicit controls value. Current v11 names append
+// a content hash of the rewritten base assets, so a base edit mints a new
+// variant ID instead of reusing a stale directory.
 std::optional<PlasmaBackgroundOpacities> managedOpacities(const QString &name)
 {
     const auto pairPrefix = [](const QString &prefix, const QString &name, PlasmaBackgroundOpacities &opacities) {
@@ -94,7 +108,14 @@ std::optional<PlasmaBackgroundOpacities> managedOpacities(const QString &name)
     };
     if (name.startsWith(themePrefix)) {
         PlasmaBackgroundOpacities opacities;
-        if (!triplePrefix(themePrefix, name, opacities) || !matchesAll(userThemes().filePath(name), opacities, true))
+        const auto parts = name.mid(themePrefix.size()).split(QLatin1Char('-'));
+        if (parts.size() != 3 && parts.size() != 4)
+            return std::nullopt;
+        if (!parsePercent(parts.at(0), opacities.panel) || !parsePercent(parts.at(1), opacities.popup)
+            || !parsePercent(parts.at(2), opacities.controls)
+            || (parts.size() == 4 && !isContentHash(parts.at(3))))
+            return std::nullopt;
+        if (!matchesAll(userThemes().filePath(name), opacities, true))
             return std::nullopt;
         return opacities;
     }
@@ -172,6 +193,43 @@ bool readAsset(const QDir &sourceWidgets, const QString &asset, QByteArray &cont
         return false;
     contents = file.readAll();
     return true;
+}
+
+// Fingerprint of the base inputs prepareTheme rewrites (plus the base
+// metadata it copies). Linked assets need no entry: they track the base
+// file. Unreadable inputs fail the apply instead of minting a bad target.
+std::optional<QString> baseFingerprint(const PlasmaBackgroundOpacities &opacities, const QString &panelPath,
+                                       const QString &popupPath)
+{
+    const QDir sourceWidgets(QFileInfo(panelPath).absoluteDir());
+    QDir source = sourceWidgets;
+    if (!source.cdUp())
+        return std::nullopt;
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    const auto add = [&hash](const QString &label, const QString &path) {
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly))
+            return false;
+        hash.addData(label.toLocal8Bit());
+        hash.addData(QByteArrayLiteral("\0"));
+        hash.addData(file.readAll());
+        hash.addData(QByteArrayLiteral("\0"));
+        return true;
+    };
+    if (!add(metadataFile, source.filePath(metadataFile)))
+        return std::nullopt;
+    if (opacities.panel != defaultPanelOpacity && !add(panelAsset, panelPath))
+        return std::nullopt;
+    if (opacities.popup != defaultPopupOpacity
+        && (!add(popupAsset, popupPath) || !add(QStringLiteral("widgets/") + tooltipAsset, sourceWidgets.filePath(tooltipAsset))))
+        return std::nullopt;
+    if (opacities.controls != defaultControlsOpacity
+        && (!add(QStringLiteral("widgets/") + buttonAsset, sourceWidgets.filePath(buttonAsset))
+            || !add(QStringLiteral("widgets/") + lineeditAsset, sourceWidgets.filePath(lineeditAsset))
+            || !add(QStringLiteral("widgets/") + switchAsset, sourceWidgets.filePath(switchAsset))
+            || !add(QStringLiteral("widgets/") + sliderAsset, sourceWidgets.filePath(sliderAsset))))
+        return std::nullopt;
+    return QString::fromLatin1(hash.result().toHex()).left(12);
 }
 
 bool prepareTheme(const QString &name, const PlasmaBackgroundOpacities &opacities, const QString &panelPath, const QString &popupPath)
@@ -343,8 +401,14 @@ bool applyPlasmaBackgroundOpacities(PlasmaBackgroundOpacities opacities)
 
     const bool defaults = opacities.panel == defaultPanelOpacity && opacities.popup == defaultPopupOpacity
         && opacities.controls == defaultControlsOpacity;
-    const QString target = defaults ? baseTheme : themePrefix + QString::number(opacities.panel) + QLatin1Char('-')
-        + QString::number(opacities.popup) + QLatin1Char('-') + QString::number(opacities.controls);
+    QString target = baseTheme;
+    if (!defaults) {
+        const auto fingerprint = baseFingerprint(opacities, panelSource, popupSource);
+        if (!fingerprint)
+            return false;
+        target = themePrefix + QString::number(opacities.panel) + QLatin1Char('-') + QString::number(opacities.popup)
+            + QLatin1Char('-') + QString::number(opacities.controls) + QLatin1Char('-') + *fingerprint;
+    }
     if (current != target) {
         if (target != baseTheme && !prepareTheme(target, opacities, panelSource, popupSource))
             return false;
