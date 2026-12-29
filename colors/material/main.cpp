@@ -584,11 +584,11 @@ static bool accentSelfTest(QCoreApplication &app)
     // A failed kdeglobals write retains the record.
     if (!seed(QStringLiteral("DMTDark"), temporary, false, original, true, true))
         return false;
-    QFile::setPermissions(configDir, QFile::ReadOwner | QFile::ExecOwner | QFile::ReadGroup | QFile::ExecGroup
-                              | QFile::ReadOther | QFile::ExecOther);
+    QFile::setPermissions(configDir, QFile::OwnerRead | QFile::OwnerExecute | QFile::GroupRead | QFile::GroupExecute
+                              | QFile::OtherRead | QFile::OtherExecute);
     runWatch();
-    QFile::setPermissions(configDir, QFile::ReadOwner | QFile::WriteOwner | QFile::ExecOwner | QFile::ReadGroup
-                              | QFile::ExecGroup | QFile::ReadOther | QFile::ExecOther);
+    QFile::setPermissions(configDir, QFile::OwnerRead | QFile::OwnerWrite | QFile::OwnerExecute | QFile::GroupRead
+                              | QFile::GroupExecute | QFile::OtherRead | QFile::OtherExecute);
     if (std::get<0>(readGlobals()) != temporary || !recorded())
         return false;
     // A held update lock (racing --select) blocks recovery.
