@@ -103,8 +103,9 @@ function(build_qt6)
 
     option(WITH_DECORATIONS "Build Darkly window decorations for KWin" ON)
 
+    # Check Quick's dependencies first so CMake names the missing component.
     find_package(Qt6 ${QT_MIN_VERSION} REQUIRED CONFIG COMPONENTS
-            Core Gui Widgets DBus Quick QuickWidgets OpenGL Network Qml)
+            Core Gui Widgets DBus OpenGL Network Qml Quick QuickWidgets)
     find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS
             CoreAddons
             ColorScheme
