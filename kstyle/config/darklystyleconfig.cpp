@@ -401,6 +401,7 @@ void StyleConfig::defaults()
     _oldTabbar->setChecked(false);
     _tabBarAltStyle->setChecked(false);
     _tabBarConnectedStyle->setChecked(false);
+    _quickSwitchStyle->setChecked(true);
     if (_veilEnabled->isEnabled())
         _veilEnabled->setChecked(true);
     if (_paletteMode->isEnabled())
