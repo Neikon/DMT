@@ -60,6 +60,18 @@ QByteArray windowCornerRadius()
     return QByteArray::number(effective * decorationSmallSpacing()) + "px";
 }
 
+QByteArray buttonCornerRadius()
+{
+    // [Common] ButtonCornerRadius: -1 = auto (current GTK capsule), 0 = square,
+    // otherwise the given logical pixel radius.
+    const int radius = KConfig(QStringLiteral("dmtrc"), KConfig::NoGlobals)
+                           .group(QStringLiteral("Common"))
+                           .readEntry(QStringLiteral("ButtonCornerRadius"), -1);
+    if (radius < 0)
+        return "999px";
+    return QByteArray::number(std::clamp(radius, 0, 32)) + "px";
+}
+
 bool writeStylesheet(const QString &path, const QByteArray &contents)
 {
     QSaveFile file(path);
@@ -138,6 +150,7 @@ bool prepareStylesheet(int version, bool enabled, const GtkSurfaceOpacity &opaci
                 return false;
             auto gtk4Style = controlColors(gtk4.readAll().trimmed(), opacity);
             gtk4Style.replace("@DMT_WINDOW_CORNER_RADIUS@", windowCornerRadius());
+            gtk4Style.replace("@DMT_BUTTON_CORNER_RADIUS@", buttonCornerRadius());
             style.updated += '\n' + gtk4Style;
         }
         style.updated += endMarker;
