@@ -4,6 +4,7 @@
 #include <KConfig>
 #include <KConfigGroup>
 
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -13,6 +14,7 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QXmlStreamReader>
 
 namespace Darkly
 {
@@ -74,9 +76,22 @@ bool metadataMatches(const QDir &folder, const QString &key, int expected)
     return !QFileInfo(folder.absolutePath()).isSymLink() && metadata(folder).value(key).toInt(-1) == expected;
 }
 
+bool isContentHash(const QString &text)
+{
+    if (text.size() != 12)
+        return false;
+    for (const QChar &c : text) {
+        if ((c < QLatin1Char('0') || c > QLatin1Char('9')) && (c < QLatin1Char('a') || c > QLatin1Char('f')))
+            return false;
+    }
+    return true;
+}
+
 // Read-only recognition of every managed format. v1-v6 carry only a panel
 // value, v7 adds a popup value, v10 reports the pair with default controls,
-// and v8/v9/v11 carry an explicit controls value.
+// and v8/v9/v11 carry an explicit controls value. Current v11 names append
+// a content hash of the rewritten base assets, so a base edit mints a new
+// variant ID instead of reusing a stale directory.
 std::optional<PlasmaBackgroundOpacities> managedOpacities(const QString &name)
 {
     const auto pairPrefix = [](const QString &prefix, const QString &name, PlasmaBackgroundOpacities &opacities) {
@@ -94,7 +109,14 @@ std::optional<PlasmaBackgroundOpacities> managedOpacities(const QString &name)
     };
     if (name.startsWith(themePrefix)) {
         PlasmaBackgroundOpacities opacities;
-        if (!triplePrefix(themePrefix, name, opacities) || !matchesAll(userThemes().filePath(name), opacities, true))
+        const auto parts = name.mid(themePrefix.size()).split(QLatin1Char('-'));
+        if (parts.size() != 3 && parts.size() != 4)
+            return std::nullopt;
+        if (!parsePercent(parts.at(0), opacities.panel) || !parsePercent(parts.at(1), opacities.popup)
+            || !parsePercent(parts.at(2), opacities.controls)
+            || (parts.size() == 4 && !isContentHash(parts.at(3))))
+            return std::nullopt;
+        if (!matchesAll(userThemes().filePath(name), opacities, true))
             return std::nullopt;
         return opacities;
     }
@@ -140,6 +162,16 @@ bool writeFile(const QString &path, const QByteArray &contents)
     return file.open(QIODevice::WriteOnly) && file.write(contents) == contents.size() && file.commit();
 }
 
+bool writeSvg(const QString &path, const QByteArray &contents)
+{
+    QXmlStreamReader xml(contents);
+    if (!xml.readNextStartElement() || xml.name() != QLatin1String("svg"))
+        return false;
+    while (!xml.atEnd())
+        xml.readNext();
+    return !xml.hasError() && writeFile(path, contents);
+}
+
 int countOccurrences(const QByteArray &haystack, const QByteArray &needle)
 {
     int count = 0;
@@ -172,6 +204,52 @@ bool readAsset(const QDir &sourceWidgets, const QString &asset, QByteArray &cont
         return false;
     contents = file.readAll();
     return true;
+}
+
+// Include copied contents and the origins of the links in the variant ID.
+// A linked file follows edits at its existing path.
+std::optional<QString> baseFingerprint(const PlasmaBackgroundOpacities &opacities, const QString &panelPath,
+                                       const QString &popupPath)
+{
+    const QDir sourceWidgets(QFileInfo(panelPath).absoluteDir());
+    QDir source = sourceWidgets;
+    if (!source.cdUp())
+        return std::nullopt;
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    const auto addName = [&hash](const QString &name) {
+        hash.addData(QFile::encodeName(name));
+        hash.addData(QByteArrayLiteral("\0"));
+    };
+    for (const auto &directory : {source, sourceWidgets, QFileInfo(popupPath).absoluteDir()}) {
+        addName(directory.absolutePath());
+        for (const auto &name : directory.entryList(QDir::AllEntries | QDir::NoDotAndDotDot, QDir::Name))
+            addName(name);
+        hash.addData(QByteArrayLiteral("\0"));
+    }
+    const auto add = [&hash, &addName](const QString &label, const QString &path) {
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly))
+            return false;
+        addName(label);
+        if (!hash.addData(&file))
+            return false;
+        hash.addData(QByteArrayLiteral("\0"));
+        return true;
+    };
+    if (!add(metadataFile, source.filePath(metadataFile)))
+        return std::nullopt;
+    if (opacities.panel != defaultPanelOpacity && !add(panelAsset, panelPath))
+        return std::nullopt;
+    if (opacities.popup != defaultPopupOpacity
+        && (!add(popupAsset, popupPath) || !add(QStringLiteral("widgets/") + tooltipAsset, sourceWidgets.filePath(tooltipAsset))))
+        return std::nullopt;
+    if (opacities.controls != defaultControlsOpacity
+        && (!add(QStringLiteral("widgets/") + buttonAsset, sourceWidgets.filePath(buttonAsset))
+            || !add(QStringLiteral("widgets/") + lineeditAsset, sourceWidgets.filePath(lineeditAsset))
+            || !add(QStringLiteral("widgets/") + switchAsset, sourceWidgets.filePath(switchAsset))
+            || !add(QStringLiteral("widgets/") + sliderAsset, sourceWidgets.filePath(sliderAsset))))
+        return std::nullopt;
+    return QString::fromLatin1(hash.result().toHex()).left(12);
 }
 
 bool prepareTheme(const QString &name, const PlasmaBackgroundOpacities &opacities, const QString &panelPath, const QString &popupPath)
@@ -295,15 +373,15 @@ bool prepareTheme(const QString &name, const PlasmaBackgroundOpacities &opacitie
 
     if (!linkAssets(source, target, {metadataFile, QStringLiteral("widgets"), QStringLiteral("dialogs")})
         || !linkAssets(sourceWidgets, QDir(target.filePath(QStringLiteral("widgets"))), excludedWidgets)
-        || (customPanel && !writeFile(target.filePath(panelAsset), panelSvg))
-        || (customControls && (!writeFile(target.filePath(QStringLiteral("widgets/") + buttonAsset), buttonSvg)
-                               || !writeFile(target.filePath(QStringLiteral("widgets/") + lineeditAsset), lineeditSvg)
-                               || !writeFile(target.filePath(QStringLiteral("widgets/") + switchAsset), switchSvg)
-                               || !writeFile(target.filePath(QStringLiteral("widgets/") + sliderAsset), sliderSvg)))
-        || (customPopup && !writeFile(target.filePath(QStringLiteral("widgets/") + tooltipAsset), tooltipSvg))
+        || (customPanel && !writeSvg(target.filePath(panelAsset), panelSvg))
+        || (customControls && (!writeSvg(target.filePath(QStringLiteral("widgets/") + buttonAsset), buttonSvg)
+                               || !writeSvg(target.filePath(QStringLiteral("widgets/") + lineeditAsset), lineeditSvg)
+                               || !writeSvg(target.filePath(QStringLiteral("widgets/") + switchAsset), switchSvg)
+                               || !writeSvg(target.filePath(QStringLiteral("widgets/") + sliderAsset), sliderSvg)))
+        || (customPopup && !writeSvg(target.filePath(QStringLiteral("widgets/") + tooltipAsset), tooltipSvg))
         || !linkAssets(sourceDialogs, QDir(target.filePath(QStringLiteral("dialogs"))),
                        customPopup ? QStringList{QStringLiteral("background.svg")} : QStringList{})
-        || (customPopup && !writeFile(target.filePath(popupAsset), popupSvg))
+        || (customPopup && !writeSvg(target.filePath(popupAsset), popupSvg))
         || !writeFile(target.filePath(metadataFile), QJsonDocument(information).toJson())
         || !root.rename(staging.path(), root.filePath(name)))
         return false;
@@ -343,8 +421,14 @@ bool applyPlasmaBackgroundOpacities(PlasmaBackgroundOpacities opacities)
 
     const bool defaults = opacities.panel == defaultPanelOpacity && opacities.popup == defaultPopupOpacity
         && opacities.controls == defaultControlsOpacity;
-    const QString target = defaults ? baseTheme : themePrefix + QString::number(opacities.panel) + QLatin1Char('-')
-        + QString::number(opacities.popup) + QLatin1Char('-') + QString::number(opacities.controls);
+    QString target = baseTheme;
+    if (!defaults) {
+        const auto fingerprint = baseFingerprint(opacities, panelSource, popupSource);
+        if (!fingerprint)
+            return false;
+        target = themePrefix + QString::number(opacities.panel) + QLatin1Char('-') + QString::number(opacities.popup)
+            + QLatin1Char('-') + QString::number(opacities.controls) + QLatin1Char('-') + *fingerprint;
+    }
     if (current != target) {
         if (target != baseTheme && !prepareTheme(target, opacities, panelSource, popupSource))
             return false;
