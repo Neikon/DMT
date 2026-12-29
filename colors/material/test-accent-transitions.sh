@@ -82,6 +82,15 @@ case "${1:-}" in
     --*) exit 0 ;;
 esac
 file="$XDG_CONFIG_HOME/kdeglobals"
+failure_stage="${DMT_STUB_FIXED_FAILURE:-}"
+if [ "${1:-}" = DMTDark ]; then
+    case "$failure_stage" in
+        before-manual|after-manual)
+            sed -i 's/^AccentColor=.*/AccentColor=50,60,70/; s/^accentColorFromWallpaper=.*/accentColorFromWallpaper=false/' "$file"
+            ;;
+    esac
+    [ "$failure_stage" != before-manual ] || exit 1
+fi
 if [ -f "$file" ]; then
     tmp="$XDG_CONFIG_HOME/.kdeglobals.tmp"
     if grep -q '^ColorScheme=' "$file"; then
@@ -96,7 +105,7 @@ if [ "$kill_parent" = 2 ]; then
     kill -9 "$PPID"
     exit 1
 fi
-exit 0
+[ -z "$failure_stage" ]
 STUB
 chmod +x "$ROOT/bin/plasma-apply-colorscheme" || exit 1
 
@@ -627,6 +636,35 @@ for successor in fixed external external-after-restore; do
     fi
     expect "$(pending)" false "watcher retires confirmed Fixed snapshot"
     expect "$(recorded)" false "watcher retires completed Pastel baseline"
+done
+
+# A failed report from the helper does not undo a concurrent user accent.
+# When the scheme was already applied, the selector can still finish.
+for stage in before-manual after after-manual; do
+    seed_globals DMTDark "$ORIGINAL" false
+    select_mode pastel
+    sed -i 's/^AccentColor=.*/AccentColor=29,53,79/' "$GLOBALS"
+    if [ "$stage" = before-manual ]; then
+        if DMT_STUB_FIXED_FAILURE="$stage" "$BIN" --select fixed; then
+            fail "unapplied Fixed transition reported success"
+        fi
+        expect "$(scheme)" DMTDarkPastel "failed Fixed transition keeps Pastel"
+        expect "$(accent)" 50,60,70 "failed Fixed transition keeps newer accent"
+        expect "$(wallpaper_flag)" false "failed Fixed transition keeps newer accent preference"
+        expect "$(recorded)" true "failed Fixed transition keeps pre-dynamic baseline"
+        select_mode fixed
+    else
+        DMT_STUB_FIXED_FAILURE="$stage" "$BIN" --select fixed || fail "applied Fixed transition failed to finish"
+    fi
+    if [ "$stage" = after-manual ]; then
+        expect "$(accent)" 50,60,70 "applied Fixed keeps newer accent"
+    else
+        expect "$(accent)" "$ORIGINAL" "Fixed restores baseline after failure or retry"
+    fi
+    expect "$(scheme)" DMTDark "Fixed is active"
+    expect "$(wallpaper_flag)" false "Fixed preserves restored or newer preference"
+    expect "$(pending)" false "completed Fixed retires pending snapshot"
+    expect "$(recorded)" false "completed Fixed retires baseline"
 done
 
 echo "accent-transitions: all scenarios passed"

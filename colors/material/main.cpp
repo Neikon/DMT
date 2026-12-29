@@ -453,7 +453,14 @@ bool changeMode(const QString &mode, KConfig &state)
         restoreAccent(general, saved);
     }
 
-    if (!globals.sync() || !applyScheme({target})) {
+    if (fixedFromPastel) {
+        // The helper can time out after Plasma applies Fixed. The active
+        // scheme decides whether to finish; this path has no keys to undo.
+        if (!applyScheme({target}) && activeScheme() != target)
+            return false;
+        if (!finishFixedFromPastel(globals, pending, saved))
+            return false;
+    } else if (!globals.sync() || !applyScheme({target})) {
         globals.reparseConfiguration();
         for (const auto &key : {"AccentColor", "accentColorFromWallpaper"}) {
             if (previous.contains(key))
@@ -479,8 +486,6 @@ bool changeMode(const QString &mode, KConfig &state)
         }
         return false;
     }
-    if (fixedFromPastel && !finishFixedFromPastel(globals, pending, saved))
-        return false;
     pending.deleteGroup();
     if (pastel && saved.readEntry("Recorded", false) && !saved.readEntry("LegacyPastelFallback", false))
         saved.writeEntry("MaterialOwnsAccent", false);
