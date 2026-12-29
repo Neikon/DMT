@@ -50,6 +50,16 @@ if(QT_MAJOR_VERSION EQUAL 6)
     target_include_directories(gtkcardopacity_test6 PRIVATE ../config)
 endif()
 
+if(QT_MAJOR_VERSION EQUAL 6)
+    ecm_add_test(
+        plasmapanelopacity_test.cpp
+        ../config/plasmapanelopacity.cpp
+        LINK_LIBRARIES Qt6::Test Qt6::Widgets KF6::ConfigCore
+        TEST_NAME plasmapanelopacity_test6
+    )
+    target_include_directories(plasmapanelopacity_test6 PRIVATE ../config)
+endif()
+
 # Test for blur helper behavior (config-only tests, no actual blur helper)
 ecm_add_test(
     blurhelper_test.cpp

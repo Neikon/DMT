@@ -6,8 +6,16 @@
 namespace Darkly
 {
 inline constexpr int defaultPanelOpacity = 90;
+inline constexpr int defaultPopupOpacity = 100;
 
-std::optional<int> plasmaPanelOpacity();
-bool applyPlasmaPanelOpacity(int opacity);
+struct PlasmaBackgroundOpacities
+{
+    int panel = defaultPanelOpacity;
+    int popup = defaultPopupOpacity;
+    bool operator==(const PlasmaBackgroundOpacities &) const = default;
+};
+
+std::optional<PlasmaBackgroundOpacities> plasmaBackgroundOpacities();
+bool applyPlasmaBackgroundOpacities(PlasmaBackgroundOpacities opacities);
 void refreshPlasmaPanelStyle();
 }
