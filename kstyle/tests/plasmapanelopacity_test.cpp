@@ -23,6 +23,7 @@ class PlasmaPanelOpacityTest : public QObject
     QString m_baseLineedit;
     QString m_baseSwitch;
     QString m_baseSlider;
+    QString m_baseTooltip;
 
     static bool writeFile(const QString &path, const QByteArray &contents)
     {
@@ -122,12 +123,17 @@ class PlasmaPanelOpacityTest : public QObject
         m_baseSlider += "<rect style=\"fill:#666666;fill-opacity:1;stroke-width:0.999997\"/>";
         m_baseSlider += "<rect style=\"opacity:1;fill:#666666;fill-opacity:1;stroke-width:0.999997\"/>";
         m_baseSlider += "</svg>";
+        m_baseTooltip = "<svg><mask id=\"tooltip-mask\"/><rect class=\"ColorScheme-Text\" style=\"fill:currentColor\"/>";
+        for (int i = 0; i < 9; ++i)
+            m_baseTooltip += "<rect class=\"ColorScheme-TooltipBackground\" style=\"opacity:0.94;fill:currentColor\"/>";
+        m_baseTooltip += "</svg>";
         writeFile(themeDir(QStringLiteral("dmt")) + QStringLiteral("/widgets/panel-background.svg"), m_basePanel.toLocal8Bit());
         writeFile(themeDir(QStringLiteral("dmt")) + QStringLiteral("/dialogs/background.svg"), m_basePopup.toLocal8Bit());
         writeFile(themeDir(QStringLiteral("dmt")) + QStringLiteral("/widgets/button.svg"), m_baseButton.toLocal8Bit());
         writeFile(themeDir(QStringLiteral("dmt")) + QStringLiteral("/widgets/lineedit.svg"), m_baseLineedit.toLocal8Bit());
         writeFile(themeDir(QStringLiteral("dmt")) + QStringLiteral("/widgets/switch.svg"), m_baseSwitch.toLocal8Bit());
         writeFile(themeDir(QStringLiteral("dmt")) + QStringLiteral("/widgets/slider.svg"), m_baseSlider.toLocal8Bit());
+        writeFile(themeDir(QStringLiteral("dmt")) + QStringLiteral("/widgets/tooltip.svg"), m_baseTooltip.toLocal8Bit());
         writeMetadata(QStringLiteral("dmt"), 90, 100);
     }
 
@@ -182,6 +188,38 @@ private Q_SLOTS:
         QVERIFY(popup.contains("<mask id=\"m\"/>"));
         // Panel default: asset stays byte-identical to the base theme.
         QCOMPARE(readFile(themeDir(QStringLiteral("dmt-panel-v11-90-45-100")) + QStringLiteral("/widgets/panel-background.svg")), m_basePanel.toLocal8Bit());
+    }
+
+    void testTooltipSharesPopupWithMinimum()
+    {
+        QVERIFY(Darkly::applyPlasmaBackgroundOpacities({90, 45}));
+        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v11-90-45-100"));
+        QVERIFY((Darkly::plasmaBackgroundOpacities() == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{90, 45}}));
+        const auto tooltip = readFile(themeDir(QStringLiteral("dmt-panel-v11-90-45-100")) + QStringLiteral("/widgets/tooltip.svg"));
+        QCOMPARE(countOccurrences(tooltip, "opacity:0.423;fill:currentColor"), 9);
+        QCOMPARE(countOccurrences(tooltip, "opacity:0.94;fill:currentColor"), 0);
+        QVERIFY(tooltip.contains("<mask id=\"tooltip-mask\"/>"));
+        QVERIFY(tooltip.contains("class=\"ColorScheme-Text\""));
+    }
+
+    void testTooltipMinimumFloor()
+    {
+        QVERIFY(Darkly::applyPlasmaBackgroundOpacities({90, 10}));
+        const auto tooltip = readFile(themeDir(QStringLiteral("dmt-panel-v11-90-10-100")) + QStringLiteral("/widgets/tooltip.svg"));
+        // Popup scales freely; the tooltip keeps its 45% minimum tint.
+        QCOMPARE(countOccurrences(tooltip, "opacity:0.423;fill:currentColor"), 9);
+        const auto popup = readFile(themeDir(QStringLiteral("dmt-panel-v11-90-10-100")) + QStringLiteral("/dialogs/background.svg"));
+        QCOMPARE(countOccurrences(popup, "opacity:0.092;fill:currentColor"), 9);
+        QVERIFY(Darkly::applyPlasmaBackgroundOpacities({90, 80}));
+        const auto scaled = readFile(themeDir(QStringLiteral("dmt-panel-v11-90-80-100")) + QStringLiteral("/widgets/tooltip.svg"));
+        QCOMPARE(countOccurrences(scaled, "opacity:0.752;fill:currentColor"), 9);
+    }
+
+    void testTooltipDefaultUnchanged()
+    {
+        QVERIFY(Darkly::applyPlasmaBackgroundOpacities({40, 100}));
+        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v11-40-100-100"));
+        QCOMPARE(readFile(themeDir(QStringLiteral("dmt-panel-v11-40-100-100")) + QStringLiteral("/widgets/tooltip.svg")), m_baseTooltip.toLocal8Bit());
     }
 
     void testPanelOnlyKeepsPopupByteIdentical()

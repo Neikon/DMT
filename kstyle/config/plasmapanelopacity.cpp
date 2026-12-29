@@ -32,6 +32,7 @@ const QString buttonAsset = QStringLiteral("button.svg");
 const QString lineeditAsset = QStringLiteral("lineedit.svg");
 const QString switchAsset = QStringLiteral("switch.svg");
 const QString sliderAsset = QStringLiteral("slider.svg");
+const QString tooltipAsset = QStringLiteral("tooltip.svg");
 const QString metadataFile = QStringLiteral("metadata.json");
 const QString opacityKey = QStringLiteral("X-DMT-Panel-Opacity");
 const QString popupOpacityKey = QStringLiteral("X-DMT-Popup-Opacity");
@@ -181,7 +182,9 @@ bool prepareTheme(const QString &name, const PlasmaBackgroundOpacities &opacitie
     if (QFileInfo::exists(root.filePath(name))) {
         if (managedOpacities(name) != opacities)
             return false;
-        const QStringList assets = {panelAsset, popupAsset};
+        QStringList assets = {panelAsset, popupAsset};
+        if (opacities.popup != defaultPopupOpacity)
+            assets << QStringLiteral("widgets/") + tooltipAsset;
         if (opacities.controls != defaultControlsOpacity)
             assets << QStringLiteral("widgets/") + buttonAsset << QStringLiteral("widgets/") + lineeditAsset
                     << QStringLiteral("widgets/") + switchAsset << QStringLiteral("widgets/") + sliderAsset;
@@ -206,6 +209,7 @@ bool prepareTheme(const QString &name, const PlasmaBackgroundOpacities &opacitie
     const bool customPopup = opacities.popup != defaultPopupOpacity;
     QByteArray panelSvg;
     QByteArray popupSvg;
+    QByteArray tooltipSvg;
     if (customPanel) {
         QFile panel(panelPath);
         if (!panel.open(QIODevice::ReadOnly))
@@ -226,6 +230,13 @@ bool prepareTheme(const QString &name, const PlasmaBackgroundOpacities &opacitie
             return false;
         popupSvg.replace(originalFill,
                          "opacity:" + QByteArray::number(0.92 * opacities.popup / 100.0) + ";fill:currentColor");
+        // Tooltips share the popup slider, but keep a minimum tint for the
+        // small-text surface; foreground, borders and mask are untouched.
+        const int tooltipOpacity = qMax(opacities.popup, 45);
+        if (!readAsset(sourceWidgets, tooltipAsset, tooltipSvg)
+            || !replaceToken(tooltipSvg, "opacity:0.94;fill:currentColor",
+                             "opacity:" + QByteArray::number(0.94 * tooltipOpacity / 100.0) + ";fill:currentColor", 9))
+            return false;
     }
 
     // Only background/track fills fade: switch active Highlight, slider
@@ -277,6 +288,8 @@ bool prepareTheme(const QString &name, const PlasmaBackgroundOpacities &opacitie
     QStringList excludedWidgets;
     if (customPanel)
         excludedWidgets << QStringLiteral("panel-background.svg");
+    if (customPopup)
+        excludedWidgets << tooltipAsset;
     if (customControls)
         excludedWidgets << buttonAsset << lineeditAsset << switchAsset << sliderAsset;
 
@@ -287,6 +300,7 @@ bool prepareTheme(const QString &name, const PlasmaBackgroundOpacities &opacitie
                                || !writeFile(target.filePath(QStringLiteral("widgets/") + lineeditAsset), lineeditSvg)
                                || !writeFile(target.filePath(QStringLiteral("widgets/") + switchAsset), switchSvg)
                                || !writeFile(target.filePath(QStringLiteral("widgets/") + sliderAsset), sliderSvg)))
+        || (customPopup && !writeFile(target.filePath(QStringLiteral("widgets/") + tooltipAsset), tooltipSvg))
         || !linkAssets(sourceDialogs, QDir(target.filePath(QStringLiteral("dialogs"))),
                        customPopup ? QStringList{QStringLiteral("background.svg")} : QStringList{})
         || (customPopup && !writeFile(target.filePath(popupAsset), popupSvg))
