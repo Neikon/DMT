@@ -417,4 +417,17 @@ sed -i 's/^ColorScheme=.*/ColorScheme=DMTDarkPastel/; s/^AccentColor=.*/AccentCo
 select_mode fixed
 expect "$(accent)" 50,60,70 "Fixed keeps external accent after failed first entry"
 
+# An unrelated scheme chosen after an interruption abandons the provisional
+# baseline, so a later external Pastel selection cannot inherit that record.
+seed_globals DMTDark "$ORIGINAL" false
+if DMT_STUB_KILL_PARENT=1 "$BIN" --select pastel; then
+    fail "interrupted entry reported success"
+fi
+sed -i 's/^ColorScheme=.*/ColorScheme=BreezeDark/' "$GLOBALS"
+run_watch
+expect "$(recorded)" false "unrelated scheme retires provisional record"
+sed -i 's/^ColorScheme=.*/ColorScheme=DMTDarkPastel/; s/^AccentColor=.*/AccentColor=50,60,70/' "$GLOBALS"
+select_mode fixed
+expect "$(accent)" 50,60,70 "external Pastel keeps its own accent"
+
 echo "accent-transitions: all scenarios passed"

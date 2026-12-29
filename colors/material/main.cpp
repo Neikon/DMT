@@ -471,16 +471,17 @@ bool recoverPendingAccent(KConfig &state)
         const QString schemeNow = general.readEntry("ColorScheme", QString{});
         const QString firstPastelFrom = pending.readEntry("FirstPastelFrom", QString{});
         if (!firstPastelFrom.isEmpty()) {
-            if (schemeNow == firstPastelFrom) {
-                if (general.readEntry("accentColorFromWallpaper", false) && sameAccentKey(general, pending, "AccentColor")) {
-                    restoreAccent(general, pending);
-                    if (!globals.sync()) {
-                        qWarning("Cannot restore the accent after an interrupted Pastel entry");
-                        return true;
-                    }
+            const bool wallpaperAccent = general.readEntry("accentColorFromWallpaper", false);
+            if (schemeNow == firstPastelFrom && wallpaperAccent && sameAccentKey(general, pending, "AccentColor")) {
+                restoreAccent(general, pending);
+                if (!globals.sync()) {
+                    qWarning("Cannot restore the accent after an interrupted Pastel entry");
+                    return true;
                 }
-                saved.deleteGroup();
             }
+            // Only keep the provisional baseline if Plasma applied this Pastel mode.
+            if (schemeNow != firstPastelFrom + pastelSuffix || !wallpaperAccent)
+                saved.deleteGroup();
             pending.deleteGroup();
             if (!state.sync())
                 qWarning("Cannot clear the pending Pastel entry snapshot");
