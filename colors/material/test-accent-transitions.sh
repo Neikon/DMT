@@ -246,6 +246,7 @@ fi
 select_mode pastel
 expect "$(scheme)" DMTDarkPastel "pastel after material scheme"
 expect "$(accent)" "$ORIGINAL" "pastel after material restores accent"
+grep -q -- '--accent-color #ff0a141e' "$DMT_STUB_LOG" || fail "Pastel did not apply the restored accent"
 expect "$(wallpaper_flag)" true "pastel after material flag"
 expect "$(recorded)" true "pastel after material keeps baseline"
 expect "$(saved_accent)" "$ORIGINAL" "pastel after material retains saved accent"
@@ -751,6 +752,37 @@ select_mode fixed
 expect "$(accent)" "83,132,180" "Fixed after Pastel retry restores accent"
 expect "$(wallpaper_flag)" true "Fixed after Pastel retry restores flag"
 
+# A legacy Pastel record only knows the observable pre-Material accent,
+# which must still be recoverable when an attempted exit is interrupted.
+seed_globals DMTDarkPastel "83,132,180" false
+select_mode material
+if DMT_STUB_KILL_PARENT=1 "$BIN" --select pastel; then
+    fail "interrupted legacy Material exit reported success"
+fi
+expect "$(accent)" "$TEMPORARY" "aborted legacy exit leaves Material accent"
+expect "$(wallpaper_flag)" false "aborted legacy exit leaves Material preference"
+sed -i 's/^ColorScheme=.*/ColorScheme=BreezeDark/' "$GLOBALS"
+run_watch
+expect "$(accent)" "83,132,180" "external legacy exit restores the observable accent"
+expect "$(wallpaper_flag)" false "external legacy exit restores the observable preference"
+expect "$(recorded)" false "external legacy exit clears baseline"
+expect "$(pending)" false "external legacy exit clears snapshot"
+
+# The helper can report success after an external scheme has superseded
+# Pastel. Material still owns its temporary values until #75 recovery.
+seed_globals DMTDark "83,132,180" false
+select_mode material
+if DMT_STUB_TRANSITION_VARIANT=BreezeDark "$BIN" --select pastel; then
+    fail "superseded Pastel transition reported success"
+fi
+expect "$(scheme)" BreezeDark "external scheme supersedes Pastel"
+expect "$(recorded)" true "superseded Pastel keeps recovery baseline"
+run_watch
+expect "$(accent)" "83,132,180" "external scheme recovers Material accent"
+expect "$(wallpaper_flag)" false "external scheme recovers Material preference"
+expect "$(recorded)" false "external recovery clears baseline"
+expect "$(pending)" false "external recovery clears snapshot"
+
 # Managed Material -> Pastel killed after either Pastel variant applies must
 # finish the Pastel accent from the pending snapshot, keeping the baseline.
 for variant in DMTDarkPastel DMTLightPastel; do
@@ -765,6 +797,7 @@ for variant in DMTDarkPastel DMTLightPastel; do
     expect "$(pending)" true "applied Pastel variant keeps snapshot"
     start_watch
     expect "$(accent)" "83,132,180" "watcher finishes Pastel accent"
+    grep -q -- '--accent-color #ff5384b4' "$DMT_STUB_LOG" || fail "watcher did not apply the Pastel accent"
     expect "$(wallpaper_flag)" true "watcher finishes Pastel flag"
     expect "$(pending)" false "watcher clears Pastel snapshot"
     expect "$(recorded)" true "watcher keeps baseline while Pastel"
