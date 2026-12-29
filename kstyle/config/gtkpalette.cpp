@@ -140,7 +140,7 @@ enum class PrepareResult {
 bool pathIsMissing(const QString &path)
 {
     std::error_code error;
-    const auto status = std::filesystem::symlink_status(QFile::encodeName(path).constData(), error);
+    const auto status = std::filesystem::status(QFile::encodeName(path).constData(), error);
     return status.type() == std::filesystem::file_type::not_found
         && (!error || error == std::errc::no_such_file_or_directory);
 }

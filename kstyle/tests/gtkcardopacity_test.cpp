@@ -12,6 +12,7 @@
 #include <QTemporaryDir>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 
 #include "gtkpalette.h"
 
@@ -390,6 +391,16 @@ void GtkCardOpacityTest::testDisableCleansNonIntegratedManagedBlock()
     QVERIFY(Darkly::applyGtkPalette(false, {48, 45, 45, 0}));
     QCOMPARE(readGtkCss(3), QStringLiteral("/* custom */"));
     QCOMPARE(readGtkCss(4), QStringLiteral("@import 'colors.css';\n"));
+
+    // A missing symlink target is also absent. Disabling still cleans GTK 4.
+    QVERIFY(Darkly::applyGtkPalette(true, {48, 45, 45, 0}));
+    const auto gtk3Path = m_configDir.filePath(QStringLiteral("gtk-3.0/gtk.css"));
+    QVERIFY(QFile::remove(gtk3Path));
+    QVERIFY(QFile::link(m_configDir.filePath(QStringLiteral("missing.css")), gtk3Path));
+    QVERIFY(Darkly::applyGtkPalette(false, {48, 45, 45, 0}));
+    QVERIFY(QFileInfo(gtk3Path).isSymLink());
+    QCOMPARE(readGtkCss(4), QStringLiteral("@import 'colors.css';\n"));
+    QVERIFY(QFile::remove(gtk3Path));
 }
 
 QTEST_MAIN(GtkCardOpacityTest)
