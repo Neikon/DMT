@@ -130,6 +130,24 @@ ln -s -- "$tmp/external" "$data/plasma"
 expect_failure parent
 [[ -z "$(ls -A -- "$tmp/external")" ]] || fail 'parent: link created through symlinked parent'
 
+# The configured data root can have a trailing slash.
+setup_home data-root
+rmdir -- "$data"
+printf sentinel > "$data"
+data="$data/"
+expect_failure data-root
+[[ $(<"${data%/}") == sentinel ]] || fail 'data-root: regular file modified'
+
+# The hook uses the same parent checks as exposed links.
+setup_home hook-parent-file
+touch -- "$config/plasma-workspace"
+expect_failure hook-parent-file
+
+setup_home hook-parent-link
+ln -s -- "$tmp/external" "$config/plasma-workspace"
+expect_failure hook-parent-link
+[[ ! -e "$tmp/external/env" ]] || fail 'hook-parent-link: hook written through symlink'
+
 # Helper destination as regular file: intact.
 setup_home helper
 mkdir -p -- "$home/.local/bin"

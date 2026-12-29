@@ -51,24 +51,12 @@ link_src+=("$prefix/etc/xdg/autostart/dmt-material-colors.desktop")
 link_dst+=("$config/autostart/dmt-material-colors.desktop")
 link_root+=("$config")
 
-# Reject any destination or parent that would be overwritten or written
-# through, before CMake runs or the prefix is touched. An exact symlink
-# already pointing at its source is kept.
-preflight_destination() {
-    local source=$1 destination=$2 root=$3 parent
-    if [[ -L "$destination" ]]; then
-        if [[ $(readlink -- "$destination") == "$source" ]]; then
-            return 0
-        fi
-        printf 'DMT destination is already in use: %s\n' "$destination" >&2
-        return 1
-    fi
-    if [[ -e "$destination" ]]; then
-        printf 'DMT destination is already in use: %s\n' "$destination" >&2
-        return 1
-    fi
+# Refuse to write through conflicting parents inside the registration root.
+preflight_parent() {
+    local destination=$1 root parent
+    root=$(dirname -- "$2/.dmt-root")
     parent=$(dirname -- "$destination")
-    while [[ "$parent" == "$root" || "$parent" == "$root"/* ]]; do
+    while [[ "$parent" == "$root" || "$parent" == "${root%/}"/* ]]; do
         if [[ -L "$parent" || ( -e "$parent" && ! -d "$parent" ) ]]; then
             printf 'DMT destination parent is already in use: %s\n' "$parent" >&2
             return 1
@@ -76,6 +64,18 @@ preflight_destination() {
         [[ "$parent" == "$root" ]] && break
         parent=$(dirname -- "$parent")
     done
+}
+
+preflight_destination() {
+    local source=$1 destination=$2 root=$3
+    preflight_parent "$destination" "$root" || return 1
+    if [[ -L "$destination" && $(readlink -- "$destination") == "$source" ]]; then
+        return 0
+    fi
+    if [[ -L "$destination" || -e "$destination" ]]; then
+        printf 'DMT destination is already in use: %s\n' "$destination" >&2
+        return 1
+    fi
 }
 
 link_entry() {
@@ -120,6 +120,7 @@ if [[ -L "$hook" || ( -e "$hook" && ! -f "$hook" ) || ( -f "$hook" && $(head -n 
     exit 1
 fi
 
+preflight_parent "$hook" "$config" || exit 1
 for i in "${!link_dst[@]}"; do
     preflight_destination "${link_src[$i]}" "${link_dst[$i]}" "${link_root[$i]}" || exit 1
 done
