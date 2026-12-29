@@ -101,7 +101,7 @@ wallpaper_flag() { value "$GLOBALS" accentColorFromWallpaper; }
 recorded() { has_key "$STATE" Recorded && [ "$(value "$STATE" Recorded)" = true ] && echo true || echo false; }
 saved_accent() { value "$STATE" AccentColor; }
 saved_wallpaper() { value "$STATE" accentColorFromWallpaper; }
-pending() { has_key "$STATE" PendingPastelTransition && [ "$(value "$STATE" PendingPastelTransition)" = true ] && echo true || echo false; }
+pending() { has_key "$STATE" PendingPaletteTransition && [ "$(value "$STATE" PendingPaletteTransition)" = true ] && echo true || echo false; }
 
 reset() {
     rm -f "$GLOBALS" "$STATE" "$DMT_STUB_LOG" \
@@ -129,10 +129,10 @@ seed_record() { # accent(-=absent) wallpaper(-=absent)
 
 seed_pending() { # accent(-=absent) wallpaper(-=absent); appends after seed_record
     {
-        printf '[AccentBeforePastelTransition]\n'
+        printf '[AccentBeforePaletteTransition]\n'
         [ "$1" != - ] && printf 'AccentColor=%s\n' "$1"
         [ "$2" != - ] && printf 'accentColorFromWallpaper=%s\n' "$2"
-        printf 'PendingPastelTransition=true\n'
+        printf 'PendingPaletteTransition=true\n'
     } >> "$STATE"
 }
 
@@ -432,5 +432,16 @@ expect "$(recorded)" false "unrelated scheme retires provisional record"
 sed -i 's/^ColorScheme=.*/ColorScheme=DMTDarkPastel/; s/^AccentColor=.*/AccentColor=50,60,70/' "$GLOBALS"
 select_mode fixed
 expect "$(accent)" 50,60,70 "external Pastel keeps its own accent"
+
+# First Material entry is provisional too: a later external Pastel scheme
+# must not inherit its baseline if the initial helper never applied Material.
+seed_globals DMTDark "$ORIGINAL" false
+if DMT_STUB_KILL_PARENT=1 "$BIN" --select material; then
+    fail "interrupted first Material entry reported success"
+fi
+expect "$(pending)" true "interrupted first Material entry keeps snapshot"
+sed -i 's/^ColorScheme=.*/ColorScheme=DMTDarkPastel/; s/^AccentColor=.*/AccentColor=50,60,70/' "$GLOBALS"
+select_mode fixed
+expect "$(accent)" 50,60,70 "external Pastel keeps its own accent after interrupted Material"
 
 echo "accent-transitions: all scenarios passed"
