@@ -138,6 +138,13 @@ data="$data/"
 expect_failure data-root
 [[ $(<"${data%/}") == sentinel ]] || fail 'data-root: regular file modified'
 
+# A blocked path above the data root also prevents registration.
+setup_home data-ancestor
+printf sentinel > "$home/blocked"
+data="$home/blocked/share"
+expect_failure data-ancestor
+[[ $(<"$home/blocked") == sentinel ]] || fail 'data-ancestor: regular file modified'
+
 # The hook uses the same parent checks as exposed links.
 setup_home hook-parent-file
 touch -- "$config/plasma-workspace"

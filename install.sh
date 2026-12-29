@@ -56,12 +56,12 @@ preflight_parent() {
     local destination=$1 root parent
     root=$(dirname -- "$2/.dmt-root")
     parent=$(dirname -- "$destination")
-    while [[ "$parent" == "$root" || "$parent" == "${root%/}"/* ]]; do
+    while [[ ! -d "$parent" || "$parent" == "$root" || "$parent" == "${root%/}"/* ]]; do
         if [[ -L "$parent" || ( -e "$parent" && ! -d "$parent" ) ]]; then
             printf 'DMT destination parent is already in use: %s\n' "$parent" >&2
             return 1
         fi
-        [[ "$parent" == "$root" ]] && break
+        [[ "$parent" == / || "$parent" == . ]] && break
         parent=$(dirname -- "$parent")
     done
 }
