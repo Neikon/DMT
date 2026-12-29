@@ -70,6 +70,7 @@ QtObject {
                 }
 
                 MultiEffect {
+                    id: blurred
                     anchors.fill: parent
                     source: capture
                     blurEnabled: true
@@ -78,6 +79,43 @@ QtObject {
                     autoPaddingEnabled: false
                     maskEnabled: true
                     maskSource: roundedMask
+                }
+
+                // Frosted-glass finish closer to Better Blur DX: subtle
+                // chromatic dispersion plus animated grain over the blur.
+                ShaderEffectSource {
+                    id: blurCapture
+                    sourceItem: blurred
+                    live: true
+                    visible: false
+                }
+
+                ShaderEffect {
+                    anchors.fill: parent
+                    property variant source: blurCapture
+                    property real time: 0
+                    NumberAnimation on time {
+                        running: true
+                        from: 0
+                        to: 1
+                        duration: 1000
+                        loops: -1
+                    }
+                    fragmentShader: "
+                        varying vec2 qt_TexCoord0;
+                        uniform sampler2D source;
+                        uniform float time;
+                        void main() {
+                            vec2 dir = (qt_TexCoord0 - vec2(0.5)) * 2.0;
+                            vec3 col;
+                            col.r = texture2D(source, qt_TexCoord0 + dir * 0.0055).r;
+                            col.g = texture2D(source, qt_TexCoord0 + dir * 0.002).g;
+                            col.b = texture2D(source, qt_TexCoord0 - dir * 0.0015).b;
+                            float alpha = texture2D(source, qt_TexCoord0).a;
+                            float grain = fract(sin(dot(gl_FragCoord.xy + fract(time) * 137.0,
+                                                        vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+                            gl_FragColor = vec4(col + grain * 0.035, alpha);
+                        }"
                 }
 
                 Connections {
