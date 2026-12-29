@@ -221,9 +221,10 @@ dropdown > button.toggle:hover:not(:disabled) {
   background-color: alpha(mix(@theme_bg_color, @theme_selected_bg_color, 0.21), @DMT_INPUT_ALPHA@);
 }
 
-/* Window controls (headerbar windowcontrols button.titlebutton) keep the stock
-   circular Adwaita fill and hover/pressed/focus states. */
-headerbar button.image-button:not(.flat):not(.titlebutton), headerbar menubutton > button:not(.flat) {
+/* Window controls are direct children of windowcontrols (image-button plus
+   minimize/maximize/close, no titlebutton class); keep their stock circular
+   Adwaita fill and hover/pressed/focus states. */
+headerbar > button.image-button:not(.flat), headerbar :not(windowcontrols) > button.image-button:not(.flat), headerbar menubutton > button:not(.flat) {
   background-color: alpha(mix(@theme_bg_color, @theme_fg_color, 0.08), @DMT_BUTTON_ALPHA@);
   border-color: alpha(alpha(@theme_fg_color, 0.18), @DMT_BUTTON_ALPHA@);
   background-image: none;
