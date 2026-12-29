@@ -91,11 +91,12 @@ esac
 [ "$failure_stage" != before-manual ] || exit 1
 if [ -f "$file" ]; then
     tmp="$XDG_CONFIG_HOME/.kdeglobals.tmp"
+    applied_scheme="${DMT_STUB_TRANSITION_VARIANT:-$1}"
     if grep -q '^ColorScheme=' "$file"; then
-        sed "s/^ColorScheme=.*/ColorScheme=$1/" "$file" > "$tmp"
+        sed "s/^ColorScheme=.*/ColorScheme=$applied_scheme/" "$file" > "$tmp"
     else
         cp "$file" "$tmp"
-        printf 'ColorScheme=%s\n' "$1" >> "$tmp"
+        printf 'ColorScheme=%s\n' "$applied_scheme" >> "$tmp"
     fi
     mv "$tmp" "$file"
 fi
@@ -681,6 +682,29 @@ for entry in fixed pastel material; do
         expect "$(accent)" "$ORIGINAL" "Fixed restores baseline after dynamic timeout"
         expect "$(wallpaper_flag)" false "Fixed restores preference after dynamic timeout"
     done
+done
+
+# A light/dark switch after Plasma applies the mode keeps its ownership
+# and baseline even if the original command then fails.
+for variant in DMTLightPastel DMTLightMaterial; do
+    case "$variant" in
+        *Pastel) target=pastel ;;
+        *Material) target=material ;;
+    esac
+    seed_globals DMTDark "$ORIGINAL" false
+    DMT_STUB_TRANSITION_FAILURE=after DMT_STUB_TRANSITION_VARIANT="$variant" select_mode "$target"
+    expect "$(scheme)" "$variant" "timeout preserves applied dynamic variant"
+    expect "$(recorded)" true "alternate variant keeps baseline"
+    if [ "$target" = material ]; then
+        expect "$(accent)" "$TEMPORARY" "alternate Material keeps temporary accent"
+        expect "$(wallpaper_flag)" false "alternate Material keeps wallpaper accent disabled"
+    else
+        expect "$(wallpaper_flag)" true "alternate Pastel keeps wallpaper accent enabled"
+    fi
+    select_mode fixed
+    expect "$(scheme)" DMTLight "Fixed uses base of current variant"
+    expect "$(accent)" "$ORIGINAL" "Fixed restores baseline from alternate variant"
+    expect "$(wallpaper_flag)" false "Fixed restores preference from alternate variant"
 done
 
 # A dynamic scheme that did not apply cannot roll back a newer accent.

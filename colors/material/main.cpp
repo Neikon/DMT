@@ -460,9 +460,12 @@ bool changeMode(const QString &mode, KConfig &state)
     }
 
     const auto attempted = accentKeys(general);
-    // A timeout can follow successful application. Only undo a failed change
-    // while the keys still match our write.
-    if ((!fixedFromPastel && !globals.sync()) || (!applyScheme({target}) && activeScheme() != target)) {
+    const bool synced = fixedFromPastel || globals.sync();
+    const QString applied = synced && applyScheme({target}) ? target : activeScheme();
+    // Plasma may already have switched between light and dark variants of
+    // the requested dynamic mode by the time a delayed helper reports back.
+    const bool reachedMode = material ? isMaterialScheme(applied) : pastel ? isPastelScheme(applied) : applied == target;
+    if (!synced || !reachedMode) {
         if (fixedFromPastel)
             return false;
         globals.reparseConfiguration();
