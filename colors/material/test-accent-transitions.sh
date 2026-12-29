@@ -725,6 +725,76 @@ expect "$(scheme)" DMTLight "Fixed uses base of recovered Pastel variant"
 expect "$(accent)" "$ORIGINAL" "Fixed restores baseline from recovered Pastel variant"
 expect "$(wallpaper_flag)" false "Fixed restores preference from recovered Pastel variant"
 
+# Managed Material -> Pastel killed before the scheme applies must leave
+# Material's temporary keys intact and keep a pending snapshot.
+seed_globals DMTDark "83,132,180" true
+select_mode material
+if DMT_STUB_KILL_PARENT=1 "$BIN" --select pastel; then
+    fail "interrupted Material -> Pastel reported success"
+fi
+expect "$(scheme)" DMTDarkMaterial "killed Pastel entry keeps Material"
+expect "$(accent)" "$TEMPORARY" "killed Pastel entry keeps Material accent"
+expect "$(wallpaper_flag)" false "killed Pastel entry keeps Material flag"
+expect "$(pending)" true "killed Pastel entry keeps snapshot"
+expect "$(recorded)" true "killed Pastel entry keeps baseline"
+start_watch
+expect "$(accent)" "$TEMPORARY" "watcher keeps Material accent after killed entry"
+expect "$(wallpaper_flag)" false "watcher keeps Material flag after killed entry"
+expect "$(pending)" true "watcher keeps unapplied Pastel snapshot"
+stop_watcher
+select_mode pastel
+expect "$(scheme)" DMTDarkPastel "Pastel retry applies Pastel"
+expect "$(accent)" "83,132,180" "Pastel retry restores baseline accent"
+expect "$(wallpaper_flag)" true "Pastel retry enables wallpaper accent"
+expect "$(pending)" false "Pastel retry clears snapshot"
+select_mode fixed
+expect "$(accent)" "83,132,180" "Fixed after Pastel retry restores accent"
+expect "$(wallpaper_flag)" true "Fixed after Pastel retry restores flag"
+
+# Managed Material -> Pastel killed after either Pastel variant applies must
+# finish the Pastel accent from the pending snapshot, keeping the baseline.
+for variant in DMTDarkPastel DMTLightPastel; do
+    seed_globals DMTDark "83,132,180" false
+    select_mode material
+    if DMT_STUB_KILL_PARENT=2 DMT_STUB_TRANSITION_VARIANT="$variant" "$BIN" --select pastel; then
+        fail "interrupted Material -> Pastel reported success"
+    fi
+    expect "$(scheme)" "$variant" "helper applied Pastel variant before interruption"
+    expect "$(accent)" "$TEMPORARY" "applied Pastel variant keeps Material accent"
+    expect "$(wallpaper_flag)" false "applied Pastel variant keeps Material flag"
+    expect "$(pending)" true "applied Pastel variant keeps snapshot"
+    start_watch
+    expect "$(accent)" "83,132,180" "watcher finishes Pastel accent"
+    expect "$(wallpaper_flag)" true "watcher finishes Pastel flag"
+    expect "$(pending)" false "watcher clears Pastel snapshot"
+    expect "$(recorded)" true "watcher keeps baseline while Pastel"
+    stop_watcher
+    case "$variant" in
+        DMTDarkPastel) fixed_scheme=DMTDark ;;
+        DMTLightPastel) fixed_scheme=DMTLight ;;
+    esac
+    select_mode fixed
+    expect "$(scheme)" "$fixed_scheme" "Fixed uses base of applied Pastel variant"
+    expect "$(accent)" "83,132,180" "Fixed restores baseline after applied Pastel"
+    expect "$(wallpaper_flag)" false "Fixed restores baseline flag after applied Pastel"
+done
+
+# The same after-apply finish restores a baseline whose flag was absent.
+seed_globals DMTDark "83,132,180" -
+select_mode material
+if DMT_STUB_KILL_PARENT=2 "$BIN" --select pastel; then
+    fail "interrupted Material -> Pastel reported success"
+fi
+start_watch
+expect "$(accent)" "83,132,180" "watcher finishes Pastel accent from absent flag"
+expect "$(wallpaper_flag)" true "watcher finishes Pastel flag from absent flag"
+stop_watcher
+select_mode fixed
+expect "$(accent)" "83,132,180" "Fixed restores accent from absent flag"
+if has_key "$GLOBALS" accentColorFromWallpaper; then
+    fail "Fixed invented a wallpaper flag that was absent"
+fi
+
 # A dynamic scheme that did not apply cannot roll back a newer accent.
 for mode in pastel material; do
     seed_globals DMTDark "$ORIGINAL" true
