@@ -36,6 +36,7 @@ private Q_SLOTS:
     void testDisableRestoresPrefix();
     void testControlAlphasOnRefresh();
     void testWindowCornerRadius();
+    void testButtonCornerRadius();
 };
 
 void GtkCardOpacityTest::initTestCase()
@@ -169,6 +170,33 @@ void GtkCardOpacityTest::testWindowCornerRadius()
     writeDmtrc("[Windeco]\nOtherCornerRadius=-1\n[Common]\nCornerRadius=3\n");
     Darkly::refreshGtkPalette();
     QVERIFY(readGtkCss(4).contains(radius(3)));
+}
+
+void GtkCardOpacityTest::testButtonCornerRadius()
+{
+    const QString rule = QStringLiteral(":not(windowcontrols):not(menubutton):not(dropdown):not(spinbutton) > button.text-button:not(.flat):not(.image-button) {\n  border-radius: %1px;\n}");
+
+    // No dmtrc: unset ButtonCornerRadius defaults to auto (capsule).
+    QVERIFY(Darkly::applyGtkPalette(true, {}));
+    QVERIFY(readGtkCss(4).contains(rule.arg(999)));
+    QVERIFY(!readGtkCss(4).contains(QStringLiteral("@DMT_BUTTON_CORNER_RADIUS@")));
+    QVERIFY(!readGtkCss(3).contains(QStringLiteral("button.text-button")));
+    QVERIFY(!readGtkCss(3).contains(QStringLiteral("@DMT_BUTTON_CORNER_RADIUS@")));
+
+    // Square corners.
+    writeDmtrc("[Common]\nButtonCornerRadius=0\n");
+    Darkly::refreshGtkPalette();
+    QVERIFY(readGtkCss(4).contains(rule.arg(0)));
+    QVERIFY(!readGtkCss(3).contains(QStringLiteral("button.text-button")));
+
+    // Explicit positive radius, then back to auto.
+    writeDmtrc("[Common]\nButtonCornerRadius=8\n");
+    Darkly::refreshGtkPalette();
+    QVERIFY(readGtkCss(4).contains(rule.arg(8)));
+
+    writeDmtrc("[Common]\nButtonCornerRadius=-1\n");
+    Darkly::refreshGtkPalette();
+    QVERIFY(readGtkCss(4).contains(rule.arg(999)));
 }
 
 QTEST_MAIN(GtkCardOpacityTest)

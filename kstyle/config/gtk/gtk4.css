@@ -231,6 +231,13 @@ headerbar > button.image-button:not(.flat), headerbar :not(windowcontrols) > but
   box-shadow: none;
 }
 
+/* Normal text push/toggle buttons only: exclude window controls, menu,
+   dropdown and spin-button children, plus flat and icon-only buttons.
+   Suggested, destructive and disabled buttons keep this radius. */
+:not(windowcontrols):not(menubutton):not(dropdown):not(spinbutton) > button.text-button:not(.flat):not(.image-button) {
+  border-radius: @DMT_BUTTON_CORNER_RADIUS@;
+}
+
 /* Keep the soft shadow behind the window and tint the hard CSD outline. */
 window.csd:not(.maximized):not(.fullscreen):not(.tiled):not(.tiled-top):not(.tiled-bottom):not(.tiled-left):not(.tiled-right):not(.popup):not(.dialog) {
   border-radius: @DMT_WINDOW_CORNER_RADIUS@;
