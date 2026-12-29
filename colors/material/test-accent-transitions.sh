@@ -79,7 +79,12 @@ if [ "${DMT_STUB_FAIL:-0}" = 1 ]; then
     exit 1
 fi
 case "${1:-}" in
-    --*) exit 0 ;;
+    --*)
+        if [ -n "${DMT_STUB_ACCENT_VARIANT:-}" ]; then
+            sed -i "s/^ColorScheme=.*/ColorScheme=$DMT_STUB_ACCENT_VARIANT/" "$XDG_CONFIG_HOME/kdeglobals"
+        fi
+        exit 0
+        ;;
 esac
 file="$XDG_CONFIG_HOME/kdeglobals"
 failure_stage="${DMT_STUB_TRANSITION_FAILURE:-}"
@@ -827,6 +832,39 @@ expect "$(accent)" "83,132,180" "Fixed restores accent from absent flag"
 if has_key "$GLOBALS" accentColorFromWallpaper; then
     fail "Fixed invented a wallpaper flag that was absent"
 fi
+
+# An external Pastel variant can also supersede Fixed while DMT is
+# applying the deferred accent. Preserve the baseline for the next exit.
+seed_globals DMTDark "83,132,180" false
+select_mode pastel
+sed -i 's/^AccentColor=.*/AccentColor=50,60,70/' "$GLOBALS"
+if DMT_STUB_ACCENT_VARIANT=DMTLightPastel "$BIN" --select fixed; then
+    fail "superseded Fixed accent application reported success"
+fi
+expect "$(scheme)" DMTLightPastel "external Pastel supersedes Fixed"
+expect "$(accent)" 50,60,70 "superseded Fixed keeps the current Pastel accent"
+expect "$(recorded)" true "superseded Fixed keeps the pre-dynamic baseline"
+select_mode fixed
+expect "$(scheme)" DMTLight "retry applies Fixed from the current variant"
+expect "$(accent)" "83,132,180" "retry restores the pre-dynamic accent"
+expect "$(wallpaper_flag)" false "retry restores the pre-dynamic preference"
+expect "$(pending)" false "retry clears the superseded snapshot"
+
+# A superseded first entry must not leave a baseline that could override
+# a manual accent when the user later chooses an external Pastel scheme.
+for mode in pastel material; do
+    seed_globals DMTDark "$ORIGINAL" false
+    if DMT_STUB_TRANSITION_VARIANT=BreezeDark "$BIN" --select "$mode"; then
+        fail "superseded first dynamic entry reported success"
+    fi
+    expect "$(scheme)" BreezeDark "external scheme supersedes first entry"
+    expect "$(recorded)" false "superseded first entry retires provisional baseline"
+    expect "$(pending)" false "superseded first entry retires temporary snapshot"
+    sed -i 's/^ColorScheme=.*/ColorScheme=DMTDarkPastel/; s/^AccentColor=.*/AccentColor=50,60,70/' "$GLOBALS"
+    select_mode fixed
+    expect "$(accent)" 50,60,70 "external Pastel preserves manual accent on return to Fixed"
+    expect "$(wallpaper_flag)" false "external Pastel preserves manual preference on return to Fixed"
+done
 
 # A dynamic scheme that did not apply cannot roll back a newer accent.
 for mode in pastel material; do

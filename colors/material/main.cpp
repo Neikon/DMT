@@ -469,9 +469,11 @@ bool changeMode(const QString &mode, KConfig &state)
 
     const auto attempted = accentKeys(general);
     const bool synced = deferAccent || globals.sync();
-    const QString applied = synced && applyScheme({target}) ? target : activeScheme();
-    // Plasma may already have switched between light and dark variants of
-    // the requested dynamic mode by the time a delayed helper reports back.
+    if (synced)
+        applyScheme({target});
+    // Plasma can finish before a helper times out, or switch schemes again
+    // before a successful helper returns. Check what is active now.
+    const QString applied = activeScheme();
     const bool reachedMode = material ? isMaterialScheme(applied) : pastel ? isPastelScheme(applied) : applied == target;
     if (!synced || !reachedMode) {
         if (deferAccent)
@@ -503,10 +505,13 @@ bool changeMode(const QString &mode, KConfig &state)
         }
         return false;
     }
-    if (deferAccent && !finishDeferredAccent(globals, pending, saved))
-        return false;
-    if (pastelFromMaterial && !isPastelScheme(general.readEntry("ColorScheme", QString{})))
-        return false; // The watcher handles the superseding scheme.
+    if (deferAccent) {
+        if (!finishDeferredAccent(globals, pending, saved))
+            return false;
+        const QString confirmed = general.readEntry("ColorScheme", QString{});
+        if (pastelFromMaterial ? !isPastelScheme(confirmed) : confirmed != target)
+            return false; // The watcher handles the superseding scheme.
+    }
     pending.deleteGroup();
     if (pastel && saved.readEntry("Recorded", false) && !saved.readEntry("LegacyPastelFallback", false))
         saved.writeEntry("MaterialOwnsAccent", false);
