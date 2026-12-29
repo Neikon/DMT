@@ -23,6 +23,7 @@
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QThread>
 #include <QTimer>
 #include <QUrl>
 
@@ -597,16 +598,20 @@ static bool accentSelfTest(QCoreApplication &app)
                               | QFile::ExeGroup | QFile::ReadOther | QFile::ExeOther);
     if (std::get<0>(readGlobals()) != temporary || !recorded())
         return false;
-    // A held update lock (racing --select) blocks recovery.
+    // A held update lock (racing --select) blocks recovery. The holder must
+    // be a separate process: flock locks are per-process, so an in-process
+    // QLockFile would not block the watcher.
     if (!seed(QStringLiteral("DMTDark"), temporary, false, original, true, true))
         return false;
-    {
-        QLockFile lock(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)
-                       + QStringLiteral("/dmt-material-update.lock"));
-        if (!lock.tryLock() || !runWatch())
-            return false;
-    }
-    return std::get<0>(readGlobals()) == temporary && recorded();
+    QProcess holder;
+    holder.start(QCoreApplication::applicationFilePath(), {QStringLiteral("--hold-update-lock")});
+    if (!holder.waitForStarted(5000))
+        return false;
+    QThread::sleep(1);
+    const bool watched = runWatch();
+    holder.kill();
+    holder.waitForFinished(5000);
+    return watched && std::get<0>(readGlobals()) == temporary && recorded();
 }
 #endif
 
@@ -631,6 +636,14 @@ int main(int argc, char **argv)
         return selfTest() ? 0 : 1;
     if (args == QStringList{QStringLiteral("--self-test-accent")})
         return accentSelfTest(app) ? 0 : 1;
+    if (args == QStringList{QStringLiteral("--hold-update-lock")}) {
+        QLockFile lock(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)
+                       + QStringLiteral("/dmt-material-update.lock"));
+        if (!lock.tryLock())
+            return 1;
+        QTimer::singleShot(10000, &app, &QCoreApplication::quit);
+        return app.exec();
+    }
 #endif
     KConfig state(QStringLiteral("dmt-material-colorsrc"), KConfig::SimpleConfig);
     if (args.size() == 2 && args.first() == QLatin1String("--select")
