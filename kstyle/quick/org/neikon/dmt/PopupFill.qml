@@ -42,13 +42,12 @@ QtObject {
             Item {
                 id: backdrop
                 anchors.fill: parent
-                property rect captureRect: Qt.rect(0, 0, 0, 0)
+                property point captureOrigin: Qt.point(0, 0)
 
                 function updateCapture() {
                     if (fill.surface === null || fill.contentItem === null)
                         return
-                    const point = fill.surface.mapToItem(fill.contentItem, 0, 0)
-                    captureRect = Qt.rect(point.x, point.y, fill.surface.width, fill.surface.height)
+                    captureOrigin = fill.surface.mapToItem(fill.contentItem, 0, 0)
                 }
 
                 Component.onCompleted: updateCapture()
@@ -57,7 +56,7 @@ QtObject {
                     id: capture
                     sourceItem: fill.contentItem
                     live: true
-                    sourceRect: backdrop.captureRect
+                    sourceRect: Qt.rect(backdrop.captureOrigin.x, backdrop.captureOrigin.y, backdrop.width, backdrop.height)
                     visible: false
                 }
 
