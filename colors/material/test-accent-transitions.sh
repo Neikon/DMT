@@ -20,7 +20,27 @@ stop_watcher() {
     if [ -r "$process/environ" ] &&
         tr '\000' '\n' 2>/dev/null < "$process/environ" | grep -Fxq "XDG_RUNTIME_DIR=$ROOT/runtime"; then
         kill "$watcher_pid" 2>/dev/null || true
+        attempt=0
+        while kill -0 "$watcher_pid" 2>/dev/null; do
+            if [ "$attempt" -ge 100 ]; then
+                kill -9 "$watcher_pid" 2>/dev/null || true
+                sleep 0.2
+            fi
+            [ "$attempt" -ge 120 ] && break
+            sleep 0.05
+            attempt=$((attempt + 1))
+        done
+        kill -0 "$watcher_pid" 2>/dev/null || rm -f "$lockfile"
     fi
+}
+
+wait_for_watcher() {
+    attempt=0
+    while [ ! -s "$XDG_RUNTIME_DIR/dmt-material-watch.lock" ]; do
+        [ "$attempt" -lt 100 ] || fail "watcher did not start"
+        sleep 0.05
+        attempt=$((attempt + 1))
+    done
 }
 
 cleanup() {
@@ -104,6 +124,7 @@ saved_wallpaper() { value "$STATE" accentColorFromWallpaper; }
 pending() { has_key "$STATE" PendingPaletteTransition && [ "$(value "$STATE" PendingPaletteTransition)" = true ] && echo true || echo false; }
 
 reset() {
+    stop_watcher
     rm -f "$GLOBALS" "$STATE" "$DMT_STUB_LOG" \
         "$XDG_RUNTIME_DIR/dmt-material-update.lock" \
         "$XDG_RUNTIME_DIR/dmt-material-watch.lock"
@@ -138,16 +159,24 @@ seed_pending() { # accent(-=absent) wallpaper(-=absent); appends after seed_reco
 
 select_mode() {
     "$BIN" --select "$1" || fail "--select $1 failed"
-    if [ "$1" = material ]; then
+    if [ "$1" = material ] || [ "$1" = pastel ]; then
         # The detached child creates this private lock after initialization.
-        attempt=0
-        while [ ! -s "$XDG_RUNTIME_DIR/dmt-material-watch.lock" ]; do
-            [ "$attempt" -lt 100 ] || fail "Material watcher did not start"
-            sleep 0.05
-            attempt=$((attempt + 1))
-        done
+        wait_for_watcher
         stop_watcher || fail "invalid watcher lock"
     fi
+}
+
+# Like select_mode pastel, but leave the private watcher running so the
+# caller can exercise external scheme changes against it.
+select_pastel_keep_watcher() {
+    "$BIN" --select pastel || fail "--select pastel failed"
+    wait_for_watcher
+}
+
+# Start a private --watch in the background; the caller must stop_watcher.
+start_watch() {
+    "$BIN" --watch &
+    wait_for_watcher
 }
 
 run_watch() {
@@ -272,20 +301,22 @@ expect "$(scheme)" DMTDarkPastel "retry applies pastel"
 # Watcher startup on intentional Pastel keeps the common baseline.
 seed_globals DMTDarkPastel "$ORIGINAL" true
 seed_record "$ORIGINAL" false
-run_watch
+start_watch
 expect "$(recorded)" true "watcher keeps pastel baseline"
 expect "$(accent)" "$ORIGINAL" "watcher keeps pastel accent"
 expect "$(wallpaper_flag)" true "watcher keeps pastel flag"
+stop_watcher
 
 # An interrupted Pastel -> Material transition still belongs to Pastel.
 seed_globals DMTDarkPastel "$TEMPORARY" false
 seed_record "$ORIGINAL" false
 printf 'MaterialOwnsAccent=true\n' >> "$STATE"
-run_watch
+start_watch
 expect "$(scheme)" DMTDarkPastel "watcher keeps interrupted pastel scheme"
 expect "$(wallpaper_flag)" true "watcher restores pastel wallpaper flag"
 expect "$(accent)" "$ORIGINAL" "watcher restores pastel accent"
 expect "$(recorded)" true "watcher retains the baseline until Fixed"
+stop_watcher
 select_mode fixed
 expect "$(wallpaper_flag)" false "fixed restores original flag after interrupted transition"
 expect "$(recorded)" false "fixed retires recovered pastel baseline"
@@ -334,12 +365,13 @@ expect "$(accent)" "$ORIGINAL" "killed fixed exit wrote baseline accent"
 expect "$(wallpaper_flag)" false "killed fixed exit wrote baseline flag"
 expect "$(pending)" true "killed fixed exit keeps pending snapshot"
 expect "$(recorded)" true "killed fixed exit keeps baseline"
-run_watch
+start_watch
 expect "$(scheme)" DMTDarkPastel "watcher keeps Pastel after killed exit"
 expect "$(accent)" "$ORIGINAL" "watcher restores Pastel accent after killed exit"
 expect "$(wallpaper_flag)" true "watcher restores Pastel flag after killed exit"
 expect "$(pending)" false "watcher clears pending snapshot"
 expect "$(recorded)" true "watcher keeps baseline after killed exit"
+stop_watcher
 select_mode fixed
 expect "$(wallpaper_flag)" false "fixed after recovery restores flag"
 expect "$(recorded)" false "fixed after recovery retires baseline"
@@ -378,10 +410,11 @@ for flag in true false; do
     fi
     expect "$(scheme)" DMTDarkPastel "killed material exit keeps Pastel"
     expect "$(pending)" true "killed material exit keeps snapshot"
-    run_watch
+    start_watch
     expect "$(accent)" 50,60,70 "watcher restores observed Pastel accent"
     expect "$(wallpaper_flag)" "$flag" "watcher restores observed Pastel mode"
     expect "$(pending)" false "watcher retires Material exit snapshot"
+    stop_watcher
     select_mode fixed
     expect "$(accent)" "$ORIGINAL" "Fixed restores the original baseline after recovery"
     expect "$(wallpaper_flag)" false "Fixed restores the original mode after recovery"
@@ -443,5 +476,30 @@ expect "$(pending)" true "interrupted first Material entry keeps snapshot"
 sed -i 's/^ColorScheme=.*/ColorScheme=DMTDarkPastel/; s/^AccentColor=.*/AccentColor=50,60,70/' "$GLOBALS"
 select_mode fixed
 expect "$(accent)" 50,60,70 "external Pastel keeps its own accent after interrupted Material"
+
+# External leave from DMT-managed Pastel retires the baseline, so a later
+# external re-entry to Pastel cannot inherit it on return to Fixed.
+ABANDONED="83,132,180"
+MANUAL="194,132,103"
+seed_globals DMTDark "$ABANDONED" false
+run_watch
+select_pastel_keep_watcher
+expect "$(scheme)" DMTDarkPastel "external-leave scenario enters Pastel"
+expect "$(recorded)" true "external-leave scenario records baseline"
+sed -i 's/^ColorScheme=.*/ColorScheme=BreezeDark/' "$GLOBALS"
+attempt=0
+while [ "$(recorded)" = true ]; do
+    [ "$attempt" -lt 80 ] || fail "watcher did not retire baseline after external leave"
+    sleep 0.2
+    attempt=$((attempt + 1))
+done
+stop_watcher
+sed -i "s/^AccentColor=.*/AccentColor=$MANUAL/; s/^accentColorFromWallpaper=.*/accentColorFromWallpaper=false/" "$GLOBALS"
+sed -i 's/^ColorScheme=.*/ColorScheme=DMTDarkPastel/' "$GLOBALS"
+select_mode fixed
+expect "$(scheme)" DMTDark "external re-entry returns to Fixed"
+expect "$(accent)" "$MANUAL" "Fixed keeps manual accent after external re-entry"
+expect "$(wallpaper_flag)" false "Fixed keeps manual flag after external re-entry"
+expect "$(recorded)" false "external re-entry has no baseline to restore"
 
 echo "accent-transitions: all scenarios passed"
