@@ -272,6 +272,19 @@ select_mode fixed
 expect "$(wallpaper_flag)" false "fixed restores original flag after interrupted transition"
 expect "$(recorded)" false "fixed retires recovered pastel baseline"
 
+# An interrupted legacy transition restored to Pastel has no pre-Pastel
+# baseline. The temporary backup is retired as soon as recovery completes.
+seed_globals DMTDarkPastel "$TEMPORARY" false
+seed_record "$ORIGINAL" true
+printf 'MaterialOwnsAccent=true\nLegacyPastelFallback=true\n' >> "$STATE"
+run_watch
+expect "$(accent)" "$ORIGINAL" "watcher restores observable legacy accent"
+expect "$(wallpaper_flag)" true "watcher restores legacy Pastel mode"
+expect "$(recorded)" false "watcher retires recovered legacy fallback"
+sed -i "s/^AccentColor=.*/AccentColor=50,60,70/; s/^accentColorFromWallpaper=.*/accentColorFromWallpaper=false/" "$GLOBALS"
+select_mode fixed
+expect "$(accent)" 50,60,70 "manual accent after interrupted legacy transition"
+
 # Leaving Pastel outside DMT must not confuse Plasma's default accent with a
 # temporary Material accent.
 seed_globals DMTDark "$ORIGINAL" false

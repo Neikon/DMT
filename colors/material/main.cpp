@@ -304,6 +304,12 @@ void restoreAccent(KConfigGroup &general, const KConfigGroup &saved)
     }
 }
 
+bool hasTemporaryAccent(const KConfigGroup &general)
+{
+    return !general.readEntry("accentColorFromWallpaper", false)
+        && general.readEntry("AccentColor", QList<int>{}) == QList<int>{0, 0, 0, 0};
+}
+
 bool changeMode(const QString &mode, KConfig &state)
 {
     const QString current = activeScheme();
@@ -346,7 +352,10 @@ bool changeMode(const QString &mode, KConfig &state)
     }
 
     const bool enteringDynamic = (material || pastel) && !wasDynamic;
-    const bool legacyPastelToMaterial = material && isPastelScheme(current) && !saved.readEntry("Recorded", false);
+    const bool staleLegacyFallback = isPastelScheme(current) && saved.readEntry("LegacyPastelFallback", false)
+        && !hasTemporaryAccent(general);
+    const bool legacyPastelToMaterial = material && isPastelScheme(current)
+        && (!saved.readEntry("Recorded", false) || staleLegacyFallback);
     if (enteringDynamic || legacyPastelToMaterial) {
         // Old Pastel installs have no pre-Pastel baseline. Save their
         // observable accent before Material takes temporary ownership.
@@ -355,6 +364,8 @@ bool changeMode(const QString &mode, KConfig &state)
             saved.writeEntry(entry.key().constData(), entry.value());
         saved.writeEntry("Recorded", true);
         saved.writeEntry("MaterialOwnsAccent", material);
+        if (legacyPastelToMaterial)
+            saved.writeEntry("LegacyPastelFallback", true);
     } else if (material && saved.readEntry("Recorded", false)) {
         saved.writeEntry("MaterialOwnsAccent", true);
     }
@@ -370,7 +381,7 @@ bool changeMode(const QString &mode, KConfig &state)
         if (isMaterialScheme(current) && saved.readEntry("Recorded", false))
             restoreAccent(general, saved);
         general.writeEntry("accentColorFromWallpaper", true, KConfig::Notify);
-    } else if (saved.readEntry("Recorded", false)) {
+    } else if (saved.readEntry("Recorded", false) && !staleLegacyFallback) {
         // Returning to Fixed from either dynamic mode.
         restoreAccent(general, saved);
     }
@@ -393,19 +404,13 @@ bool changeMode(const QString &mode, KConfig &state)
         }
         return false;
     }
-    if (pastel && saved.readEntry("Recorded", false))
+    if (pastel && saved.readEntry("Recorded", false) && !saved.readEntry("LegacyPastelFallback", false))
         saved.writeEntry("MaterialOwnsAccent", false);
-    else if (!material && !pastel)
+    else if (!material)
         saved.deleteGroup();
     if (!state.sync())
         qWarning("Cannot update the Plasma accent ownership record");
     return true;
-}
-
-bool hasTemporaryAccent(const KConfigGroup &general)
-{
-    return !general.readEntry("accentColorFromWallpaper", false)
-        && general.readEntry("AccentColor", QList<int>{}) == QList<int>{0, 0, 0, 0};
 }
 
 bool applyAccent(const QList<int> &rgb)
@@ -456,7 +461,7 @@ bool recoverPendingAccent(KConfig &state)
         }
     }
 
-    if (isPastelScheme(general.readEntry("ColorScheme", QString{})))
+    if (isPastelScheme(general.readEntry("ColorScheme", QString{})) && !saved.readEntry("LegacyPastelFallback", false))
         saved.writeEntry("MaterialOwnsAccent", false);
     else
         saved.deleteGroup();
