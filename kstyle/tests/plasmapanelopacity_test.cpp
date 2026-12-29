@@ -69,6 +69,33 @@ class PlasmaPanelOpacityTest : public QObject
         return config.group(QStringLiteral("Theme")).readEntry(QStringLiteral("name"), QString{});
     }
 
+    QString variantDir() const
+    {
+        return themeDir(currentTheme());
+    }
+
+    // Generated variants carry a 12-hex content fingerprint of the base
+    // assets they rewrite, so a base edit mints a new variant ID.
+    void verifyHashedVariant(const QString &opacities)
+    {
+        const QString name = currentTheme();
+        const QString prefix = QStringLiteral("dmt-panel-v11-") + opacities + QLatin1Char('-');
+        QVERIFY2(name.startsWith(prefix), qPrintable(name));
+        const QString hash = name.mid(prefix.size());
+        QCOMPARE(hash.size(), 12);
+        for (const QChar &c : hash)
+            QVERIFY(c.isDigit() || (c >= QLatin1Char('a') && c <= QLatin1Char('f')));
+    }
+
+    void appendMarkerToBase(const QString &relative, const QString &marker)
+    {
+        const QString path = themeDir(QStringLiteral("dmt")) + QLatin1Char('/') + relative;
+        QByteArray contents = readFile(path);
+        QVERIFY(contents.contains("</svg>"));
+        contents.replace("</svg>", ("<!-- " + marker + " --></svg>").toLocal8Bit());
+        QVERIFY(writeFile(path, contents));
+    }
+
     void writeMetadata(const QString &name, int panel, int popup = -1, int controls = -1)
     {
         QJsonObject plugin;
@@ -167,6 +194,8 @@ private Q_SLOTS:
 
     void init()
     {
+        // Restore pristine base assets: refresh tests edit them.
+        createBaseTheme();
         resetFixture();
     }
 
@@ -181,21 +210,21 @@ private Q_SLOTS:
     void testPopupOnlyScalesNineFills()
     {
         QVERIFY(Darkly::applyPlasmaBackgroundOpacities({90, 45}));
-        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v11-90-45-100"));
-        const auto popup = readFile(themeDir(QStringLiteral("dmt-panel-v11-90-45-100")) + QStringLiteral("/dialogs/background.svg"));
+        verifyHashedVariant(QStringLiteral("90-45-100"));
+        const auto popup = readFile(variantDir() + QStringLiteral("/dialogs/background.svg"));
         QCOMPARE(countOccurrences(popup, "opacity:0.414;fill:currentColor"), 9);
         QCOMPARE(countOccurrences(popup, "opacity:0.92;fill:currentColor"), 0);
         QVERIFY(popup.contains("<mask id=\"m\"/>"));
         // Panel default: asset stays byte-identical to the base theme.
-        QCOMPARE(readFile(themeDir(QStringLiteral("dmt-panel-v11-90-45-100")) + QStringLiteral("/widgets/panel-background.svg")), m_basePanel.toLocal8Bit());
+        QCOMPARE(readFile(variantDir() + QStringLiteral("/widgets/panel-background.svg")), m_basePanel.toLocal8Bit());
     }
 
     void testTooltipSharesPopupWithMinimum()
     {
         QVERIFY(Darkly::applyPlasmaBackgroundOpacities({90, 45}));
-        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v11-90-45-100"));
+        verifyHashedVariant(QStringLiteral("90-45-100"));
         QVERIFY((Darkly::plasmaBackgroundOpacities() == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{90, 45}}));
-        const auto tooltip = readFile(themeDir(QStringLiteral("dmt-panel-v11-90-45-100")) + QStringLiteral("/widgets/tooltip.svg"));
+        const auto tooltip = readFile(variantDir() + QStringLiteral("/widgets/tooltip.svg"));
         QCOMPARE(countOccurrences(tooltip, "opacity:0.423;fill:currentColor"), 9);
         QCOMPARE(countOccurrences(tooltip, "opacity:0.94;fill:currentColor"), 0);
         QVERIFY(tooltip.contains("<mask id=\"tooltip-mask\"/>"));
@@ -205,30 +234,30 @@ private Q_SLOTS:
     void testTooltipMinimumFloor()
     {
         QVERIFY(Darkly::applyPlasmaBackgroundOpacities({90, 10}));
-        const auto tooltip = readFile(themeDir(QStringLiteral("dmt-panel-v11-90-10-100")) + QStringLiteral("/widgets/tooltip.svg"));
+        const auto tooltip = readFile(variantDir() + QStringLiteral("/widgets/tooltip.svg"));
         // Popup scales freely; the tooltip keeps its 45% minimum tint.
         QCOMPARE(countOccurrences(tooltip, "opacity:0.423;fill:currentColor"), 9);
-        const auto popup = readFile(themeDir(QStringLiteral("dmt-panel-v11-90-10-100")) + QStringLiteral("/dialogs/background.svg"));
+        const auto popup = readFile(variantDir() + QStringLiteral("/dialogs/background.svg"));
         QCOMPARE(countOccurrences(popup, "opacity:0.092;fill:currentColor"), 9);
         QVERIFY(Darkly::applyPlasmaBackgroundOpacities({90, 80}));
-        const auto scaled = readFile(themeDir(QStringLiteral("dmt-panel-v11-90-80-100")) + QStringLiteral("/widgets/tooltip.svg"));
+        const auto scaled = readFile(variantDir() + QStringLiteral("/widgets/tooltip.svg"));
         QCOMPARE(countOccurrences(scaled, "opacity:0.752;fill:currentColor"), 9);
     }
 
     void testTooltipDefaultUnchanged()
     {
         QVERIFY(Darkly::applyPlasmaBackgroundOpacities({40, 100}));
-        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v11-40-100-100"));
-        QCOMPARE(readFile(themeDir(QStringLiteral("dmt-panel-v11-40-100-100")) + QStringLiteral("/widgets/tooltip.svg")), m_baseTooltip.toLocal8Bit());
+        verifyHashedVariant(QStringLiteral("40-100-100"));
+        QCOMPARE(readFile(variantDir() + QStringLiteral("/widgets/tooltip.svg")), m_baseTooltip.toLocal8Bit());
     }
 
     void testPanelOnlyKeepsPopupByteIdentical()
     {
         QVERIFY(Darkly::applyPlasmaBackgroundOpacities({40, 100}));
-        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v11-40-100-100"));
-        const auto panel = readFile(themeDir(QStringLiteral("dmt-panel-v11-40-100-100")) + QStringLiteral("/widgets/panel-background.svg"));
+        verifyHashedVariant(QStringLiteral("40-100-100"));
+        const auto panel = readFile(variantDir() + QStringLiteral("/widgets/panel-background.svg"));
         QCOMPARE(countOccurrences(panel, "opacity:0.4;fill:currentColor"), 1);
-        QCOMPARE(readFile(themeDir(QStringLiteral("dmt-panel-v11-40-100-100")) + QStringLiteral("/dialogs/background.svg")), m_basePopup.toLocal8Bit());
+        QCOMPARE(readFile(variantDir() + QStringLiteral("/dialogs/background.svg")), m_basePopup.toLocal8Bit());
     }
 
     void testIndependentAndInvalid()
@@ -239,7 +268,7 @@ private Q_SLOTS:
         QVERIFY(!Darkly::applyPlasmaBackgroundOpacities({40, -1}));
         QVERIFY(!Darkly::applyPlasmaBackgroundOpacities({40, 45, 101}));
         QVERIFY(!Darkly::applyPlasmaBackgroundOpacities({40, 45, -1}));
-        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v11-40-45-100"));
+        verifyHashedVariant(QStringLiteral("40-45-100"));
     }
 
     void testLegacyRecognition()
@@ -264,6 +293,14 @@ private Q_SLOTS:
         setTheme(QStringLiteral("dmt-panel-v9-10-20-30"));
         QVERIFY(!Darkly::plasmaBackgroundOpacities().has_value());
 
+        // A v11 name with a malformed content hash is not a managed variant.
+        writeMetadata(QStringLiteral("dmt-panel-v11-40-45-44-zzzzzzzzzzzz"), 40, 45, 44);
+        setTheme(QStringLiteral("dmt-panel-v11-40-45-44-zzzzzzzzzzzz"));
+        QVERIFY(!Darkly::plasmaBackgroundOpacities().has_value());
+        writeMetadata(QStringLiteral("dmt-panel-v11-40-45-44-abc"), 40, 45, 44);
+        setTheme(QStringLiteral("dmt-panel-v11-40-45-44-abc"));
+        QVERIFY(!Darkly::plasmaBackgroundOpacities().has_value());
+
         setTheme(QStringLiteral("some-user-theme"));
         QVERIFY(!Darkly::plasmaBackgroundOpacities().has_value());
     }
@@ -274,7 +311,7 @@ private Q_SLOTS:
         setTheme(QStringLiteral("dmt-panel-v9-40-45-44"));
         // Changing a value preserves the experimental controls value.
         QVERIFY(Darkly::applyPlasmaBackgroundOpacities({40, 50, 44}));
-        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v11-40-50-44"));
+        verifyHashedVariant(QStringLiteral("40-50-44"));
         QVERIFY(QFile::exists(themeDir(QStringLiteral("dmt-panel-v9-40-45-44")) + QStringLiteral("/metadata.json")));
 
         // Palette refresh leaves experimental variants untouched.
@@ -288,7 +325,7 @@ private Q_SLOTS:
         writeMetadata(QStringLiteral("dmt-panel-v10-40-45"), 40, 45);
         setTheme(QStringLiteral("dmt-panel-v10-40-45"));
         QVERIFY(Darkly::applyPlasmaBackgroundOpacities({40, 45}));
-        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v11-40-45-100"));
+        verifyHashedVariant(QStringLiteral("40-45-100"));
         QVERIFY(!QFile::exists(themeDir(QStringLiteral("dmt-panel-v10-40-45"))));
 
         // A v10 directory whose metadata disagrees with its name is not
@@ -302,22 +339,22 @@ private Q_SLOTS:
     void testControlsOnlyScalesBackgrounds()
     {
         QVERIFY(Darkly::applyPlasmaBackgroundOpacities({90, 100, 45}));
-        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v11-90-100-45"));
+        verifyHashedVariant(QStringLiteral("90-100-45"));
         QVERIFY((Darkly::plasmaBackgroundOpacities() == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{90, 100, 45}}));
         // Panel and popup defaults: assets stay byte-identical.
-        QCOMPARE(readFile(themeDir(QStringLiteral("dmt-panel-v11-90-100-45")) + QStringLiteral("/widgets/panel-background.svg")), m_basePanel.toLocal8Bit());
-        QCOMPARE(readFile(themeDir(QStringLiteral("dmt-panel-v11-90-100-45")) + QStringLiteral("/dialogs/background.svg")), m_basePopup.toLocal8Bit());
-        const auto button = readFile(themeDir(QStringLiteral("dmt-panel-v11-90-100-45")) + QStringLiteral("/widgets/button.svg"));
+        QCOMPARE(readFile(variantDir() + QStringLiteral("/widgets/panel-background.svg")), m_basePanel.toLocal8Bit());
+        QCOMPARE(readFile(variantDir() + QStringLiteral("/dialogs/background.svg")), m_basePopup.toLocal8Bit());
+        const auto button = readFile(variantDir() + QStringLiteral("/widgets/button.svg"));
         QCOMPARE(countOccurrences(button, "opacity:0.423;fill:currentColor"), 9);
         QCOMPARE(countOccurrences(button, "opacity:0.94;fill:currentColor"), 0);
-        const auto lineedit = readFile(themeDir(QStringLiteral("dmt-panel-v11-90-100-45")) + QStringLiteral("/widgets/lineedit.svg"));
+        const auto lineedit = readFile(variantDir() + QStringLiteral("/widgets/lineedit.svg"));
         QCOMPARE(countOccurrences(lineedit, "opacity:0.414;fill:currentColor"), 9);
-        const auto switchSvg = readFile(themeDir(QStringLiteral("dmt-panel-v11-90-100-45")) + QStringLiteral("/widgets/switch.svg"));
+        const auto switchSvg = readFile(variantDir() + QStringLiteral("/widgets/switch.svg"));
         // Only the inactive ViewBackground track fades; active Highlight and
         // the handle keep their original fill-opacity.
         QCOMPARE(countOccurrences(switchSvg, "fill-opacity:0.45;"), 8);
         QCOMPARE(countOccurrences(switchSvg, "fill-opacity:1;"), 4);
-        const auto slider = readFile(themeDir(QStringLiteral("dmt-panel-v11-90-100-45")) + QStringLiteral("/widgets/slider.svg"));
+        const auto slider = readFile(variantDir() + QStringLiteral("/widgets/slider.svg"));
         // Only the groove ends and the inactive rail center fade; Highlight,
         // thumb, hover and the highlighted rail center stay.
         QCOMPARE(countOccurrences(slider, "fill-opacity:0.45;"), 3);
@@ -327,13 +364,13 @@ private Q_SLOTS:
     void testControlsZeroKeepsStateIndicators()
     {
         QVERIFY(Darkly::applyPlasmaBackgroundOpacities({90, 100, 0}));
-        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v11-90-100-0"));
-        const auto button = readFile(themeDir(QStringLiteral("dmt-panel-v11-90-100-0")) + QStringLiteral("/widgets/button.svg"));
+        verifyHashedVariant(QStringLiteral("90-100-0"));
+        const auto button = readFile(variantDir() + QStringLiteral("/widgets/button.svg"));
         QCOMPARE(countOccurrences(button, "opacity:0;fill:currentColor"), 9);
-        const auto switchSvg = readFile(themeDir(QStringLiteral("dmt-panel-v11-90-100-0")) + QStringLiteral("/widgets/switch.svg"));
+        const auto switchSvg = readFile(variantDir() + QStringLiteral("/widgets/switch.svg"));
         QCOMPARE(countOccurrences(switchSvg, "fill-opacity:0;"), 8);
         QCOMPARE(countOccurrences(switchSvg, "fill-opacity:1;"), 4);
-        const auto slider = readFile(themeDir(QStringLiteral("dmt-panel-v11-90-100-0")) + QStringLiteral("/widgets/slider.svg"));
+        const auto slider = readFile(variantDir() + QStringLiteral("/widgets/slider.svg"));
         QCOMPARE(countOccurrences(slider, "fill-opacity:0;"), 3);
         QCOMPARE(countOccurrences(slider, "fill-opacity:1;"), 7);
     }
@@ -341,18 +378,19 @@ private Q_SLOTS:
     void testControlsDefaultLeavesAssetsUnchanged()
     {
         QVERIFY(Darkly::applyPlasmaBackgroundOpacities({40, 100}));
-        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v11-40-100-100"));
-        QCOMPARE(readFile(themeDir(QStringLiteral("dmt-panel-v11-40-100-100")) + QStringLiteral("/widgets/button.svg")), m_baseButton.toLocal8Bit());
-        QCOMPARE(readFile(themeDir(QStringLiteral("dmt-panel-v11-40-100-100")) + QStringLiteral("/widgets/lineedit.svg")), m_baseLineedit.toLocal8Bit());
-        QCOMPARE(readFile(themeDir(QStringLiteral("dmt-panel-v11-40-100-100")) + QStringLiteral("/widgets/switch.svg")), m_baseSwitch.toLocal8Bit());
-        QCOMPARE(readFile(themeDir(QStringLiteral("dmt-panel-v11-40-100-100")) + QStringLiteral("/widgets/slider.svg")), m_baseSlider.toLocal8Bit());
+        verifyHashedVariant(QStringLiteral("40-100-100"));
+        QCOMPARE(readFile(variantDir() + QStringLiteral("/widgets/button.svg")), m_baseButton.toLocal8Bit());
+        QCOMPARE(readFile(variantDir() + QStringLiteral("/widgets/lineedit.svg")), m_baseLineedit.toLocal8Bit());
+        QCOMPARE(readFile(variantDir() + QStringLiteral("/widgets/switch.svg")), m_baseSwitch.toLocal8Bit());
+        QCOMPARE(readFile(variantDir() + QStringLiteral("/widgets/slider.svg")), m_baseSlider.toLocal8Bit());
     }
 
     void testRefreshCurrentVariant()
     {
         QVERIFY(Darkly::applyPlasmaBackgroundOpacities({40, 45}));
+        const QString before = currentTheme();
         Darkly::refreshPlasmaPanelStyle();
-        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v11-40-45-100"));
+        QCOMPARE(currentTheme(), before);
         setTheme(QStringLiteral("dmt"));
         Darkly::refreshPlasmaPanelStyle();
         QCOMPARE(currentTheme(), QStringLiteral("dmt"));
@@ -363,8 +401,108 @@ private Q_SLOTS:
         writeMetadata(QStringLiteral("dmt-panel-v10-40-45"), 40, 45);
         setTheme(QStringLiteral("dmt-panel-v10-40-45"));
         Darkly::refreshPlasmaPanelStyle();
-        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v11-40-45-100"));
+        verifyHashedVariant(QStringLiteral("40-45-100"));
         QVERIFY(!QFile::exists(themeDir(QStringLiteral("dmt-panel-v10-40-45"))));
+        const auto popup = readFile(variantDir() + QStringLiteral("/dialogs/background.svg"));
+        QCOMPARE(countOccurrences(popup, "opacity:0.414;fill:currentColor"), 9);
+        QVERIFY((Darkly::plasmaBackgroundOpacities()
+                 == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{40, 45, 100}}));
+        // A migrated variant is content-aware like a fresh one.
+        const QString migrated = currentTheme();
+        appendMarkerToBase(QStringLiteral("dialogs/background.svg"), QStringLiteral("migrated"));
+        Darkly::refreshPlasmaPanelStyle();
+        QVERIFY(currentTheme() != migrated);
+        verifyHashedVariant(QStringLiteral("40-45-100"));
+        QVERIFY(readFile(variantDir() + QStringLiteral("/dialogs/background.svg")).contains("migrated"));
+    }
+
+    void testRefreshRegeneratesWhenPopupChanges()
+    {
+        QVERIFY(Darkly::applyPlasmaBackgroundOpacities({40, 45}));
+        const QString before = currentTheme();
+        appendMarkerToBase(QStringLiteral("dialogs/background.svg"), QStringLiteral("popup-changed"));
+        Darkly::refreshPlasmaPanelStyle();
+        QVERIFY(currentTheme() != before);
+        verifyHashedVariant(QStringLiteral("40-45-100"));
+        const auto popup = readFile(variantDir() + QStringLiteral("/dialogs/background.svg"));
+        QVERIFY(popup.contains("popup-changed"));
+        QCOMPARE(countOccurrences(popup, "opacity:0.414;fill:currentColor"), 9);
+        QVERIFY(popup.contains("<mask id=\"m\"/>"));
+        QCOMPARE(countOccurrences(readFile(variantDir() + QStringLiteral("/widgets/panel-background.svg")),
+                                  "opacity:0.4;fill:currentColor"),
+                 1);
+        QCOMPARE(countOccurrences(readFile(variantDir() + QStringLiteral("/widgets/tooltip.svg")),
+                                  "opacity:0.423;fill:currentColor"),
+                 9);
+        QVERIFY((Darkly::plasmaBackgroundOpacities()
+                 == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{40, 45, 100}}));
+        QVERIFY(!QFile::exists(themeDir(before)));
+        // Unchanged inputs keep the same variant and its file.
+        const QString refreshed = currentTheme();
+        const QByteArray generated = readFile(variantDir() + QStringLiteral("/dialogs/background.svg"));
+        Darkly::refreshPlasmaPanelStyle();
+        QCOMPARE(currentTheme(), refreshed);
+        QCOMPARE(readFile(variantDir() + QStringLiteral("/dialogs/background.svg")), generated);
+    }
+
+    void testRefreshRegeneratesWhenPanelChanges()
+    {
+        QVERIFY(Darkly::applyPlasmaBackgroundOpacities({40, 45}));
+        const QString before = currentTheme();
+        appendMarkerToBase(QStringLiteral("widgets/panel-background.svg"), QStringLiteral("panel-changed"));
+        Darkly::refreshPlasmaPanelStyle();
+        QVERIFY(currentTheme() != before);
+        verifyHashedVariant(QStringLiteral("40-45-100"));
+        const auto panel = readFile(variantDir() + QStringLiteral("/widgets/panel-background.svg"));
+        QVERIFY(panel.contains("panel-changed"));
+        QCOMPARE(countOccurrences(panel, "opacity:0.4;fill:currentColor"), 1);
+        QCOMPARE(countOccurrences(readFile(variantDir() + QStringLiteral("/dialogs/background.svg")),
+                                  "opacity:0.414;fill:currentColor"),
+                 9);
+    }
+
+    void testRefreshRegeneratesWhenTooltipOrControlsChange()
+    {
+        QVERIFY(Darkly::applyPlasmaBackgroundOpacities({40, 45, 40}));
+        const QString before = currentTheme();
+        appendMarkerToBase(QStringLiteral("widgets/tooltip.svg"), QStringLiteral("tooltip-changed"));
+        Darkly::refreshPlasmaPanelStyle();
+        QVERIFY(currentTheme() != before);
+        verifyHashedVariant(QStringLiteral("40-45-40"));
+        const auto tooltip = readFile(variantDir() + QStringLiteral("/widgets/tooltip.svg"));
+        QVERIFY(tooltip.contains("tooltip-changed"));
+        QCOMPARE(countOccurrences(tooltip, "opacity:0.423;fill:currentColor"), 9);
+        QVERIFY(tooltip.contains("<mask id=\"tooltip-mask\"/>"));
+
+        const QString afterTooltip = currentTheme();
+        appendMarkerToBase(QStringLiteral("widgets/button.svg"), QStringLiteral("button-changed"));
+        Darkly::refreshPlasmaPanelStyle();
+        QVERIFY(currentTheme() != afterTooltip);
+        verifyHashedVariant(QStringLiteral("40-45-40"));
+        const auto button = readFile(variantDir() + QStringLiteral("/widgets/button.svg"));
+        QVERIFY(button.contains("button-changed"));
+        // 0.94 * 40% = 0.376
+        QCOMPARE(countOccurrences(button, "opacity:0.376;fill:currentColor"), 9);
+        QVERIFY((Darkly::plasmaBackgroundOpacities()
+                 == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{40, 45, 40}}));
+    }
+
+    void testRefreshRetainsLastGoodWhenBaseInvalid()
+    {
+        QVERIFY(Darkly::applyPlasmaBackgroundOpacities({40, 45}));
+        const QString before = currentTheme();
+        const QByteArray generated = readFile(variantDir() + QStringLiteral("/dialogs/background.svg"));
+        // Break the popup token prepareTheme requires; refresh must not
+        // switch to a variant that cannot be generated.
+        const QString basePath = themeDir(QStringLiteral("dmt")) + QStringLiteral("/dialogs/background.svg");
+        QByteArray base = readFile(basePath);
+        base.replace("opacity:0.92;fill:currentColor", "opacity:0.91;fill:currentColor");
+        QVERIFY(writeFile(basePath, base));
+        Darkly::refreshPlasmaPanelStyle();
+        QCOMPARE(currentTheme(), before);
+        QCOMPARE(readFile(variantDir() + QStringLiteral("/dialogs/background.svg")), generated);
+        QVERIFY((Darkly::plasmaBackgroundOpacities()
+                 == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{40, 45, 100}}));
     }
 };
 
