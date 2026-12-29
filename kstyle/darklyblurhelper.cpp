@@ -183,7 +183,9 @@ QRegion BlurHelper::blurRegion(QWidget *widget) const
         return QRegion();
 
     else if ((qobject_cast<QMenu *>(widget) && !widget->testAttribute(Qt::WA_X11NetWmWindowTypeMenu)) // not a detached menu
-             || widget->inherits("QComboBoxPrivateContainer") || widget->inherits("QTipLabel")) {
+             || widget->inherits("QTipLabel")
+             || (widget->inherits("QComboBoxPrivateContainer") && Darkly::menuOpacityTranslucent())) {
+        // an opaque combo paints opaque, so there is nothing to blur behind it
         return roundedRegion(rect, StyleConfigData::cornerRadius() + 1, true, true, true, true);
     } else {
         // blur entire window

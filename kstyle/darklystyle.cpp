@@ -995,12 +995,6 @@ void Style::polish(QWidget *widget)
         widget->setProperty("_darklyColorOverlay", true);
     }
 
-    // enforce translucency for drag and drop window
-    if (widget->testAttribute(Qt::WA_X11NetWmWindowTypeDND) && _helper->compositingActive()) {
-        widget->setAttribute(Qt::WA_TranslucentBackground);
-        widget->clearMask();
-    }
-
     if ((qobject_cast<QToolBar *>(widget) || qobject_cast<QMenuBar *>(widget)) && _helper->titleBarColor(true).alphaF() * 100.0 < 100) {
         // only accept top most widgets, besides the main window
         if (!widget->isWindow() && widget->parentWidget()->isWindow()) {
@@ -1329,6 +1323,10 @@ void Style::renderWindowBackground(QWidget *widget, const QRegion &region) const
             painter.setCompositionMode(QPainter::CompositionMode_Source);
         } else if (qobject_cast<QDialog *>(widget) && !widget->isFullScreen()) {
             color.setAlphaF(qMin(color.alphaF(), StyleConfigData::menuOpacity() / 100.0));
+            // Replace, like the QtWindowOpacity branch, so the capped color
+            // does not blend onto opaque pixels already painted behind it.
+            if (Darkly::menuOpacityTranslucent())
+                painter.setCompositionMode(QPainter::CompositionMode_Source);
         }
         painter.fillRect(widget->rect(), color);
 
@@ -1710,6 +1708,11 @@ int Style::pixelMetric(PixelMetric metric, const QStyleOption *option, const QWi
     case PM_SpinBoxFrameWidth:
         return Metrics::SpinBox_FrameWidth;
     case PM_ToolBarFrameWidth:
+        // KPageView's actions toolbar shares the title widget's objectName and
+        // installs a proxy style zeroing PM_ToolBarItemMargin; zeroing the frame
+        // width too leaves it with no reserved width when it has no actions.
+        if (qobject_cast<const QToolBar *>(widget) && widget->objectName() == QLatin1String("KPageView::TitleWidget"))
+            return 0;
         return Metrics::ToolBar_FrameWidth;
     case PM_ToolTipLabelFrameWidth:
         return Metrics::ToolTip_FrameWidth;
@@ -2876,13 +2879,15 @@ bool Style::eventFilterComboBoxContainer(QWidget *widget, QEvent *event)
 
         const auto rect(widget->rect());
         const auto &palette(widget->palette());
-        const auto background(_helper->frameBackgroundColor(palette));
+        auto background(_helper->frameBackgroundColor(palette));
         const auto outline(_helper->frameOutlineColor(palette));
         painter.setCompositionMode(QPainter::CompositionMode_Clear);
         painter.fillRect(rect, Qt::transparent);
         painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
-    
+
         const bool hasAlpha(_helper->hasAlphaChannel(widget));
+        if (hasAlpha && Darkly::menuOpacityTranslucent())
+            background.setAlphaF(qMin(background.alphaF(), StyleConfigData::menuOpacity() / 100.0));
         if (hasAlpha) {
             painter.setCompositionMode(QPainter::CompositionMode_Source);
             _helper->renderMenuFrame(&painter, rect, background, outline, true);
@@ -2891,9 +2896,11 @@ bool Style::eventFilterComboBoxContainer(QWidget *widget, QEvent *event)
             _helper->renderMenuFrame(&painter, rect, background, outline, false);
         }
     }
-    // update blur region
-    if (event->type() == QEvent::Move || event->type() == QEvent::Show || event->type() == QEvent::Hide) {
-    _blurHelper->forceUpdate(widget->window());
+    // update blur region only for a translucent combo; an opaque combo
+    // must not request blur (BlurHelper::update would also drop it)
+    if ((event->type() == QEvent::Move || event->type() == QEvent::Show || event->type() == QEvent::Hide)
+        && Darkly::menuOpacityTranslucent()) {
+        _blurHelper->forceUpdate(widget->window());
     }
 
     return false;

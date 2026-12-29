@@ -16,6 +16,7 @@ QtObject {
     readonly property real views: ready ? fraction("QtItemViewOpacity", 100) : 1
     readonly property real buttons: ready ? fraction("QtButtonOpacity", 100) : 1
     readonly property bool connectedTabs: ready && String(settings.value("TabBarConnectedStyle", false)) === "true"
+    readonly property bool popupBackdropBlur: ready && String(settings.value("PopupBackdropBlur", false)) === "true"
     property bool ready: false
 
     Component.onCompleted: ready = true

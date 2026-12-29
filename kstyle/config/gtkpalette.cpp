@@ -5,6 +5,10 @@
 #include <KConfigGroup>
 #include <QFile>
 #include <QFileInfo>
+#include <QCoreApplication>
+#include <QFontDatabase>
+#include <QFontMetrics>
+#include <QGuiApplication>
 #include <QLockFile>
 #include <QSaveFile>
 #include <QStandardPaths>
@@ -30,6 +34,44 @@ struct Stylesheet {
     QByteArray updated;
 };
 
+int decorationSmallSpacing()
+{
+    // Match KDecoration3::DecorationSettings: the title font's 'M' height,
+    // rounded up to even, quartered with a minimum of 2. QFontDatabase needs
+    // a GUI application, so headless callers (QCoreApplication) use the minimum.
+    // QGuiApplication::instance() is inherited and non-null for a QCoreApplication.
+    if (!qobject_cast<QGuiApplication *>(QCoreApplication::instance()))
+        return 2;
+    int gridUnit = QFontMetrics(QFontDatabase::systemFont(QFontDatabase::TitleFont)).boundingRect(QLatin1Char('M')).height();
+    if (gridUnit % 2 != 0)
+        gridUnit++;
+    return std::max(2, gridUnit / 4);
+}
+
+QByteArray windowCornerRadius()
+{
+    // Same selection as Darkly::Decoration::setScaledCornerRadius: the
+    // Windeco override when set, otherwise the Common fallback. Logical
+    // pixels only; the decoration snaps the scaled value, GTK scales CSS.
+    const KConfig config(QStringLiteral("dmtrc"), KConfig::NoGlobals);
+    const int other = config.group(QStringLiteral("Windeco")).readEntry(QStringLiteral("OtherCornerRadius"), -1);
+    const int effective = other < 0 ? std::clamp(config.group(QStringLiteral("Common")).readEntry(QStringLiteral("CornerRadius"), 8), 1, 8)
+                                   : std::clamp(other, 0, 8);
+    return QByteArray::number(effective * decorationSmallSpacing()) + "px";
+}
+
+QByteArray buttonCornerRadius()
+{
+    // [Common] ButtonCornerRadius: -1 = auto (current GTK capsule), 0 = square,
+    // otherwise the given logical pixel radius.
+    const int radius = KConfig(QStringLiteral("dmtrc"), KConfig::NoGlobals)
+                           .group(QStringLiteral("Common"))
+                           .readEntry(QStringLiteral("ButtonCornerRadius"), -1);
+    if (radius < 0)
+        return "999px";
+    return QByteArray::number(std::clamp(radius, 0, 32)) + "px";
+}
+
 bool writeStylesheet(const QString &path, const QByteArray &contents)
 {
     QSaveFile file(path);
@@ -53,6 +95,22 @@ QByteArray surfaceColors(const GtkSurfaceOpacity &opacity)
         + "@define-color dmt_header_backdrop alpha(@theme_header_background_backdrop_breeze, " + header + ");\n"
         + "@define-color dmt_popup_bg alpha(@tooltip_background_breeze, " + popup + ");\n"
         + "@define-color dmt_card_bg alpha(@theme_button_background_normal_breeze, " + card + ");\n";
+}
+
+QByteArray popupBackdropCss(const GtkSurfaceOpacity &opacity)
+{
+    // Opt-in only, and only on translucent surfaces: popovers key off
+    // GtkPopupOpacity, dialogs off GtkWindowOpacity. GTK 4.22 filters
+    // in-window; >= 4.24 forwards it as a compositor background effect.
+    if (!opacity.popupBackdropBlur)
+        return {};
+    QByteArray css;
+    if (opacity.popup < 100)
+        css += "popover > contents {\n  backdrop-filter: blur(12px);\n}\n";
+    if (opacity.window < 100)
+        css += "window.csd.dialog.message {\n  backdrop-filter: blur(12px);\n}\n"
+               "dialog sheet.background {\n  backdrop-filter: blur(12px);\n}\n";
+    return css;
 }
 
 QByteArray controlColors(QByteArray style, const GtkSurfaceOpacity &opacity)
@@ -106,7 +164,13 @@ bool prepareStylesheet(int version, bool enabled, const GtkSurfaceOpacity &opaci
             QFile gtk4(QStringLiteral(":/dmt/gtk/gtk4.css"));
             if (!gtk4.open(QIODevice::ReadOnly))
                 return false;
-            style.updated += '\n' + controlColors(gtk4.readAll().trimmed(), opacity);
+            auto gtk4Style = controlColors(gtk4.readAll().trimmed(), opacity);
+            gtk4Style.replace("@DMT_WINDOW_CORNER_RADIUS@", windowCornerRadius());
+            gtk4Style.replace("@DMT_BUTTON_CORNER_RADIUS@", buttonCornerRadius());
+            style.updated += '\n' + gtk4Style;
+            const auto backdrop = popupBackdropCss(opacity);
+            if (!backdrop.isEmpty())
+                style.updated += '\n' + backdrop;
         }
         style.updated += endMarker;
     }
@@ -160,7 +224,8 @@ void refreshGtkPalette()
     updateGtkPalette(true,
                      {style.readEntry("GtkWindowOpacity", 100), style.readEntry("GtkHeaderOpacity", 100), style.readEntry("GtkPopupOpacity", 100),
                       style.readEntry("GtkCardOpacity", 100), style.readEntry("GtkButtonOpacity", 100),
-                      style.readEntry("GtkInputOpacity", 100), style.readEntry("GtkTabOpacity", 100), style.readEntry("GtkSelectionOpacity", 100)},
+                      style.readEntry("GtkInputOpacity", 100), style.readEntry("GtkTabOpacity", 100), style.readEntry("GtkSelectionOpacity", 100),
+                      style.readEntry("PopupBackdropBlur", false)},
                      true);
 }
 }

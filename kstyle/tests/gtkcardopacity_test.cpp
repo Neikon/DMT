@@ -7,6 +7,8 @@
  */
 
 #include <QTest>
+#include <QFontDatabase>
+#include <QFontMetrics>
 #include <QTemporaryDir>
 #include <QDir>
 #include <QFile>
@@ -33,6 +35,9 @@ private Q_SLOTS:
     void testLegacyConfigDefaultsToOpaque();
     void testDisableRestoresPrefix();
     void testControlAlphasOnRefresh();
+    void testWindowCornerRadius();
+    void testButtonCornerRadius();
+    void testPopupBackdropBlur();
 };
 
 void GtkCardOpacityTest::initTestCase()
@@ -73,8 +78,7 @@ void GtkCardOpacityTest::writeDmtrc(const QByteArray &body)
 {
     QFile file(m_configDir.path() + QStringLiteral("/dmtrc"));
     QVERIFY(file.open(QIODevice::WriteOnly));
-    const QByteArray contents = "[Style]\n" + body;
-    QCOMPARE(file.write(contents), contents.size());
+    QCOMPARE(file.write(body), body.size());
 }
 
 void GtkCardOpacityTest::init()
@@ -104,7 +108,7 @@ void GtkCardOpacityTest::testCardAlphaGenerated()
 void GtkCardOpacityTest::testLegacyConfigDefaultsToOpaque()
 {
     QVERIFY(Darkly::applyGtkPalette(true, {48, 45, 45, 0}));
-    writeDmtrc("GtkWindowOpacity=48\nGtkHeaderOpacity=45\nGtkPopupOpacity=45\n");
+    writeDmtrc("[Style]\nGtkWindowOpacity=48\nGtkHeaderOpacity=45\nGtkPopupOpacity=45\n");
     Darkly::refreshGtkPalette();
     const QString css = readGtkCss(4);
     QVERIFY(css.contains(QStringLiteral("dmt_card_bg alpha(@theme_button_background_normal_breeze, 1)")));
@@ -123,7 +127,7 @@ void GtkCardOpacityTest::testControlAlphasOnRefresh()
 {
     QVERIFY(Darkly::applyGtkPalette(true, {}));
     QVERIFY(readGtkCss(4).contains(QStringLiteral("alpha(@theme_base_color, 1)")));
-    writeDmtrc("GtkButtonOpacity=25\nGtkInputOpacity=35\nGtkTabOpacity=45\nGtkSelectionOpacity=55\n");
+    writeDmtrc("[Style]\nGtkButtonOpacity=25\nGtkInputOpacity=35\nGtkTabOpacity=45\nGtkSelectionOpacity=55\n");
     Darkly::refreshGtkPalette();
     for (const int version : {3, 4}) {
         const auto css = readGtkCss(version);
@@ -134,6 +138,119 @@ void GtkCardOpacityTest::testControlAlphasOnRefresh()
     }
     QVERIFY(readGtkCss(4).contains(QStringLiteral("alpha(@dmt_header_bg, 0.45)")));
     QVERIFY(readGtkCss(4).contains(QStringLiteral("alpha(@theme_fg_color, 0.5125)")));
+}
+
+void GtkCardOpacityTest::testWindowCornerRadius()
+{
+    // Independent expectation: KDecoration3 smallSpacing from the title font.
+    int gridUnit = QFontMetrics(QFontDatabase::systemFont(QFontDatabase::TitleFont)).boundingRect(QLatin1Char('M')).height();
+    if (gridUnit % 2 != 0)
+        gridUnit++;
+    const int spacing = qMax(2, gridUnit / 4);
+    QVERIFY(spacing >= 2);
+    const auto radius = [spacing](int units) {
+        return QStringLiteral("border-radius: %1px;").arg(units * spacing);
+    };
+
+    // No dmtrc: Windeco unset (-1) falls back to Common default 8.
+    QVERIFY(Darkly::applyGtkPalette(true, {}));
+    QVERIFY(readGtkCss(4).contains(radius(8)));
+    QVERIFY(!readGtkCss(4).contains(QStringLiteral("@DMT_WINDOW_CORNER_RADIUS@")));
+
+    // Square corners via the explicit override.
+    writeDmtrc("[Windeco]\nOtherCornerRadius=0\n");
+    Darkly::refreshGtkPalette();
+    QVERIFY(readGtkCss(4).contains(radius(0)));
+
+    // Explicit override wins over the Common fallback.
+    writeDmtrc("[Windeco]\nOtherCornerRadius=2\n[Common]\nCornerRadius=8\n");
+    Darkly::refreshGtkPalette();
+    QVERIFY(readGtkCss(4).contains(radius(2)));
+
+    // Unset override falls back to the configured Common value.
+    writeDmtrc("[Windeco]\nOtherCornerRadius=-1\n[Common]\nCornerRadius=3\n");
+    Darkly::refreshGtkPalette();
+    QVERIFY(readGtkCss(4).contains(radius(3)));
+}
+
+void GtkCardOpacityTest::testButtonCornerRadius()
+{
+    const QString rule = QStringLiteral(":not(windowcontrols):not(menubutton):not(dropdown):not(spinbutton) > button.text-button:not(.flat):not(.image-button) {\n  border-radius: %1px;\n}");
+
+    // No dmtrc: unset ButtonCornerRadius defaults to auto (capsule).
+    QVERIFY(Darkly::applyGtkPalette(true, {}));
+    QVERIFY(readGtkCss(4).contains(rule.arg(999)));
+    QVERIFY(!readGtkCss(4).contains(QStringLiteral("@DMT_BUTTON_CORNER_RADIUS@")));
+    QVERIFY(!readGtkCss(3).contains(QStringLiteral("button.text-button")));
+    QVERIFY(!readGtkCss(3).contains(QStringLiteral("@DMT_BUTTON_CORNER_RADIUS@")));
+
+    // Square corners.
+    writeDmtrc("[Common]\nButtonCornerRadius=0\n");
+    Darkly::refreshGtkPalette();
+    QVERIFY(readGtkCss(4).contains(rule.arg(0)));
+    QVERIFY(!readGtkCss(3).contains(QStringLiteral("button.text-button")));
+
+    // Explicit positive radius, then back to auto.
+    writeDmtrc("[Common]\nButtonCornerRadius=8\n");
+    Darkly::refreshGtkPalette();
+    QVERIFY(readGtkCss(4).contains(rule.arg(8)));
+
+    writeDmtrc("[Common]\nButtonCornerRadius=-1\n");
+    Darkly::refreshGtkPalette();
+    QVERIFY(readGtkCss(4).contains(rule.arg(999)));
+}
+
+void GtkCardOpacityTest::testPopupBackdropBlur()
+{
+    const auto popoverRule = QStringLiteral("popover > contents {\n  backdrop-filter: blur(12px);\n}");
+    const auto messageRule = QStringLiteral("window.csd.dialog.message {\n  backdrop-filter: blur(12px);\n}");
+    const auto sheetRule = QStringLiteral("dialog sheet.background {\n  backdrop-filter: blur(12px);\n}");
+
+    // Off by default: no backdrop-filter in either stylesheet, and the #64 rim stays.
+    QVERIFY(Darkly::applyGtkPalette(true, {48, 45, 45, 45}));
+    QVERIFY(!readGtkCss(4).contains(QStringLiteral("backdrop-filter")));
+    QVERIFY(!readGtkCss(3).contains(QStringLiteral("backdrop-filter")));
+    QVERIFY(readGtkCss(4).contains(QStringLiteral("window.csd.dialog.message {\n  box-shadow:")));
+
+    // Enabled with both surfaces translucent: all three selectors, GTK 4 only.
+    QVERIFY(Darkly::applyGtkPalette(true, {48, 45, 45, 45, 100, 100, 100, 100, true}));
+    QVERIFY(readGtkCss(4).contains(popoverRule));
+    QVERIFY(readGtkCss(4).contains(messageRule));
+    QVERIFY(readGtkCss(4).contains(sheetRule));
+    QVERIFY(!readGtkCss(3).contains(QStringLiteral("backdrop-filter")));
+    QVERIFY(readGtkCss(4).contains(QStringLiteral("window.csd.dialog.message {\n  box-shadow:")));
+
+    // Opaque surfaces never get the filter, even when enabled.
+    QVERIFY(Darkly::applyGtkPalette(true, {100, 100, 100, 100, 100, 100, 100, 100, true}));
+    QVERIFY(!readGtkCss(4).contains(QStringLiteral("backdrop-filter")));
+
+    // Each opacity gates only its own selectors.
+    QVERIFY(Darkly::applyGtkPalette(true, {100, 100, 45, 100, 100, 100, 100, 100, true}));
+    QVERIFY(readGtkCss(4).contains(popoverRule));
+    QVERIFY(!readGtkCss(4).contains(messageRule));
+    QVERIFY(!readGtkCss(4).contains(sheetRule));
+
+    QVERIFY(Darkly::applyGtkPalette(true, {48, 100, 100, 100, 100, 100, 100, 100, true}));
+    QVERIFY(!readGtkCss(4).contains(popoverRule));
+    QVERIFY(readGtkCss(4).contains(messageRule));
+    QVERIFY(readGtkCss(4).contains(sheetRule));
+
+    // Refresh reads the persisted key, toggling it with unchanged opacities.
+    QVERIFY(Darkly::applyGtkPalette(true, {48, 45, 45, 45}));
+    writeDmtrc("[Style]\nGtkWindowOpacity=48\nGtkHeaderOpacity=45\nGtkPopupOpacity=45\nGtkCardOpacity=45\nPopupBackdropBlur=true\n");
+    Darkly::refreshGtkPalette();
+    QVERIFY(readGtkCss(4).contains(popoverRule));
+    QVERIFY(readGtkCss(4).contains(messageRule));
+    QVERIFY(readGtkCss(4).contains(sheetRule));
+
+    writeDmtrc("[Style]\nGtkWindowOpacity=48\nGtkHeaderOpacity=45\nGtkPopupOpacity=45\nGtkCardOpacity=45\nPopupBackdropBlur=false\n");
+    Darkly::refreshGtkPalette();
+    QVERIFY(!readGtkCss(4).contains(QStringLiteral("backdrop-filter")));
+
+    // Legacy config without the key defaults to off.
+    writeDmtrc("[Style]\nGtkWindowOpacity=48\nGtkPopupOpacity=45\n");
+    Darkly::refreshGtkPalette();
+    QVERIFY(!readGtkCss(4).contains(QStringLiteral("backdrop-filter")));
 }
 
 QTEST_MAIN(GtkCardOpacityTest)

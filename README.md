@@ -69,6 +69,8 @@ env -u QT_STYLE_OVERRIDE QT_QPA_PLATFORMTHEME=kde \
   QT_QUICK_CONTROLS_STYLE=org.neikon.dmt APP
 ```
 
+Enable **Blur GTK and Qt Quick popup backgrounds** in **DMT Settings → Transparency** to blur the background behind translucent combo-box popups and dialogs that stay inside the window. Popups in separate or native windows fall back to the translucent tint; enable KWin **Blur** for those surfaces. Reopen the app after changing the setting. Veil is unchanged.
+
 For a local installation outside Qt's default paths, add the installation's QML directory to `QML_IMPORT_PATH` and its Qt plugins directory to `QT_PLUGIN_PATH`. For KDE Flatpaks with the matching DMT style extension installed and DMT selected through `kdeglobals`, use:
 
 ```sh
@@ -83,7 +85,7 @@ Reopen the app after changing the opacity.
 
 ## Plasma panel opacity
 
-With **DMT** selected in **Plasma Style**, open **DMT Settings → Transparency → Plasma** and adjust **Panel background** from 0% to 100%. Click **Apply** to update all Plasma panels. The slider changes the panel background fill. KWin's active blur effect controls the blur behind it. DMT replaces the current custom opacity variant each time you apply a different value. The default 90% restores the original DMT Plasma style and removes the custom variant.
+With **DMT** selected in **Plasma Style**, open **DMT Settings → Transparency → Plasma** and adjust **Panel background** (default 90%) and **Popup background** (default 100%) from 0% to 100%. Click **Apply** to update all Plasma panels. The popup background is shared by panel popups and the Kickoff launcher. The sliders change the background fills. KWin's active blur effect controls the blur behind them. DMT replaces the current custom opacity variant each time you apply a different value. The defaults 90%/100% restore the original DMT Plasma style and remove the custom variant.
 
 Plasma may take a moment to redraw the panel after applying a change. If it still shows the old opacity, right-click the panel, enter **Edit Mode**, then exit. Signing out and back in also refreshes the panel.
 
@@ -91,7 +93,7 @@ Plasma may take a moment to redraw the panel after applying a change. If it stil
 
 In **DMT Settings → General**, select **Use DMT colors in GTK and libadwaita apps**. It uses Plasma’s GTK color export and follows the current Plasma palette, including Pastel and Material 3. Reopen GTK apps after toggling the option or changing colors if they keep a cached palette. Flatpaks need the read-only opt-in under [Flatpak apps and DMT settings](#flatpak-apps-and-dmt-settings) and may use their own stylesheet.
 
-In **DMT Settings → Transparency → GTK and libadwaita**, set the opacity of window backgrounds, header bars, menus and popovers, cards and grouped rows, buttons and indicators, fields and selectors, tabs, and selections. **100%** is the default for each control and applies no additional transparency. The GTK 4 scrollbar track follows the window opacity, and its thumb follows the button setting with a minimum opacity for visibility. Text and state marks keep their normal opacity. Apps with their own opaque surfaces may cover the tinted background. The compositor controls background blur. Apps that do not request it can use Better Blur DX’s optional per-window rules.
+In **DMT Settings → Transparency → GTK and libadwaita**, set the opacity of window backgrounds, header bars, menus and popovers, cards and grouped rows, buttons and indicators, fields and selectors, tabs, and selections. **100%** is the default for each control and applies no additional transparency. The GTK 4 scrollbar track follows the window opacity, and its thumb follows the button setting with a minimum opacity for visibility. Text and state marks keep their normal opacity. Apps with their own opaque surfaces may cover the tinted background. **Blur GTK and Qt Quick popup backgrounds** adds `backdrop-filter` to translucent popovers and dialogs: GTK 4.24 and newer forward it to the compositor, while GTK 4.22 filters it in-app. The compositor controls background blur for other surfaces. Apps that do not request it can use Better Blur DX’s optional per-window rules. Reopen GTK apps after changing the setting.
 
 Clear the checkbox to remove DMT’s GTK color and opacity rules. Existing GTK stylesheets and Plasma’s own GTK integration are preserved. Turn the option off before uninstalling if you want to remove the user color rules.
 

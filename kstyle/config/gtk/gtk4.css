@@ -221,15 +221,26 @@ dropdown > button.toggle:hover:not(:disabled) {
   background-color: alpha(mix(@theme_bg_color, @theme_selected_bg_color, 0.21), @DMT_INPUT_ALPHA@);
 }
 
-headerbar button.image-button:not(.flat), headerbar menubutton > button:not(.flat) {
+/* Window controls are direct children of windowcontrols (image-button plus
+   minimize/maximize/close, no titlebutton class); keep their stock circular
+   Adwaita fill and hover/pressed/focus states. */
+headerbar > button.image-button:not(.flat), headerbar :not(windowcontrols) > button.image-button:not(.flat), headerbar menubutton > button:not(.flat) {
   background-color: alpha(mix(@theme_bg_color, @theme_fg_color, 0.08), @DMT_BUTTON_ALPHA@);
   border-color: alpha(alpha(@theme_fg_color, 0.18), @DMT_BUTTON_ALPHA@);
   background-image: none;
   box-shadow: none;
 }
 
+/* Normal text push/toggle buttons only: exclude window controls, menu,
+   dropdown and spin-button children, plus flat and icon-only buttons.
+   Suggested, destructive and disabled buttons keep this radius. */
+:not(windowcontrols):not(menubutton):not(dropdown):not(spinbutton) > button.text-button:not(.flat):not(.image-button) {
+  border-radius: @DMT_BUTTON_CORNER_RADIUS@;
+}
+
 /* Keep the soft shadow behind the window and tint the hard CSD outline. */
 window.csd:not(.maximized):not(.fullscreen):not(.tiled):not(.tiled-top):not(.tiled-bottom):not(.tiled-left):not(.tiled-right):not(.popup):not(.dialog) {
+  border-radius: @DMT_WINDOW_CORNER_RADIUS@;
   border-color: alpha(alpha(@theme_fg_color, 0.18), @DMT_WINDOW_ALPHA@);
   box-shadow: 0 3px 9px 1px alpha(black, 0.5),
               0 0 0 1px alpha(alpha(@theme_fg_color, 0.18), @DMT_WINDOW_ALPHA@);
@@ -237,6 +248,12 @@ window.csd:not(.maximized):not(.fullscreen):not(.tiled):not(.tiled-top):not(.til
 
 window.csd:backdrop:not(.maximized):not(.fullscreen):not(.tiled):not(.tiled-top):not(.tiled-bottom):not(.tiled-left):not(.tiled-right):not(.popup):not(.dialog) {
   box-shadow: 0 2px 6px 2px alpha(black, 0.2),
+              0 0 0 1px alpha(alpha(@theme_fg_color, 0.18), @DMT_WINDOW_ALPHA@);
+}
+
+/* Stock message dialogs keep their soft shadow; tint only their black rim. */
+window.csd.dialog.message {
+  box-shadow: 0 1px 2px alpha(black, 0.2),
               0 0 0 1px alpha(alpha(@theme_fg_color, 0.18), @DMT_WINDOW_ALPHA@);
 }
 

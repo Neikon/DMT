@@ -8,5 +8,6 @@ Desktop.Dialog {
     PopupFill {
         popup: control
         fraction: Opacity.window
+        backdropBlur: Opacity.popupBackdropBlur
     }
 }

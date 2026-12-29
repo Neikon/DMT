@@ -55,7 +55,8 @@ Darkly::GtkSurfaceOpacity savedGtkOpacity()
 {
     return {Darkly::StyleConfigData::gtkWindowOpacity(), Darkly::StyleConfigData::gtkHeaderOpacity(), Darkly::StyleConfigData::gtkPopupOpacity(),
             Darkly::StyleConfigData::gtkCardOpacity(), Darkly::StyleConfigData::gtkButtonOpacity(), Darkly::StyleConfigData::gtkInputOpacity(),
-            Darkly::StyleConfigData::gtkTabOpacity(), Darkly::StyleConfigData::gtkSelectionOpacity()};
+            Darkly::StyleConfigData::gtkTabOpacity(), Darkly::StyleConfigData::gtkSelectionOpacity(),
+            Darkly::StyleConfigData::popupBackdropBlur()};
 }
 
 QString dmtBaseScheme(const QString &scheme)
@@ -96,6 +97,7 @@ StyleConfig::StyleConfig(QWidget *parent)
     connect(_paletteMode, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &StyleConfig::updateChanged);
     connect(_gtkPaletteEnabled, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_gtkPaletteEnabled, &QAbstractButton::toggled, _gtkOpacitySettings, &QWidget::setEnabled);
+    connect(_popupBackdropBlur, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     for (const auto &[slider, percent] : {std::pair{_gtkWindowOpacity, _gtkWindowOpacityPercent},
                                           std::pair{_gtkHeaderOpacity, _gtkHeaderOpacityPercent},
                                           std::pair{_gtkPopupOpacity, _gtkPopupOpacityPercent},
@@ -116,6 +118,9 @@ StyleConfig::StyleConfig(QWidget *parent)
     connect(_panelOpacity, &QSlider::valueChanged, _panelOpacityPercent, &QSpinBox::setValue);
     connect(_panelOpacityPercent, QOverload<int>::of(&QSpinBox::valueChanged), _panelOpacity, &QSlider::setValue);
     connect(_panelOpacity, &QSlider::valueChanged, this, &StyleConfig::updateChanged);
+    connect(_popupOpacity, &QSlider::valueChanged, _popupOpacityPercent, &QSpinBox::setValue);
+    connect(_popupOpacityPercent, QOverload<int>::of(&QSpinBox::valueChanged), _popupOpacity, &QSlider::setValue);
+    connect(_popupOpacity, &QSlider::valueChanged, this, &StyleConfig::updateChanged);
 
     for (const auto &[slider, percent] : {std::pair{_qtWindowOpacity, _qtWindowOpacityPercent},
                                           std::pair{_qtItemViewOpacity, _qtItemViewOpacityPercent},
@@ -194,6 +199,12 @@ StyleConfig::StyleConfig(QWidget *parent)
 //__________________________________________________________________
 void StyleConfig::save()
 {
+    // [Common] CornerRadius is also the decoration fallback, so a change
+    // here must refresh the GTK CSS and tell KWin to reload afterwards.
+    // ButtonCornerRadius only affects the GTK CSS, so it refreshes too but
+    // never reloads KWin.
+    const int previousCornerRadius = StyleConfigData::cornerRadius();
+    const int previousButtonCornerRadius = StyleConfigData::buttonCornerRadius();
     StyleConfigData::setTabDrawHighlight(_tabDrawHighlight->isChecked());
     StyleConfigData::setUnifiedTabBarKonsole(_unifiedTabBarKonsole->isChecked());
     StyleConfigData::setRenderThinSeperatorBetweenTheScrollBar(_renderThinSeperatorBetweenTheScrollBar->isChecked());
@@ -255,13 +266,24 @@ void StyleConfig::save()
 
     saveGtkPalette();
     StyleConfigData::self()->save();
+    if (_cornerRadius->value() != previousCornerRadius || _buttonCornerRadius->value() != previousButtonCornerRadius) {
+        refreshGtkPalette();
+    }
+    if (_cornerRadius->value() != previousCornerRadius) {
+        QDBusMessage message = QDBusMessage::createSignal(QStringLiteral("/KWin"), QStringLiteral("org.kde.KWin"), QStringLiteral("reloadConfig"));
+        QDBusConnection::sessionBus().send(message);
+    }
     savePaletteMode();
-    if (_panelOpacity->isEnabled() && _panelOpacity->value() != m_savedPanelOpacity) {
-        if (applyPlasmaPanelOpacity(_panelOpacity->value())) {
-            m_savedPanelOpacity = _panelOpacity->value();
+    const PlasmaBackgroundOpacities plasmaOpacities{_panelOpacity->value(), _popupOpacity->value()};
+    if (_panelOpacity->isEnabled() && plasmaOpacities != m_savedPlasmaOpacities) {
+        if (applyPlasmaBackgroundOpacities(plasmaOpacities)) {
+            m_savedPlasmaOpacities = plasmaOpacities;
         } else {
-            _panelOpacity->setValue(m_savedPanelOpacity);
-            QMessageBox::warning(this, i18n("DMT Settings"), i18n("Could not apply the Plasma panel opacity."));
+            _panelOpacity->setValue(m_savedPlasmaOpacities.panel);
+            _panelOpacityPercent->setValue(m_savedPlasmaOpacities.panel);
+            _popupOpacity->setValue(m_savedPlasmaOpacities.popup);
+            _popupOpacityPercent->setValue(m_savedPlasmaOpacities.popup);
+            QMessageBox::warning(this, i18n("DMT Settings"), i18n("Could not apply the Plasma panel and popup opacity."));
         }
     }
 
@@ -292,7 +314,8 @@ void StyleConfig::save()
 GtkSurfaceOpacity StyleConfig::gtkOpacityControls() const
 {
     return {_gtkWindowOpacity->value(), _gtkHeaderOpacity->value(), _gtkPopupOpacity->value(), _gtkCardOpacity->value(),
-            _gtkButtonOpacity->value(), _gtkInputOpacity->value(), _gtkTabOpacity->value(), _gtkSelectionOpacity->value()};
+            _gtkButtonOpacity->value(), _gtkInputOpacity->value(), _gtkTabOpacity->value(), _gtkSelectionOpacity->value(),
+            _popupBackdropBlur->isChecked()};
 }
 
 void StyleConfig::setGtkOpacityControls(const GtkSurfaceOpacity &opacity)
@@ -313,6 +336,7 @@ void StyleConfig::setGtkOpacityControls(const GtkSurfaceOpacity &opacity)
     _gtkTabOpacityPercent->setValue(opacity.tab);
     _gtkSelectionOpacity->setValue(opacity.selection);
     _gtkSelectionOpacityPercent->setValue(opacity.selection);
+    _popupBackdropBlur->setChecked(opacity.popupBackdropBlur);
 }
 
 void StyleConfig::saveGtkPalette()
@@ -320,7 +344,8 @@ void StyleConfig::saveGtkPalette()
     const bool enabled = _gtkPaletteEnabled->isChecked();
     const auto opacity = gtkOpacityControls();
     const auto previous = savedGtkOpacity();
-    if ((enabled != m_savedGtkPaletteEnabled || (enabled && opacity != previous)) && !applyGtkPalette(enabled, opacity)) {
+    if ((enabled != m_savedGtkPaletteEnabled || (enabled && opacity != previous))
+        && !applyGtkPalette(enabled, opacity)) {
         _gtkPaletteEnabled->setChecked(m_savedGtkPaletteEnabled);
         setGtkOpacityControls(previous);
         QMessageBox::warning(this, i18n("DMT Settings"),
@@ -329,6 +354,7 @@ void StyleConfig::saveGtkPalette()
     }
 
     m_savedGtkPaletteEnabled = enabled;
+    StyleConfigData::setPopupBackdropBlur(opacity.popupBackdropBlur);
     StyleConfigData::setGtkWindowOpacity(opacity.window);
     StyleConfigData::setGtkHeaderOpacity(opacity.header);
     StyleConfigData::setGtkPopupOpacity(opacity.popup);
@@ -380,8 +406,10 @@ void StyleConfig::defaults()
     _qtInputOpacity->setValue(100);
     _qtTabOpacity->setValue(100);
     _qtSelectionOpacity->setValue(100);
-    if (_panelOpacity->isEnabled())
+    if (_panelOpacity->isEnabled()) {
         _panelOpacity->setValue(defaultPanelOpacity);
+        _popupOpacity->setValue(defaultPopupOpacity);
+    }
 }
 
 //__________________________________________________________________
@@ -543,7 +571,7 @@ void StyleConfig::updateChanged()
                  || _paletteMode->currentIndex() != m_savedPaletteMode
                  || _gtkPaletteEnabled->isChecked() != m_savedGtkPaletteEnabled
                  || gtkOpacityControls() != savedGtkOpacity()
-                 || _panelOpacity->value() != m_savedPanelOpacity);
+                 || PlasmaBackgroundOpacities{_panelOpacity->value(), _popupOpacity->value()} != m_savedPlasmaOpacities);
 }
 
 //__________________________________________________________________
@@ -556,11 +584,13 @@ void StyleConfig::load()
     _gtkOpacitySettings->setEnabled(m_savedGtkPaletteEnabled);
     setGtkOpacityControls(savedGtkOpacity());
 
-    const auto panelOpacity = plasmaPanelOpacity();
-    m_savedPanelOpacity = panelOpacity.value_or(defaultPanelOpacity);
-    _panelOpacity->setValue(m_savedPanelOpacity);
-    _panelOpacityPercent->setValue(m_savedPanelOpacity);
-    _panelOpacitySettings->setEnabled(panelOpacity.has_value());
+    const auto opacities = plasmaBackgroundOpacities();
+    m_savedPlasmaOpacities = opacities.value_or(PlasmaBackgroundOpacities{});
+    _panelOpacity->setValue(m_savedPlasmaOpacities.panel);
+    _panelOpacityPercent->setValue(m_savedPlasmaOpacities.panel);
+    _popupOpacity->setValue(m_savedPlasmaOpacities.popup);
+    _popupOpacityPercent->setValue(m_savedPlasmaOpacities.popup);
+    _panelOpacitySettings->setEnabled(opacities.has_value());
 
     const KConfig globals(QStringLiteral("kdeglobals"), KConfig::NoGlobals);
     const QString scheme = globals.group("General").readEntry("ColorScheme", QString{});

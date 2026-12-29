@@ -8,5 +8,6 @@ Desktop.ComboBox {
     PopupFill {
         popup: control.popup
         fraction: Opacity.menu
+        backdropBlur: Opacity.popupBackdropBlur
     }
 }

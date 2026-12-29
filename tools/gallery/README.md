@@ -34,10 +34,10 @@ With a graphical session available, pass `--smoke` to open a window briefly and 
 
 ## Build the Flatpak variants
 
-Install the GNOME 50 runtime and the KDE 6.11 runtime and SDK from Flathub if they are missing. For PR testing, use the [isolated installation in the Wayland guide](../../docs/wayland-testing.md#install-the-galleries-and-select-the-test-plugin). To install the galleries for regular use, run these commands from the repository root.
+Install the GNOME 51 runtime and the KDE 6.11 runtime and SDK from Flathub if they are missing. For PR testing, use the [isolated installation in the Wayland guide](../../docs/wayland-testing.md#install-the-galleries-and-select-the-test-plugin). To install the galleries for regular use, run these commands from the repository root.
 
 ```sh
-flatpak install --user flathub org.gnome.Platform//50 org.kde.Platform//6.11 org.kde.Sdk//6.11
+flatpak install --user flathub org.gnome.Platform//51 org.kde.Platform//6.11 org.kde.Sdk//6.11
 tools/gallery/build-flatpaks.sh "$HOME/dmt-gallery-flatpaks"
 for bundle in "$HOME"/dmt-gallery-flatpaks/*.flatpak; do
     flatpak install --user --reinstall "$bundle"
