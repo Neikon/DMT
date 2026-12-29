@@ -556,9 +556,9 @@ bool recoverPendingAccent(KConfig &state)
                     return true;
                 }
             }
-            // Only keep the provisional baseline if Plasma applied this mode.
-            const QString target = firstDynamicFrom + (toMaterial ? materialSuffix : pastelSuffix);
-            if (schemeNow != target || !enteredMode)
+            // Material was handled above. A Pastel variant also confirms
+            // entry, even if Plasma changed the variant during the attempt.
+            if (toMaterial || !isPastelScheme(schemeNow) || !enteredMode)
                 saved.deleteGroup();
             pending.deleteGroup();
             if (!state.sync())

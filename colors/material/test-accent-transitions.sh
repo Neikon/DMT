@@ -707,6 +707,24 @@ for variant in DMTLightPastel DMTLightMaterial; do
     expect "$(wallpaper_flag)" false "Fixed restores preference from alternate variant"
 done
 
+# The watcher recognizes the same mode if the selector was interrupted
+# after Plasma applied the alternate variant during a first Pastel entry.
+seed_globals DMTDark "$ORIGINAL" false
+if DMT_STUB_KILL_PARENT=2 DMT_STUB_TRANSITION_VARIANT=DMTLightPastel "$BIN" --select pastel; then
+    fail "interrupted alternate Pastel entry reported success"
+fi
+expect "$(scheme)" DMTLightPastel "helper applied alternate Pastel before interruption"
+expect "$(pending)" true "interrupted alternate Pastel keeps pending snapshot"
+start_watch
+expect "$(pending)" false "watcher clears confirmed alternate Pastel snapshot"
+expect "$(recorded)" true "watcher preserves alternate Pastel baseline"
+stop_watcher
+sed -i 's/^AccentColor=.*/AccentColor=29,53,79/' "$GLOBALS"
+select_mode fixed
+expect "$(scheme)" DMTLight "Fixed uses base of recovered Pastel variant"
+expect "$(accent)" "$ORIGINAL" "Fixed restores baseline from recovered Pastel variant"
+expect "$(wallpaper_flag)" false "Fixed restores preference from recovered Pastel variant"
+
 # A dynamic scheme that did not apply cannot roll back a newer accent.
 for mode in pastel material; do
     seed_globals DMTDark "$ORIGINAL" true
