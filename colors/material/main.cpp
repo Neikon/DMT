@@ -493,7 +493,7 @@ static bool accentSelfTest(QCoreApplication &app)
     qputenv("XDG_CONFIG_HOME", QFile::encodeName(configDir));
     qputenv("XDG_RUNTIME_DIR", QFile::encodeName(runtimeDir));
     qputenv("DMT_STUB_LOG", QFile::encodeName(stubLog));
-    qputenv("PATH", QFile::encodeName(stubDir) + QLatin1Char(':') + qgetenv("PATH"));
+    qputenv("PATH", QFile::encodeName(stubDir) + ':' + qgetenv("PATH"));
     {
         QFile stub(stubDir + QStringLiteral("/plasma-apply-colorscheme"));
         if (!stub.open(QIODevice::WriteOnly))
@@ -584,11 +584,11 @@ static bool accentSelfTest(QCoreApplication &app)
     // A failed kdeglobals write retains the record.
     if (!seed(QStringLiteral("DMTDark"), temporary, false, original, true, true))
         return false;
-    QFile::setPermissions(configDir, QFile::OwnerRead | QFile::OwnerExecute | QFile::GroupRead | QFile::GroupExecute
-                              | QFile::OtherRead | QFile::OtherExecute);
+    QFile::setPermissions(configDir, QFile::ReadOwner | QFile::ExeOwner | QFile::ReadGroup | QFile::ExeGroup
+                              | QFile::ReadOther | QFile::ExeOther);
     runWatch();
-    QFile::setPermissions(configDir, QFile::OwnerRead | QFile::OwnerWrite | QFile::OwnerExecute | QFile::GroupRead
-                              | QFile::GroupExecute | QFile::OtherRead | QFile::OtherExecute);
+    QFile::setPermissions(configDir, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner | QFile::ReadGroup
+                              | QFile::ExeGroup | QFile::ReadOther | QFile::ExeOther);
     if (std::get<0>(readGlobals()) != temporary || !recorded())
         return false;
     // A held update lock (racing --select) blocks recovery.
