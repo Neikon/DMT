@@ -99,6 +99,7 @@ class PlasmaPanelOpacityTest : public QObject
                 QDir(root.filePath(name)).removeRecursively();
         }
         setTheme(QStringLiteral("dmt"));
+        QVERIFY(currentTheme() == QStringLiteral("dmt"));
     }
 
 private Q_SLOTS:
@@ -107,9 +108,15 @@ private Q_SLOTS:
         QVERIFY(m_tempDir.isValid());
         m_dataHome = m_tempDir.filePath(QStringLiteral("data"));
         m_configHome = m_tempDir.filePath(QStringLiteral("config"));
+        // KConfig and QLockFile do not create the XDG config directory;
+        // without it the first setTheme/apply silently fails.
+        QVERIFY(QDir().mkpath(m_dataHome));
+        QVERIFY(QDir().mkpath(m_configHome));
         qputenv("XDG_DATA_HOME", m_dataHome.toLocal8Bit());
         qputenv("XDG_CONFIG_HOME", m_configHome.toLocal8Bit());
         createBaseTheme();
+        setTheme(QStringLiteral("dmt"));
+        QVERIFY(currentTheme() == QStringLiteral("dmt"));
     }
 
     void init()
