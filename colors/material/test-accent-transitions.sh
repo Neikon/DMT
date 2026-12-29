@@ -64,13 +64,16 @@ export PATH="$ROOT/bin:$PATH"
 cat > "$ROOT/bin/plasma-apply-colorscheme" <<'STUB'
 #!/bin/sh
 printf '%s\n' "$*" >> "$DMT_STUB_LOG"
-if [ "${DMT_STUB_KILL_PARENT:-0}" = 1 ]; then
+kill_parent="${DMT_STUB_KILL_PARENT:-0}"
+if [ "$kill_parent" != 0 ]; then
     case "${1:-}:$(tr '\000' ' ' < "/proc/$PPID/cmdline")" in
-        DMTDark:*dmt-material-colors*--select*fixed*|DMTDarkMaterial:*dmt-material-colors*--select*material*|DMTDarkPastel:*dmt-material-colors*--select*pastel*)
-            kill -9 "$PPID" ;;
+        DMTDark:*dmt-material-colors*--select*fixed*|DMTDarkMaterial:*dmt-material-colors*--select*material*|DMTDarkPastel:*dmt-material-colors*--select*pastel*) ;;
         *) exit 1 ;;
     esac
-    exit 1
+    if [ "$kill_parent" = 1 ]; then
+        kill -9 "$PPID"
+        exit 1
+    fi
 fi
 if [ "${DMT_STUB_FAIL:-0}" = 1 ]; then
     exit 1
@@ -88,6 +91,10 @@ if [ -f "$file" ]; then
         printf 'ColorScheme=%s\n' "$1" >> "$tmp"
     fi
     mv "$tmp" "$file"
+fi
+if [ "$kill_parent" = 2 ]; then
+    kill -9 "$PPID"
+    exit 1
 fi
 exit 0
 STUB
@@ -502,5 +509,26 @@ expect "$(scheme)" DMTDark "external re-entry returns to Fixed"
 expect "$(accent)" "$MANUAL" "Fixed keeps manual accent after external re-entry"
 expect "$(wallpaper_flag)" false "Fixed keeps manual flag after external re-entry"
 expect "$(recorded)" false "external re-entry has no baseline to restore"
+
+# Plasma can finish applying Material just before the selector is killed.
+# The watcher recognizes that ownership, then restores the accent on exit.
+seed_globals DMTDark "$ORIGINAL" false
+if DMT_STUB_KILL_PARENT=2 "$BIN" --select material; then
+    fail "interrupted applied Material entry reported success"
+fi
+expect "$(scheme)" DMTDarkMaterial "helper applied Material before interruption"
+expect "$(pending)" true "applied Material entry still has a pending snapshot"
+"$BIN" --watch &
+material_watcher=$!
+attempt=0
+while [ "$(pending)" = true ]; do
+    [ "$attempt" -lt 100 ] || fail "applied Material snapshot was not finalized"
+    sleep 0.05
+    attempt=$((attempt + 1))
+done
+sed -i 's/^ColorScheme=.*/ColorScheme=BreezeDark/' "$GLOBALS"
+wait "$material_watcher" || fail "Material watcher failed after external scheme switch"
+expect "$(accent)" "$ORIGINAL" "watcher recovers original accent after applied Material"
+expect "$(recorded)" false "watcher retires the Material record after external exit"
 
 echo "accent-transitions: all scenarios passed"

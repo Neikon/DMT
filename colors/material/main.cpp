@@ -454,6 +454,22 @@ bool applyAccent(const QList<int> &rgb)
     return applyScheme({QStringLiteral("--accent-color"), accent.name(QColor::HexArgb)});
 }
 
+// A selector can be interrupted after Plasma applies Material but before
+// it clears the pending record. Recognize the applied scheme under the lock.
+void finishMaterialEntry(KConfig &state, const QString &scheme)
+{
+    state.reparseConfiguration();
+    auto pending = state.group("AccentBeforePaletteTransition");
+    if (!pending.readEntry("PendingPaletteTransition", false) || !pending.readEntry("ToMaterial", false))
+        return;
+    const QString firstDynamicFrom = pending.readEntry("FirstDynamicFrom", QString{});
+    if (!firstDynamicFrom.isEmpty() && scheme != firstDynamicFrom + materialSuffix)
+        state.group("AccentBeforeMaterial").deleteGroup();
+    pending.deleteGroup();
+    if (!state.sync())
+        qWarning("Cannot finish the pending Material entry snapshot");
+}
+
 // Caller holds the update lock. Return false when Material is active and
 // the watcher should continue.
 bool recoverPendingAccent(KConfig &state)
@@ -461,8 +477,11 @@ bool recoverPendingAccent(KConfig &state)
     KConfig globals(globalsFile, KConfig::NoGlobals);
     globals.reparseConfiguration();
     auto general = globals.group("General");
-    if (isMaterialScheme(general.readEntry("ColorScheme", QString{})))
+    const QString scheme = general.readEntry("ColorScheme", QString{});
+    if (isMaterialScheme(scheme)) {
+        finishMaterialEntry(state, scheme);
         return false;
+    }
 
     state.reparseConfiguration();
     auto saved = state.group("AccentBeforeMaterial");
@@ -568,14 +587,13 @@ bool watchPalette(KConfig &state, QCoreApplication &app)
 {
     const QString runtime = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
     QLockFile updateLock(runtime + QStringLiteral("/dmt-material-update.lock"));
-    if (!isMaterialScheme(activeScheme())) {
-        if (!updateLock.tryLock(3000))
-            return true; // A --select owns the transition.
+    if (updateLock.tryLock(3000)) {
         const bool nonMaterial = recoverPendingAccent(state);
         updateLock.unlock();
         if (nonMaterial && !isManagedPastel(state))
             return true;
-        // Raced into Material, or managed Pastel: fall through and watch.
+    } else if (!isMaterialScheme(activeScheme())) {
+        return true; // A --select owns the transition.
     }
     QLockFile singleton(runtime + QStringLiteral("/dmt-material-watch.lock"));
     if (!singleton.tryLock())
@@ -590,7 +608,7 @@ bool watchPalette(KConfig &state, QCoreApplication &app)
     configWatcher.addPath(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation));
     QString lastScheme;
     quint32 lastSeed = 0;
-    const auto update = [&] {
+    const auto update = [&](bool refreshPalette) {
         if (!updateLock.tryLock())
             return;
         const QString current = activeScheme();
@@ -618,6 +636,11 @@ bool watchPalette(KConfig &state, QCoreApplication &app)
             return;
         }
 
+        finishMaterialEntry(state, current);
+        if (!refreshPalette) {
+            updateLock.unlock();
+            return;
+        }
         const QString base = baseScheme(current);
         const bool dark = base.endsWith(QLatin1String("Dark"));
         const auto source = wallpaper();
@@ -633,12 +656,11 @@ bool watchPalette(KConfig &state, QCoreApplication &app)
         }
         updateLock.unlock();
     };
-    QObject::connect(&timer, &QTimer::timeout, &app, update);
+    const auto refresh = [&update] { update(true); };
+    QObject::connect(&timer, &QTimer::timeout, &app, refresh);
     QObject::connect(&configWatcher, &QFileSystemWatcher::directoryChanged, &app,
-                     [&update](const QString &) { update(); });
-    QObject::connect(&configWatcher, &QFileSystemWatcher::fileChanged, &app,
-                     [&update](const QString &) { update(); });
-    QTimer::singleShot(0, &app, update);
+                     [&update](const QString &) { update(false); });
+    QTimer::singleShot(0, &app, refresh);
     timer.start();
     return app.exec() == 0;
 }
