@@ -82,15 +82,13 @@ case "${1:-}" in
     --*) exit 0 ;;
 esac
 file="$XDG_CONFIG_HOME/kdeglobals"
-failure_stage="${DMT_STUB_FIXED_FAILURE:-}"
-if [ "${1:-}" = DMTDark ]; then
-    case "$failure_stage" in
-        before-manual|after-manual)
-            sed -i 's/^AccentColor=.*/AccentColor=50,60,70/; s/^accentColorFromWallpaper=.*/accentColorFromWallpaper=false/' "$file"
-            ;;
-    esac
-    [ "$failure_stage" != before-manual ] || exit 1
-fi
+failure_stage="${DMT_STUB_TRANSITION_FAILURE:-}"
+case "$failure_stage" in
+    before-manual|after-manual)
+        sed -i 's/^AccentColor=.*/AccentColor=50,60,70/; s/^accentColorFromWallpaper=.*/accentColorFromWallpaper=false/' "$file"
+        ;;
+esac
+[ "$failure_stage" != before-manual ] || exit 1
 if [ -f "$file" ]; then
     tmp="$XDG_CONFIG_HOME/.kdeglobals.tmp"
     if grep -q '^ColorScheme=' "$file"; then
@@ -645,7 +643,7 @@ for stage in before-manual after after-manual; do
     select_mode pastel
     sed -i 's/^AccentColor=.*/AccentColor=29,53,79/' "$GLOBALS"
     if [ "$stage" = before-manual ]; then
-        if DMT_STUB_FIXED_FAILURE="$stage" "$BIN" --select fixed; then
+        if DMT_STUB_TRANSITION_FAILURE="$stage" "$BIN" --select fixed; then
             fail "unapplied Fixed transition reported success"
         fi
         expect "$(scheme)" DMTDarkPastel "failed Fixed transition keeps Pastel"
@@ -654,7 +652,7 @@ for stage in before-manual after after-manual; do
         expect "$(recorded)" true "failed Fixed transition keeps pre-dynamic baseline"
         select_mode fixed
     else
-        DMT_STUB_FIXED_FAILURE="$stage" "$BIN" --select fixed || fail "applied Fixed transition failed to finish"
+        DMT_STUB_TRANSITION_FAILURE="$stage" "$BIN" --select fixed || fail "applied Fixed transition failed to finish"
     fi
     if [ "$stage" = after-manual ]; then
         expect "$(accent)" 50,60,70 "applied Fixed keeps newer accent"
@@ -665,6 +663,37 @@ for stage in before-manual after after-manual; do
     expect "$(wallpaper_flag)" false "Fixed preserves restored or newer preference"
     expect "$(pending)" false "completed Fixed retires pending snapshot"
     expect "$(recorded)" false "completed Fixed retires baseline"
+done
+
+# Both dynamic schemes can also apply before the helper fails. The
+# pre-dynamic baseline survives first entry and transitions between them.
+for entry in fixed pastel material; do
+    for target in pastel material; do
+        [ "$entry" != "$target" ] || continue
+        seed_globals DMTDark "$ORIGINAL" false
+        if [ "$entry" != fixed ]; then
+            select_mode "$entry"
+        fi
+        DMT_STUB_TRANSITION_FAILURE=after select_mode "$target"
+        expect "$(recorded)" true "applied dynamic scheme keeps pre-dynamic baseline"
+        expect "$(pending)" false "applied dynamic scheme clears transition snapshot"
+        select_mode fixed
+        expect "$(accent)" "$ORIGINAL" "Fixed restores baseline after dynamic timeout"
+        expect "$(wallpaper_flag)" false "Fixed restores preference after dynamic timeout"
+    done
+done
+
+# A dynamic scheme that did not apply cannot roll back a newer accent.
+for mode in pastel material; do
+    seed_globals DMTDark "$ORIGINAL" true
+    if DMT_STUB_TRANSITION_FAILURE=before-manual "$BIN" --select "$mode"; then
+        fail "unapplied dynamic transition reported success"
+    fi
+    expect "$(scheme)" DMTDark "failed dynamic transition keeps source scheme"
+    expect "$(accent)" 50,60,70 "failed dynamic transition keeps newer accent"
+    expect "$(wallpaper_flag)" false "failed dynamic transition keeps newer preference"
+    expect "$(recorded)" false "failed dynamic transition clears provisional baseline"
+    expect "$(pending)" false "failed dynamic transition clears recovery snapshot"
 done
 
 echo "accent-transitions: all scenarios passed"

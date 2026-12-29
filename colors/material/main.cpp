@@ -311,6 +311,16 @@ bool hasTemporaryAccent(const KConfigGroup &general)
         && general.readEntry("AccentColor", QList<int>{}) == QList<int>{0, 0, 0, 0};
 }
 
+QMap<QByteArray, QString> accentKeys(const KConfigGroup &general)
+{
+    QMap<QByteArray, QString> keys;
+    for (const auto &key : {"AccentColor", "accentColorFromWallpaper"}) {
+        if (general.hasKey(key))
+            keys.insert(key, general.readEntry(key, QString{}));
+    }
+    return keys;
+}
+
 bool sameAccentKey(const KConfigGroup &general, const KConfigGroup &saved, const char *key)
 {
     return general.hasKey(key) == saved.hasKey(key)
@@ -397,11 +407,7 @@ bool changeMode(const QString &mode, KConfig &state)
     // Existing records without an ownership flag were created for Material.
     const bool materialOwnedAccent = wasDynamic && saved.readEntry("Recorded", false)
         && saved.readEntry("MaterialOwnsAccent", true);
-    QMap<QByteArray, QString> previous;
-    for (const auto &key : {"AccentColor", "accentColorFromWallpaper"}) {
-        if (general.hasKey(key))
-            previous.insert(key, general.readEntry(key, QString{}));
-    }
+    const auto previous = accentKeys(general);
 
     const bool enteringDynamic = (material || pastel) && !wasDynamic;
     const bool staleLegacyFallback = isPastelScheme(current) && saved.readEntry("LegacyPastelFallback", false)
@@ -453,20 +459,20 @@ bool changeMode(const QString &mode, KConfig &state)
         restoreAccent(general, saved);
     }
 
-    if (fixedFromPastel) {
-        // The helper can time out after Plasma applies Fixed. The active
-        // scheme decides whether to finish; this path has no keys to undo.
-        if (!applyScheme({target}) && activeScheme() != target)
+    const auto attempted = accentKeys(general);
+    // A timeout can follow successful application. Only undo a failed change
+    // while the keys still match our write.
+    if ((!fixedFromPastel && !globals.sync()) || (!applyScheme({target}) && activeScheme() != target)) {
+        if (fixedFromPastel)
             return false;
-        if (!finishFixedFromPastel(globals, pending, saved))
-            return false;
-    } else if (!globals.sync() || !applyScheme({target})) {
         globals.reparseConfiguration();
-        for (const auto &key : {"AccentColor", "accentColorFromWallpaper"}) {
-            if (previous.contains(key))
-                general.writeEntry(key, previous.value(key), KConfig::Notify);
-            else
-                general.deleteEntry(key, KConfig::Notify);
+        if (accentKeys(general) == attempted) {
+            for (const auto &key : {"AccentColor", "accentColorFromWallpaper"}) {
+                if (previous.contains(key))
+                    general.writeEntry(key, previous.value(key), KConfig::Notify);
+                else
+                    general.deleteEntry(key, KConfig::Notify);
+            }
         }
         const bool rolledBack = globals.sync();
         if (rolledBack && (managedPastelExit || enteringDynamic)) {
@@ -486,6 +492,8 @@ bool changeMode(const QString &mode, KConfig &state)
         }
         return false;
     }
+    if (fixedFromPastel && !finishFixedFromPastel(globals, pending, saved))
+        return false;
     pending.deleteGroup();
     if (pastel && saved.readEntry("Recorded", false) && !saved.readEntry("LegacyPastelFallback", false))
         saved.writeEntry("MaterialOwnsAccent", false);
