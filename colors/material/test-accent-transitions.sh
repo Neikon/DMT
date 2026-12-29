@@ -559,4 +559,19 @@ for external in BreezeDark DMTDarkPastel; do
     expect "$(recorded)" false "watcher retires recovered accent"
 done
 
+# An abandoned Material attempt from Pastel must recover the observed
+# pre-attempt accent, even when Plasma has already chosen an external scheme.
+seed_globals DMTDark "$ORIGINAL" false
+select_mode pastel
+sed -i 's/^AccentColor=.*/AccentColor=50,60,70/; s/^accentColorFromWallpaper=.*/accentColorFromWallpaper=false/' "$GLOBALS"
+if DMT_STUB_KILL_PARENT=1 "$BIN" --select material; then
+    fail "interrupted Pastel-to-Material exit reported success"
+fi
+sed -i 's/^ColorScheme=.*/ColorScheme=BreezeDark/' "$GLOBALS"
+run_watch
+expect "$(accent)" 50,60,70 "external exit recovers observed Pastel accent"
+expect "$(wallpaper_flag)" false "external exit recovers observed Pastel flag"
+expect "$(pending)" false "external exit retires interrupted attempt snapshot"
+expect "$(recorded)" false "external exit retires the pre-dynamic baseline"
+
 echo "accent-transitions: all scenarios passed"

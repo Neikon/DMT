@@ -483,6 +483,7 @@ bool recoverPendingAccent(KConfig &state)
     state.reparseConfiguration();
     auto saved = state.group("AccentBeforeMaterial");
     auto pending = state.group("AccentBeforePaletteTransition");
+    bool interruptedMaterial = false;
     bool interruptedFirstMaterial = false;
     if (pending.readEntry("PendingPaletteTransition", false)) {
         const QString schemeNow = general.readEntry("ColorScheme", QString{});
@@ -490,7 +491,8 @@ bool recoverPendingAccent(KConfig &state)
         const bool toMaterial = pending.readEntry("ToMaterial", false);
         // Keep the existing Material recovery even if Plasma left DMT before
         // applying Material. A newer accent is handled as an abandoned entry.
-        interruptedFirstMaterial = !firstDynamicFrom.isEmpty() && toMaterial && hasTemporaryAccent(general);
+        interruptedMaterial = toMaterial && hasTemporaryAccent(general);
+        interruptedFirstMaterial = !firstDynamicFrom.isEmpty() && interruptedMaterial;
         if (!firstDynamicFrom.isEmpty() && !interruptedFirstMaterial) {
             const bool enteredMode = toMaterial ? hasTemporaryAccent(general) : general.readEntry("accentColorFromWallpaper", false);
             const bool wroteAccent = enteredMode && (toMaterial || sameAccentKey(general, pending, "AccentColor"));
@@ -529,9 +531,9 @@ bool recoverPendingAccent(KConfig &state)
                 qWarning("Cannot clear the pending DMT palette transition snapshot");
             return true;
         }
-        // A still-owned first Material attempt uses the normal recovery
-        // below and keeps its snapshot until that recovery succeeds.
-        if (!interruptedFirstMaterial) {
+        // A still-owned Material attempt uses the recovery below with the
+        // observed pre-attempt snapshot, rather than the Fixed baseline.
+        if (!interruptedMaterial) {
             pending.deleteGroup();
             if (!state.sync())
                 qWarning("Cannot clear the pending DMT palette transition snapshot");
@@ -542,7 +544,8 @@ bool recoverPendingAccent(KConfig &state)
     if (saved.readEntry("MaterialOwnsAccent", true) && hasTemporaryAccent(general)) {
         // Keep the temporary values until Plasma applies the accent, so a
         // failed command remains eligible for recovery at the next startup.
-        if (!applyAccent(saved.readEntry("AccentColor", QList<int>{}))) {
+        const auto recovery = interruptedMaterial ? pending : saved;
+        if (!applyAccent(recovery.readEntry("AccentColor", QList<int>{}))) {
             qWarning("Cannot reapply the previous Plasma accent");
             return true;
         }
@@ -550,8 +553,8 @@ bool recoverPendingAccent(KConfig &state)
         if (isMaterialScheme(general.readEntry("ColorScheme", QString{})))
             return false;
         if (hasTemporaryAccent(general)) {
-            restoreAccent(general, saved);
-            if (!interruptedFirstMaterial && isPastelScheme(general.readEntry("ColorScheme", QString{})))
+            restoreAccent(general, recovery);
+            if (!interruptedMaterial && isPastelScheme(general.readEntry("ColorScheme", QString{})))
                 general.writeEntry("accentColorFromWallpaper", true, KConfig::Notify);
             if (!globals.sync()) {
                 qWarning("Cannot restore the previous Plasma accent settings");
@@ -567,7 +570,7 @@ bool recoverPendingAccent(KConfig &state)
         }
     }
 
-    if (interruptedFirstMaterial)
+    if (interruptedMaterial)
         pending.deleteGroup();
     if (!interruptedFirstMaterial && isPastelScheme(general.readEntry("ColorScheme", QString{}))
         && !saved.readEntry("LegacyPastelFallback", false))
