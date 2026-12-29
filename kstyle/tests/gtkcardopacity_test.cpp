@@ -23,6 +23,9 @@ private:
     QTemporaryDir m_configDir;
 
     void seedGtkCss();
+    void seedGtkCssVersion(int version, const QString &contents);
+    void removeGtkDir(int version);
+    void writeGtkCss(int version, const QString &contents);
     QString readGtkCss(int version);
     void writeDmtrc(const QByteArray &body);
 
@@ -38,6 +41,11 @@ private Q_SLOTS:
     void testWindowCornerRadius();
     void testButtonCornerRadius();
     void testPopupBackdropBlur();
+    void testGtk4OnlyApplyAndRefresh();
+    void testGtk3OnlyApplyAndRefresh();
+    void testApplyFailsWhenNoVersionEligible();
+    void testPrepareFailureBlocksOtherVersion();
+    void testDisableCleansNonIntegratedManagedBlock();
 };
 
 void GtkCardOpacityTest::initTestCase()
@@ -64,6 +72,31 @@ void GtkCardOpacityTest::seedGtkCss()
         css.write("@import 'colors.css';\n");
         css.close();
     }
+}
+
+void GtkCardOpacityTest::seedGtkCssVersion(int version, const QString &contents)
+{
+    const QString dir = m_configDir.path() + QStringLiteral("/gtk-%1.0/").arg(version);
+    QVERIFY(QDir().mkpath(dir));
+    QFile colors(dir + QStringLiteral("colors.css"));
+    QVERIFY(colors.open(QIODevice::WriteOnly));
+    colors.close();
+    writeGtkCss(version, contents);
+}
+
+void GtkCardOpacityTest::removeGtkDir(int version)
+{
+    QVERIFY(QDir(m_configDir.path() + QStringLiteral("/gtk-%1.0/").arg(version)).removeRecursively());
+}
+
+void GtkCardOpacityTest::writeGtkCss(int version, const QString &contents)
+{
+    const QString dir = m_configDir.path() + QStringLiteral("/gtk-%1.0/").arg(version);
+    QVERIFY(QDir().mkpath(dir));
+    QFile css(dir + QStringLiteral("gtk.css"));
+    QVERIFY(css.open(QIODevice::WriteOnly));
+    QCOMPARE(css.write(QFile::encodeName(contents)), qint64(QFile::encodeName(contents).size()));
+    css.close();
 }
 
 QString GtkCardOpacityTest::readGtkCss(int version)
@@ -251,6 +284,95 @@ void GtkCardOpacityTest::testPopupBackdropBlur()
     writeDmtrc("[Style]\nGtkWindowOpacity=48\nGtkPopupOpacity=45\n");
     Darkly::refreshGtkPalette();
     QVERIFY(!readGtkCss(4).contains(QStringLiteral("backdrop-filter")));
+}
+
+void GtkCardOpacityTest::testGtk4OnlyApplyAndRefresh()
+{
+    removeGtkDir(3);
+    seedGtkCssVersion(4, QStringLiteral("/* custom prefix */\n@import 'colors.css';\n"));
+
+    QVERIFY(Darkly::applyGtkPalette(true, {48, 45, 45, 0}));
+    QVERIFY(readGtkCss(4).startsWith(QStringLiteral("/* custom prefix */\n@import 'colors.css';\n")));
+    QVERIFY(readGtkCss(4).contains(QStringLiteral("dmt_card_bg alpha(@theme_button_background_normal_breeze, 0)")));
+    QVERIFY(!QDir(m_configDir.path() + QStringLiteral("/gtk-3.0/")).exists());
+
+    writeDmtrc("[Style]\nGtkWindowOpacity=48\nGtkHeaderOpacity=45\nGtkPopupOpacity=45\nGtkCardOpacity=25\n");
+    Darkly::refreshGtkPalette();
+    QVERIFY(readGtkCss(4).startsWith(QStringLiteral("/* custom prefix */\n@import 'colors.css';\n")));
+    QVERIFY(readGtkCss(4).contains(QStringLiteral("dmt_card_bg alpha(@theme_button_background_normal_breeze, 0.25)")));
+
+    // A present but non-integrated GTK 3 stylesheet is left untouched, not a failure.
+    writeGtkCss(3, QStringLiteral("/* custom gtk3 */\n"));
+    QVERIFY(Darkly::applyGtkPalette(true, {48, 45, 45, 0}));
+    QCOMPARE(readGtkCss(3), QStringLiteral("/* custom gtk3 */\n"));
+    QVERIFY(readGtkCss(4).contains(QStringLiteral("dmt_card_bg alpha(@theme_button_background_normal_breeze, 0)")));
+
+    QVERIFY(Darkly::applyGtkPalette(false, {48, 45, 45, 0}));
+    QCOMPARE(readGtkCss(4), QStringLiteral("/* custom prefix */\n@import 'colors.css';\n"));
+    QCOMPARE(readGtkCss(3), QStringLiteral("/* custom gtk3 */\n"));
+}
+
+void GtkCardOpacityTest::testGtk3OnlyApplyAndRefresh()
+{
+    removeGtkDir(4);
+    seedGtkCssVersion(3, QStringLiteral("/* gtk3 custom */\n@import 'colors.css';\n"));
+
+    QVERIFY(Darkly::applyGtkPalette(true, {48, 45, 45, 0}));
+    QVERIFY(readGtkCss(3).startsWith(QStringLiteral("/* gtk3 custom */\n@import 'colors.css';\n")));
+    QVERIFY(readGtkCss(3).contains(QStringLiteral("dmt_card_bg alpha(@theme_button_background_normal_breeze, 0)")));
+    QVERIFY(!readGtkCss(3).contains(QStringLiteral("button.text-button")));
+    QVERIFY(!QDir(m_configDir.path() + QStringLiteral("/gtk-4.0/")).exists());
+
+    writeDmtrc("[Style]\nGtkWindowOpacity=48\nGtkHeaderOpacity=45\nGtkPopupOpacity=45\nGtkCardOpacity=25\n");
+    Darkly::refreshGtkPalette();
+    QVERIFY(readGtkCss(3).contains(QStringLiteral("dmt_card_bg alpha(@theme_button_background_normal_breeze, 0.25)")));
+
+    writeGtkCss(4, QStringLiteral("/* custom gtk4 */\n"));
+    QVERIFY(Darkly::applyGtkPalette(true, {48, 45, 45, 0}));
+    QCOMPARE(readGtkCss(4), QStringLiteral("/* custom gtk4 */\n"));
+    QVERIFY(readGtkCss(3).contains(QStringLiteral("dmt_card_bg alpha(@theme_button_background_normal_breeze, 0)")));
+
+    QVERIFY(Darkly::applyGtkPalette(false, {48, 45, 45, 0}));
+    QCOMPARE(readGtkCss(3), QStringLiteral("/* gtk3 custom */\n@import 'colors.css';\n"));
+    QCOMPARE(readGtkCss(4), QStringLiteral("/* custom gtk4 */\n"));
+}
+
+void GtkCardOpacityTest::testApplyFailsWhenNoVersionEligible()
+{
+    removeGtkDir(3);
+    removeGtkDir(4);
+    QVERIFY(!Darkly::applyGtkPalette(true, {48, 45, 45, 0}));
+    QVERIFY(!QDir(m_configDir.path() + QStringLiteral("/gtk-3.0/")).exists());
+    QVERIFY(!QDir(m_configDir.path() + QStringLiteral("/gtk-4.0/")).exists());
+    QVERIFY(Darkly::applyGtkPalette(false, {48, 45, 45, 0}));
+
+    writeGtkCss(3, QStringLiteral("/* custom3 */\n"));
+    writeGtkCss(4, QStringLiteral("/* custom4 */\n"));
+    QVERIFY(!Darkly::applyGtkPalette(true, {48, 45, 45, 0}));
+    QCOMPARE(readGtkCss(3), QStringLiteral("/* custom3 */\n"));
+    QCOMPARE(readGtkCss(4), QStringLiteral("/* custom4 */\n"));
+    QVERIFY(Darkly::applyGtkPalette(false, {48, 45, 45, 0}));
+    QCOMPARE(readGtkCss(3), QStringLiteral("/* custom3 */\n"));
+    QCOMPARE(readGtkCss(4), QStringLiteral("/* custom4 */\n"));
+}
+
+void GtkCardOpacityTest::testPrepareFailureBlocksOtherVersion()
+{
+    QVERIFY(Darkly::applyGtkPalette(true, {48, 45, 45, 0}));
+    // Unterminated managed block in GTK 3 is a real failure, not a skip.
+    writeGtkCss(3, QStringLiteral("@import 'colors.css';\n/* DMT palette: begin */\nstale\n"));
+    QVERIFY(!Darkly::applyGtkPalette(true, {48, 45, 45, 45}));
+    QVERIFY(readGtkCss(4).contains(QStringLiteral("dmt_card_bg alpha(@theme_button_background_normal_breeze, 0)")));
+}
+
+void GtkCardOpacityTest::testDisableCleansNonIntegratedManagedBlock()
+{
+    QVERIFY(Darkly::applyGtkPalette(true, {48, 45, 45, 0}));
+    // GTK 3 lost its Plasma export, but DMT still owns its managed block.
+    writeGtkCss(3, QStringLiteral("/* custom */\n/* DMT palette: begin */\nstale\n/* DMT palette: end */"));
+    QVERIFY(Darkly::applyGtkPalette(false, {48, 45, 45, 0}));
+    QCOMPARE(readGtkCss(3), QStringLiteral("/* custom */"));
+    QCOMPARE(readGtkCss(4), QStringLiteral("@import 'colors.css';\n"));
 }
 
 QTEST_MAIN(GtkCardOpacityTest)

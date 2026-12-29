@@ -130,40 +130,48 @@ QByteArray controlColors(QByteArray style, const GtkSurfaceOpacity &opacity)
     return style;
 }
 
-bool prepareStylesheet(int version, bool enabled, const GtkSurfaceOpacity &opacity, Stylesheet &style)
+enum class PrepareResult {
+    Prepared, // Readable; updated holds the new contents (possibly unchanged).
+    Skipped,  // Absent or, when enabling, not Plasma-integrated: leave untouched.
+    Failed,   // Real read/prepare failure: abort the whole update.
+};
+
+PrepareResult prepareStylesheet(int version, bool enabled, const GtkSurfaceOpacity &opacity, Stylesheet &style)
 {
     const QString directory = gtkConfigDir(version);
     style.path = directory + QStringLiteral("gtk.css");
     QFile file(style.path);
     if (!file.open(QIODevice::ReadOnly))
-        return !enabled && !file.exists();
+        return file.exists() ? PrepareResult::Failed : PrepareResult::Skipped;
 
     style.original = file.readAll();
     if (file.error() != QFileDevice::NoError)
-        return false;
+        return PrepareResult::Failed;
 
     style.updated = style.original;
     const auto start = style.updated.indexOf(beginMarker);
     if (start >= 0) {
         const auto end = style.updated.indexOf(endMarker, start + beginMarker.size());
         if (end < 0)
-            return false;
+            return PrepareResult::Failed;
         style.updated.remove(start, end + endMarker.size() - start);
     }
 
     if (enabled) {
         // KDE owns colors.css and updates its named colors whenever the Plasma palette changes.
+        // A version without that export is simply not integrated; disabling
+        // above still cleans a managed block it previously owned.
         if (!QFileInfo(directory + QStringLiteral("colors.css")).isReadable() || !style.updated.contains("colors.css"))
-            return false;
+            return PrepareResult::Skipped;
 
         QFile common(QStringLiteral(":/dmt/gtk/common.css"));
         if (!common.open(QIODevice::ReadOnly))
-            return false;
+            return PrepareResult::Failed;
         style.updated += beginMarker + surfaceColors(opacity) + controlColors(common.readAll().trimmed(), opacity);
         if (version == 4) {
             QFile gtk4(QStringLiteral(":/dmt/gtk/gtk4.css"));
             if (!gtk4.open(QIODevice::ReadOnly))
-                return false;
+                return PrepareResult::Failed;
             auto gtk4Style = controlColors(gtk4.readAll().trimmed(), opacity);
             gtk4Style.replace("@DMT_WINDOW_CORNER_RADIUS@", windowCornerRadius());
             gtk4Style.replace("@DMT_BUTTON_CORNER_RADIUS@", buttonCornerRadius());
@@ -174,7 +182,7 @@ bool prepareStylesheet(int version, bool enabled, const GtkSurfaceOpacity &opaci
         }
         style.updated += endMarker;
     }
-    return true;
+    return PrepareResult::Prepared;
 }
 }
 
@@ -196,16 +204,23 @@ static bool updateGtkPalette(bool enabled, const GtkSurfaceOpacity &opacity, boo
     if (refreshOnly && !gtkPaletteEnabled())
         return true;
     std::array<Stylesheet, 2> styles;
-    if (!prepareStylesheet(3, enabled, opacity, styles[0]) || !prepareStylesheet(4, enabled, opacity, styles[1]))
-        return false;
+    std::array<bool, 2> prepared{};
+    for (int i = 0; i < 2; ++i) {
+        const auto result = prepareStylesheet(i == 0 ? 3 : 4, enabled, opacity, styles[i]);
+        if (result == PrepareResult::Failed)
+            return false;
+        prepared[i] = result == PrepareResult::Prepared;
+    }
+    if (!prepared[0] && !prepared[1])
+        return refreshOnly || !enabled; // Enabling with no integrated version fails; disable/refresh are no-ops.
 
-    for (auto it = styles.begin(); it != styles.end(); ++it) {
-        if (it->updated == it->original)
+    for (std::size_t i = 0; i < styles.size(); ++i) {
+        if (!prepared[i] || styles[i].updated == styles[i].original)
             continue;
-        if (!writeStylesheet(it->path, it->updated)) {
-            for (auto previous = styles.begin(); previous != it; ++previous) {
-                if (previous->updated != previous->original)
-                    writeStylesheet(previous->path, previous->original);
+        if (!writeStylesheet(styles[i].path, styles[i].updated)) {
+            for (std::size_t previous = 0; previous < i; ++previous) {
+                if (prepared[previous] && styles[previous].updated != styles[previous].original)
+                    writeStylesheet(styles[previous].path, styles[previous].original);
             }
             return false;
         }
