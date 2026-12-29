@@ -1792,7 +1792,7 @@
           <string>Plasma</string>
          </property>
          <property name="toolTip">
-          <string>Available with the DMT Plasma style. 100% is opaque.</string>
+          <string>Available with the DMT Plasma style. A popup opacity of 100% restores the original DMT background.</string>
          </property>
          <layout class="QGridLayout" name="panelOpacityLayout">
           <item row="0" column="0">

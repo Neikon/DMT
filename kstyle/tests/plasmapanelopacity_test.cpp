@@ -64,7 +64,7 @@ class PlasmaPanelOpacityTest : public QObject
         return config.group(QStringLiteral("Theme")).readEntry(QStringLiteral("name"), QString{});
     }
 
-    void writeMetadata(const QString &name, int panel, int popup, int controls = -1)
+    void writeMetadata(const QString &name, int panel, int popup = -1, int controls = -1)
     {
         QJsonObject plugin;
         plugin.insert(QStringLiteral("Id"), name);
@@ -122,7 +122,7 @@ private Q_SLOTS:
         QVERIFY(Darkly::applyPlasmaBackgroundOpacities({}));
         QCOMPARE(currentTheme(), QStringLiteral("dmt"));
         QVERIFY(!QFile::exists(themeDir(QStringLiteral("dmt-panel-v10-90-100"))));
-        QVERIFY(Darkly::plasmaBackgroundOpacities() == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{}});
+        QVERIFY((Darkly::plasmaBackgroundOpacities() == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{}}));
     }
 
     void testPopupOnlyScalesNineFills()
@@ -149,7 +149,7 @@ private Q_SLOTS:
     void testIndependentAndInvalid()
     {
         QVERIFY(Darkly::applyPlasmaBackgroundOpacities({40, 45}));
-        QVERIFY(Darkly::plasmaBackgroundOpacities() == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{40, 45}});
+        QVERIFY((Darkly::plasmaBackgroundOpacities() == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{40, 45}}));
         QVERIFY(!Darkly::applyPlasmaBackgroundOpacities({101, 45}));
         QVERIFY(!Darkly::applyPlasmaBackgroundOpacities({40, -1}));
         QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v10-40-45"));
@@ -159,15 +159,15 @@ private Q_SLOTS:
     {
         writeMetadata(QStringLiteral("dmt-panel-v9-40-45-44"), 40, 45, 44);
         setTheme(QStringLiteral("dmt-panel-v9-40-45-44"));
-        QVERIFY(Darkly::plasmaBackgroundOpacities() == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{40, 45}});
+        QVERIFY((Darkly::plasmaBackgroundOpacities() == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{40, 45}}));
 
         writeMetadata(QStringLiteral("dmt-panel-v7-30-60"), 30, 60);
         setTheme(QStringLiteral("dmt-panel-v7-30-60"));
-        QVERIFY(Darkly::plasmaBackgroundOpacities() == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{30, 60}});
+        QVERIFY((Darkly::plasmaBackgroundOpacities() == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{30, 60}}));
 
         writeMetadata(QStringLiteral("dmt-panel-v6-40"), 40);
         setTheme(QStringLiteral("dmt-panel-v6-40"));
-        QVERIFY(Darkly::plasmaBackgroundOpacities() == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{40, 100}});
+        QVERIFY((Darkly::plasmaBackgroundOpacities() == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{40, 100}}));
 
         writeMetadata(QStringLiteral("dmt-panel-v9-10-20-30"), 10, 21, 30);
         setTheme(QStringLiteral("dmt-panel-v9-10-20-30"));
