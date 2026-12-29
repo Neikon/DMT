@@ -7,6 +7,8 @@
 #include <QApplication>
 #include <QObject>
 
+class QToolBar;
+
 namespace Darkly
 {
 class ToolsAreaManager;

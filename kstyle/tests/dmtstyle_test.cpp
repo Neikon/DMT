@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <QCoreApplication>
+#include <QDockWidget>
 #include <QDialog>
 #include <QFile>
+#include <QMainWindow>
 #include <QGraphicsWidget>
 #include <QHeaderView>
 #include <QImage>
@@ -41,6 +44,21 @@ class KItemListWidget : public QGraphicsWidget
 class KItemListContainer : public QScrollArea
 {
     Q_OBJECT
+};
+
+class DolphinTabWidget : public QTabWidget
+{
+    Q_OBJECT
+};
+
+class DolphinDockWidget : public QDockWidget
+{
+    Q_OBJECT
+public:
+    DolphinDockWidget(const QString &title, QWidget *parent)
+        : QDockWidget(title, parent)
+    {
+    }
 };
 
 class DmtStyleTest : public QObject
@@ -641,6 +659,74 @@ private Q_SLOTS:
         QVERIFY(selected.pixelColor(60, 1) != selected.pixelColor(60, 14));
     }
 
+    void dolphinDocumentContentsStartAtTabBarEnd()
+    {
+        // Dolphin (document mode, north tabs): the pane already overlaps the
+        // tab bar by TabBar_BaseOverlap - 1, so contents must start only
+        // that overlap below the pane top, flush with the bar's end. The
+        // general TabWidget_MarginWidth would leave a 3 px uncovered strip.
+        // A plain QTabWidget keeps the general margin.
+        QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
+        auto plugin = qobject_cast<QStylePlugin *>(loader.instance());
+        QVERIFY2(plugin, qPrintable(loader.errorString()));
+        std::unique_ptr<QStyle> style(plugin->create(QStringLiteral("DMT")));
+        QVERIFY(style != nullptr);
+
+        const auto contentsTop = [&](const QWidget &widget) {
+            QStyleOptionTabWidgetFrame frameOpt;
+            frameOpt.rect = QRect(0, 0, 400, 300);
+            frameOpt.tabBarSize = QSize(400, 42);
+            frameOpt.shape = QTabBar::RoundedNorth;
+            frameOpt.lineWidth = 0; // document mode
+            return style->subElementRect(QStyle::SE_TabWidgetTabContents, &frameOpt, &widget).top();
+        };
+
+        QTabWidget plain;
+        // pane top is rect.top() + (42 - 1); general margin adds 4.
+        QCOMPARE(contentsTop(plain), 42 - 1 + 4);
+
+        DolphinTabWidget dolphin;
+        // Only the 1 px overlap below the pane top: flush with the bar end.
+        QCOMPARE(contentsTop(dolphin), 42 - 1 + 1);
+    }
+
+    void dolphinDocumentTabBarSpansFullWidth()
+    {
+        // Dolphin (document mode, north tabs) has no corner widgets, so
+        // the tab bar must span the whole widget width. The right corner
+        // bound is exclusive, but the generic width computation loses the
+        // last pixel. A plain QTabWidget keeps the generic margin.
+        QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
+        auto plugin = qobject_cast<QStylePlugin *>(loader.instance());
+        QVERIFY2(plugin, qPrintable(loader.errorString()));
+        std::unique_ptr<QStyle> style(plugin->create(QStringLiteral("DMT")));
+        QVERIFY(style != nullptr);
+
+        const auto tabBarRect = [&](const QWidget &widget, Qt::LayoutDirection direction,
+                                    QSize leftCorner, QSize rightCorner) {
+            QStyleOptionTabWidgetFrame frameOpt;
+            frameOpt.rect = QRect(0, 0, 400, 300);
+            frameOpt.tabBarSize = QSize(400, 42);
+            frameOpt.shape = QTabBar::RoundedNorth;
+            frameOpt.lineWidth = 0; // document mode
+            frameOpt.direction = direction;
+            frameOpt.leftCornerWidgetSize = leftCorner;
+            frameOpt.rightCornerWidgetSize = rightCorner;
+            return style->subElementRect(QStyle::SE_TabWidgetTabBar, &frameOpt, &widget);
+        };
+
+        QTabWidget plain;
+        QCOMPARE(tabBarRect(plain, Qt::LeftToRight, QSize(0, 0), QSize(0, 0)), QRect(0, 0, 399, 42));
+
+        DolphinTabWidget dolphin;
+        QCOMPARE(tabBarRect(dolphin, Qt::LeftToRight, QSize(0, 0), QSize(0, 0)), QRect(0, 0, 400, 42));
+        QCOMPARE(tabBarRect(dolphin, Qt::LeftToRight, QSize(30, 20), QSize(10, 20)), QRect(30, 0, 360, 42));
+        QCOMPARE(tabBarRect(dolphin, Qt::RightToLeft, QSize(0, 0), QSize(0, 0)), QRect(0, 0, 400, 42));
+        // RTL mirrors the corners: the 10 px logical right corner is on
+        // the physical left, the 30 px logical left corner on the right.
+        QCOMPARE(tabBarRect(dolphin, Qt::RightToLeft, QSize(30, 20), QSize(10, 20)), QRect(10, 0, 360, 42));
+    }
+
     void connectedFramePaintsUnifiedSilhouette()
     {
         // Integrated: paint a real QTabWidget frame through PE_FrameTabWidget.
@@ -749,6 +835,185 @@ private Q_SLOTS:
                          "right shoulder does not reach the frame top edge");
             }
         }
+
+        QObject quickFrame;
+        const QRectF quickPane(0, 40, 320, 160);
+        const QRectF quickTab(80, 0, 80, 40);
+        quickFrame.setProperty("dmtConnectedPaneRect", quickPane);
+        quickFrame.setProperty("dmtConnectedTabRect", quickTab);
+        QStyleOptionTabWidgetFrame quickOption;
+        quickOption.rect = QRect(0, 0, 320, 200);
+        quickOption.styleObject = &quickFrame;
+        QImage quickImage(quickOption.rect.size(), QImage::Format_ARGB32_Premultiplied);
+        quickImage.fill(Qt::transparent);
+        QPainter quickPainter(&quickImage);
+        style->drawPrimitive(QStyle::PE_FrameTabWidget, &quickOption, &quickPainter);
+        quickPainter.end();
+        QCOMPARE(quickImage.pixelColor(120, 40), quickImage.pixelColor(120, 80));
+        QVERIFY(quickImage.pixelColor(120, 8).alpha() > 0);
+        QCOMPARE(quickImage.pixelColor(40, 8).alpha(), 0);
+        QVERIFY(quickImage.pixelColor(280, 40) != quickImage.pixelColor(280, 80));
+    }
+
+    void dolphinConnectedOutlineOverlayDrawsUnionOnly()
+    {
+        // Connected + document mode + DolphinTabWidget: polish creates a
+        // mouse-transparent overlay that paints only the soft union stroke.
+        // Non-document mode and plain QTabWidget get no visible overlay,
+        // and unpolish removes it. The tab shape then omits its own
+        // fallback outline (top edge is plain fill).
+        KConfig config(QStringLiteral("dmtrc"));
+        KConfigGroup styleGroup(&config, QStringLiteral("Style"));
+        const bool original = styleGroup.readEntry(QStringLiteral("TabBarConnectedStyle"), false);
+        const auto restoreConfig = qScopeGuard([&] {
+            styleGroup.writeEntry(QStringLiteral("TabBarConnectedStyle"), original);
+            config.sync();
+        });
+        styleGroup.writeEntry(QStringLiteral("TabBarConnectedStyle"), true);
+        config.sync();
+
+        QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
+        auto plugin = qobject_cast<QStylePlugin *>(loader.instance());
+        QVERIFY2(plugin, qPrintable(loader.errorString()));
+        std::unique_ptr<QStyle> style(plugin->create(QStringLiteral("DMT")));
+        QVERIFY(style != nullptr);
+
+        DolphinTabWidget dolphin;
+        dolphin.addTab(new QWidget(&dolphin), QStringLiteral("First"));
+        dolphin.addTab(new QWidget(&dolphin), QStringLiteral("Second"));
+        dolphin.setDocumentMode(true);
+        dolphin.resize(420, 320);
+        dolphin.show();
+        QCoreApplication::processEvents();
+        style->polish(&dolphin);
+        auto *overlay = dolphin.findChild<QWidget *>(QStringLiteral("_darkly_dolphin_connected_outline"));
+        QVERIFY(overlay != nullptr);
+        QVERIFY(overlay->testAttribute(Qt::WA_TransparentForMouseEvents));
+        QCOMPARE(overlay->geometry(), dolphin.rect());
+        QVERIFY(overlay->isVisible());
+
+        const QImage shot = overlay->grab().toImage();
+        QVERIFY(!shot.isNull());
+        int stroked = 0;
+        for (int y = 0; y < shot.height(); ++y)
+            for (int x = 0; x < shot.width(); ++x) {
+                const int alpha = shot.pixelColor(x, y).alpha();
+                if (alpha > 0) {
+                    ++stroked;
+                    QVERIFY2(alpha <= 40, "overlay fills, not stroke-only");
+                }
+            }
+        QVERIFY(stroked > 0);
+        QVERIFY(stroked < shot.width() * shot.height() / 4);
+
+        QTabWidget plain;
+        plain.addTab(new QWidget(&plain), QStringLiteral("Only"));
+        style->polish(&plain);
+        QVERIFY(plain.findChild<QWidget *>(QStringLiteral("_darkly_dolphin_connected_outline")) == nullptr);
+
+        DolphinTabWidget nonDocument;
+        nonDocument.addTab(new QWidget(&nonDocument), QStringLiteral("Only"));
+        nonDocument.setDocumentMode(false);
+        nonDocument.resize(420, 320);
+        nonDocument.show();
+        QCoreApplication::processEvents();
+        style->polish(&nonDocument);
+        auto *hiddenOverlay = nonDocument.findChild<QWidget *>(QStringLiteral("_darkly_dolphin_connected_outline"));
+        QVERIFY(hiddenOverlay != nullptr);
+        QVERIFY(!hiddenOverlay->isVisible());
+
+        // The visible overlay above proves dolphinConnectedOutlinePath is
+        // non-empty here, which is what makes drawTabBarTabShapeControl
+        // suppress its fallback outline in a real (non-drag) paint; a
+        // QImage render counts as a drag, so it keeps the fallback.
+        style->unpolish(&dolphin);
+        QVERIFY(dolphin.findChild<QWidget *>(QStringLiteral("_darkly_dolphin_connected_outline")) == nullptr);
+    }
+
+    void dolphinDockSeparatorPaintsTranslucentSidebar()
+    {
+        // The 1 px vertical dock separator next to a translucent Dolphin
+        // sidebar must be repainted with the sidebar's Window color at
+        // DolphinSidebarOpacity, not left as an opaque parent pixel. The
+        // handle spans stacked docks, so each dock's Y segment is painted
+        // with that dock's own color.
+        KConfig config(QStringLiteral("dmtrc"));
+        KConfigGroup styleGroup(&config, QStringLiteral("Style"));
+        const int originalOpacity = styleGroup.readEntry(QStringLiteral("DolphinSidebarOpacity"), 100);
+        const auto restoreConfig = qScopeGuard([&] {
+            styleGroup.writeEntry(QStringLiteral("DolphinSidebarOpacity"), originalOpacity);
+            config.sync();
+        });
+        styleGroup.writeEntry(QStringLiteral("DolphinSidebarOpacity"), 50);
+        config.sync();
+
+        const QString originalAppName = qApp->applicationName();
+        const auto restoreAppName = qScopeGuard([&] { qApp->setApplicationName(originalAppName); });
+
+        QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
+        auto plugin = qobject_cast<QStylePlugin *>(loader.instance());
+        QVERIFY2(plugin, qPrintable(loader.errorString()));
+        std::unique_ptr<QStyle> style(plugin->create(QStringLiteral("DMT")));
+        QVERIFY(style != nullptr);
+
+        qApp->setApplicationName(QStringLiteral("dolphin"));
+        style->polish(qApp);
+
+        QMainWindow mainWindow;
+        mainWindow.setCentralWidget(new QWidget(&mainWindow));
+        // Two stacked sidebar docks share one vertical handle spanning the
+        // combined height, as in real Dolphin with Lugares and Carpetas.
+        DolphinDockWidget places(QStringLiteral("Lugares"), &mainWindow);
+        places.setWidget(new QWidget(&places));
+        QPalette placesPalette = places.palette();
+        placesPalette.setColor(QPalette::Window, QColor("#1c2733"));
+        places.setPalette(placesPalette);
+        DolphinDockWidget folders(QStringLiteral("Carpetas"), &mainWindow);
+        folders.setWidget(new QWidget(&folders));
+        QPalette foldersPalette = folders.palette();
+        foldersPalette.setColor(QPalette::Window, QColor("#3d5a73"));
+        folders.setPalette(foldersPalette);
+        mainWindow.addDockWidget(Qt::LeftDockWidgetArea, &places);
+        mainWindow.splitDockWidget(&places, &folders, Qt::Vertical);
+        // Polish before show so the window registers as translucent.
+        style->polish(&mainWindow);
+        mainWindow.resize(600, 400);
+        mainWindow.show();
+        QCoreApplication::processEvents();
+        QVERIFY(places.isVisible() && folders.isVisible());
+        QVERIFY(places.geometry().width() > 0 && folders.geometry().width() > 0);
+        QVERIFY(places.geometry().right() == folders.geometry().right());
+        QVERIFY(places.geometry().top() != folders.geometry().top());
+
+        const int separatorX = places.geometry().right() + 1;
+        const int top = qMin(places.geometry().top(), folders.geometry().top());
+        const int bottom = qMax(places.geometry().bottom(), folders.geometry().bottom());
+        const QRect separator(separatorX, top, 1, bottom - top + 1);
+        // The shared handle is taller than either dock alone.
+        QVERIFY(separator.height() > places.geometry().height());
+        QVERIFY(separator.height() > folders.geometry().height());
+        QImage image(mainWindow.size(), QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        QStyleOption option;
+        option.initFrom(&mainWindow);
+        option.rect = separator;
+        option.state = QStyle::State_Enabled | QStyle::State_Active;
+        option.palette = places.palette();
+        QPainter painter(&image);
+        style->drawPrimitive(QStyle::PE_IndicatorDockWidgetResizeHandle, &option, &painter, &mainWindow);
+        painter.end();
+
+        const auto checkSegment = [&](int y, const QColor &expected) {
+            const QColor pixel = image.pixelColor(separator.left(), y);
+            // Premultiplied storage may round each channel by up to 2.
+            return pixel.alpha() > 120 && pixel.alpha() < 135
+                && qAbs(pixel.red() - expected.red()) <= 2 && qAbs(pixel.green() - expected.green()) <= 2
+                && qAbs(pixel.blue() - expected.blue()) <= 2;
+        };
+        QVERIFY2(checkSegment(places.geometry().top() + 10, QColor("#1c2733")),
+                 qPrintable(QStringLiteral("Lugares segment not repainted with translucent sidebar color")));
+        QVERIFY2(checkSegment(folders.geometry().top() + 10, QColor("#3d5a73")),
+                 qPrintable(QStringLiteral("Carpetas segment not repainted with translucent sidebar color")));
     }
 
 };

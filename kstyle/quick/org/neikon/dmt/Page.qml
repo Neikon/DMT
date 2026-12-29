@@ -8,9 +8,9 @@ Desktop.Page {
     id: page
 
     background: Rectangle {
-        // The window already supplies the translucent fill beneath a standard page.
+        // A DMT window supplies the same fill beneath all of its standard pages.
         readonly property Window hostWindow: page.Window.window
-        color: hostWindow && (hostWindow.dmtBackgroundOpacity ?? 1) < 1 && hostWindow.color.a < 1
+        color: typeof hostWindow?.dmtBackgroundOpacity === "number"
             ? "transparent" : Kirigami.Theme.backgroundColor
     }
 }

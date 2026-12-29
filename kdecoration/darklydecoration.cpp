@@ -21,6 +21,7 @@
  */
 
 #include "darklydecoration.h"
+#include "dmtcolors.h"
 #include "dmtmotion.h"
 
 #include "config-darkly.h"
@@ -237,16 +238,23 @@ QColor Decoration::titleBarColor() const
     if (hideTitleBar())
         return c->color(ColorGroup::Inactive, ColorRole::TitleBar);
 
+    const auto titleColor = [&](ColorGroup group) {
+        const QColor title = c->color(group, ColorRole::TitleBar);
+        const auto paletteGroup = group == ColorGroup::Active ? QPalette::Active : QPalette::Inactive;
+        const auto palette = c->palette();
+        QColor color = tintSurface(palette.color(paletteGroup, QPalette::Window), palette.color(paletteGroup, QPalette::Highlight));
+        color.setAlpha(title.alpha());
+        return color;
+    };
+
     QColor color;
     if (!m_internalSettings->matchInactiveTitleBar() &&
         m_animation->state() == QAbstractAnimation::Running) {
-        color = KColorUtils::mix(c->color(ColorGroup::Inactive, ColorRole::TitleBar),
-                                 c->color(ColorGroup::Active, ColorRole::TitleBar),
-                                 m_opacity);
+        color = KColorUtils::mix(titleColor(ColorGroup::Inactive), titleColor(ColorGroup::Active), m_opacity);
     } else {
         const ColorGroup group = (c->isActive() || m_internalSettings->matchInactiveTitleBar())
                                  ? ColorGroup::Active : ColorGroup::Inactive;
-        color = c->color(group, ColorRole::TitleBar);
+        color = titleColor(group);
     }
 
     if (m_internalSettings->blurTransparentTitleBar()) {
@@ -265,7 +273,7 @@ QColor Decoration::fontColor() const
 {
     auto c = window();
     const bool useActive = c->isActive() || m_internalSettings->matchInactiveTitleBar();
-    return c->color(useActive ? ColorGroup::Active : ColorGroup::Inactive, ColorRole::Foreground);
+    return c->palette().color(useActive ? QPalette::Active : QPalette::Inactive, QPalette::WindowText);
 }
 
 //________________________________________________________________

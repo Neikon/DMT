@@ -30,6 +30,7 @@
 
 #include <QAbstractItemView>
 #include <QAbstractScrollArea>
+#include <QPainterPath>
 
 #include <QCommandLinkButton>
 #include <QCommonStyle>
@@ -43,6 +44,7 @@
 #include <functional>
 
 class QDialogButtonBox;
+class QTabWidget;
 
 namespace DarklyPrivate
 {
@@ -114,6 +116,10 @@ public:
 
     //* make a window translucent if needed, and blur what is behind
     void polishWindow(QWidget *);
+
+    //* connected outline for a DolphinTabWidget in document mode: empty when
+    //* the overlay must not draw (not connected, hidden, locked, no tab)
+    QPainterPath dolphinConnectedOutlinePath(const QTabWidget *) const;
 
     //* blur what is behind translucent QML windows
     void polishQuickWindow(QWindow *) const;
@@ -338,6 +344,7 @@ private:
     bool drawIndicatorTabClosePrimitive(const QStyleOption *, QPainter *painter, const QWidget *widget) const;
     bool drawIndicatorTabTearPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawIndicatorToolBarSeparatorPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
+    bool drawIndicatorDockWidgetResizeHandlePrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawIndicatorBranchPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
 
     //@}

@@ -33,6 +33,7 @@
 #include "darklytoolsareamanager.h"
 #include "darklywidgetexplorer.h"
 #include "darklywindowmanager.h"
+#include "dmtcolors.h"
 
 #include <KColorUtils>
 #include <KIconLoader>
@@ -71,6 +72,8 @@
 #include <QStackedLayout>
 #include <QSurfaceFormat>
 #include <QTableView>
+#include <QTabBar>
+#include <QTabWidget>
 #include <QTextEdit>
 #include <QTimeLine>
 #include <QToolBar>
@@ -390,7 +393,7 @@ void Style::polish(QPalette &palette)
         for (const auto role : {QPalette::Window, QPalette::Base, QPalette::AlternateBase, QPalette::Button, QPalette::ToolTipBase}) {
             const auto base = palette.color(group, role);
             if (palette.brush(group, role).style() == Qt::SolidPattern && base.alpha() == 255)
-                palette.setColor(group, role, KColorUtils::mix(base, accent, 0.035));
+                palette.setColor(group, role, tintSurface(base, accent));
         }
     }
     _helper->keepTranslucent(palette);
@@ -669,6 +672,80 @@ protected:
 };
 
 //______________________________________________________________
+class DolphinConnectedOutlineOverlay : public QWidget {
+public:
+    explicit DolphinConnectedOutlineOverlay(QTabWidget *tabWidget, const Style *style, const Helper *helper)
+    : QWidget(tabWidget)
+    , m_tabWidget(tabWidget)
+    , m_tabBar(tabWidget->tabBar())
+    , m_style(style)
+    , m_helper(helper)
+    {
+        setObjectName(QStringLiteral("_darkly_dolphin_connected_outline"));
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        setAttribute(Qt::WA_TranslucentBackground);
+        setAutoFillBackground(false);
+        setGeometry(tabWidget->rect());
+        tabWidget->installEventFilter(this);
+        if (m_tabBar) {
+            m_tabBar->installEventFilter(this);
+            connect(m_tabBar, &QTabBar::tabMoved, this, &DolphinConnectedOutlineOverlay::refresh);
+            connect(m_tabBar, &QTabBar::currentChanged, this, &DolphinConnectedOutlineOverlay::refresh);
+            // shortcut: tabInserted/tabRemoved are protected signals in Qt 6,
+            // so inserting a tab before the current one only refreshes on the
+            // next currentChanged/resize; upgrade by adding Q_OBJECT if needed.
+        }
+        connect(tabWidget, &QTabWidget::currentChanged, this, &DolphinConnectedOutlineOverlay::refresh);
+        refresh();
+    }
+
+    void refresh()
+    {
+        if (!m_tabWidget || !m_style || m_style->dolphinConnectedOutlinePath(m_tabWidget).isEmpty()) {
+            hide();
+            return;
+        }
+        setGeometry(m_tabWidget->rect());
+        show();
+        raise();
+        update();
+    }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        // Compare against the stored pointers only: calling tabBar() on the
+        // parent here crashes while the parent is being destroyed.
+        if ((watched == m_tabWidget || watched == m_tabBar)
+            && (event->type() == QEvent::Resize || event->type() == QEvent::Show
+                || event->type() == QEvent::Hide || event->type() == QEvent::WinIdChange))
+            refresh();
+        return QObject::eventFilter(watched, event);
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        const auto *tabWidget = m_tabWidget;
+        if (!tabWidget || !m_style || !m_helper)
+            return;
+        const QPainterPath path = m_style->dolphinConnectedOutlinePath(tabWidget);
+        if (path.isEmpty())
+            return;
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.setPen(QPen(m_helper->alphaColor(tabWidget->palette().color(QPalette::WindowText), 0.14), 1.0));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawPath(path);
+    }
+
+private:
+    QTabWidget *m_tabWidget;
+    QTabBar *m_tabBar;
+    const Style *m_style;
+    const Helper *m_helper;
+};
+
+//______________________________________________________________
 class FloatingStatusBarShadow : public QWidget {
 public:
     static constexpr int Margin = 12;
@@ -906,6 +983,11 @@ void Style::polish(QWidget *widget)
 
     if (widget->inherits("DolphinStatusBar") && !FloatingStatusBar::find(widget))
         new FloatingStatusBar(widget, *_helper);
+
+    if (widget->inherits("DolphinTabWidget")
+        && !widget->findChild<QWidget *>(QStringLiteral("_darkly_dolphin_connected_outline"))) {
+        new DolphinConnectedOutlineOverlay(qobject_cast<QTabWidget *>(widget), this, _helper);
+    }
 
     if (widget->inherits("Konsole::TabbedViewContainer") && !widget->property("_darklyColorOverlay").isValid()) {
         auto overlay = new ColorOverlay(widget);
@@ -1506,6 +1588,15 @@ void Style::unpolish(QWidget *widget)
     if (widget->inherits("DolphinStatusBar"))
         delete FloatingStatusBar::find(widget);
 
+    if (auto *overlay = widget->findChild<QWidget *>(QStringLiteral("_darkly_dolphin_connected_outline"))) {
+        if (auto *tabWidget = qobject_cast<QTabWidget *>(widget)) {
+            tabWidget->removeEventFilter(overlay);
+            if (auto *tabBar = tabWidget->tabBar())
+                tabBar->removeEventFilter(overlay);
+        }
+        delete overlay;
+    }
+
     // restore viewport
     if (auto scrollArea = qobject_cast<QAbstractScrollArea *>(widget)) {
         delete DolphinViewFilter::find(scrollArea);
@@ -2098,6 +2189,9 @@ void Style::drawPrimitive(PrimitiveElement element, const QStyleOption *option, 
     case PE_IndicatorToolBarSeparator:
         fcn = &Style::drawIndicatorToolBarSeparatorPrimitive;
         break;
+    case PE_IndicatorDockWidgetResizeHandle:
+        fcn = &Style::drawIndicatorDockWidgetResizeHandlePrimitive;
+        break;
     case PE_IndicatorBranch:
         fcn = &Style::drawIndicatorBranchPrimitive;
         break;
@@ -2157,15 +2251,13 @@ bool Style::drawWidgetPrimitive(const QStyleOption *option, QPainter *painter, c
 {
     Q_UNUSED(option)
 
-    const auto drawBackground = _toolsAreaManager->hasHeaderColors() && _helper->shouldDrawToolsArea(widget);
-
     auto mw = qobject_cast<const QMainWindow *>(widget);
     if (mw && mw == mw->window()) {
         painter->save();
 
         const auto group = mw->isActiveWindow() ? QPalette::Active : QPalette::Inactive;
         if (const auto status = mw->findChild<QStatusBar *>(QString(), Qt::FindDirectChildrenOnly); status && status->isVisible()) {
-            auto color = _toolsAreaManager->palette().color(group, QPalette::Window);
+            auto color = mw->palette().color(group, QPalette::Window);
             if (_helper->hasAlphaChannel(mw)) {
                 color.setAlphaF(effectiveOpacity(StyleConfigData::toolBarOpacity(), mw) / 100.0);
                 painter->setCompositionMode(QPainter::CompositionMode_Source);
@@ -2176,34 +2268,21 @@ bool Style::drawWidgetPrimitive(const QStyleOption *option, QPainter *painter, c
             painter->drawLine(status->geometry().topLeft(), status->geometry().topRight());
         }
 
-        auto rect = _toolsAreaManager->toolsAreaRect(*mw);
-
-        // no separator, there is nothing but the window decoration above
-        if (rect.height() == 0) {
-            painter->restore();
-            return true;
+        if (StyleConfigData::toolBarDrawSeparator() && !_isDolphin) {
+            const auto rect = _toolsAreaManager->toolsAreaRect(*mw);
+            if (!rect.isEmpty()) {
+                painter->setPen(_helper->separatorColor(mw->palette()));
+                painter->drawLine(rect.bottomLeft(), rect.bottomRight());
+            }
         }
-
-        auto color = _toolsAreaManager->palette().brush(mw->isActiveWindow() ? QPalette::Active : QPalette::Inactive, QPalette::Window);
-
-        if (drawBackground) {
-            painter->setPen(Qt::transparent);
-            painter->setBrush(color);
-            painter->drawRect(rect);
-        }
-
-        painter->setPen(_helper->separatorColor(_toolsAreaManager->palette()));
-        if (!_isDolphin)
-            painter->drawLine(rect.bottomLeft(), rect.bottomRight());
 
         painter->restore();
     } else if (auto dialog = qobject_cast<const QDialog *>(widget)) {
-        if (dialog->isFullScreen()) {
+        if (dialog->isFullScreen() || !StyleConfigData::toolBarDrawSeparator()) {
             return true;
         }
         if (auto vLayout = qobject_cast<QVBoxLayout *>(widget->layout())) {
             QRect rect(0, 0, widget->width(), 0);
-            const auto color = _toolsAreaManager->palette().brush(widget->isActiveWindow() ? QPalette::Active : QPalette::Inactive, QPalette::Window);
 
             if (vLayout->menuBar()) {
                 rect.setHeight(rect.height() + vLayout->menuBar()->rect().height());
@@ -2224,13 +2303,7 @@ bool Style::drawWidgetPrimitive(const QStyleOption *option, QPainter *painter, c
                 // Add contentsMargins + separator
                 rect.setHeight(rect.height() + widget->devicePixelRatio() + vLayout->contentsMargins().top());
 
-                if (drawBackground) {
-                    painter->setPen(Qt::transparent);
-                    painter->setBrush(color);
-                    painter->drawRect(rect);
-                }
-
-                painter->setPen(QPen(_helper->separatorColor(_toolsAreaManager->palette()), widget->devicePixelRatio()));
+                painter->setPen(QPen(_helper->separatorColor(dialog->palette()), widget->devicePixelRatio()));
                 painter->drawLine(rect.bottomLeft(), rect.bottomRight());
 
                 return true;
@@ -2866,9 +2939,6 @@ bool Style::eventFilterDockWidget(QDockWidget *dockWidget, QEvent *event)
 
                 painter.fillRect(rect, backgroundColor);
 
-                if (dockWidget->y() > 0)
-                    _helper->renderOutlineLine(&painter, QRectF(rect.left(), rect.top(), rect.width(), 1), palette, Qt::TopEdge);
-
                 // side shadow
                 if (StyleConfigData::dolphinSidebarOpacity() < (palette.color(QPalette::Window).alpha() / 255) * 100) {
                     /*painter.setBrush( Qt::NoBrush );
@@ -3493,7 +3563,12 @@ QRect Style::tabWidgetTabBarRect(const QStyleOption *option, const QWidget *widg
         rect.setLeft(leftButtonRect.width() + (documentMode ? 0 : Metrics::Frame_FrameWidth));
         rect.setRight(rightButtonRect.left() + (documentMode ? 0 : Metrics::Frame_FrameWidth));
         const int sizeCorrection = -1; // HACK: for some reason, the rect size is 1px larger than expected, so it needs to be reduced
-        if (StyleConfigData::tabBarTabExpandFullWidth() && /*StyleConfigData::tabBarOpacity() == 100 ||*/ StyleConfigData::documentModeTabs()) {
+        if (documentMode && widget && widget->inherits("DolphinTabWidget")) {
+            // rightButtonRect.left() is the exclusive end of the bar: use
+            // the full span between the corners instead of the generic
+            // rect.width() - 2, which drops the last pixel.
+            tabBarRect.setWidth(qMin(tabBarRect.width(), rightButtonRect.left() - rect.left()));
+        } else if (StyleConfigData::tabBarTabExpandFullWidth() && /*StyleConfigData::tabBarOpacity() == 100 ||*/ StyleConfigData::documentModeTabs()) {
             tabBarRect.setWidth(rect.width() - 2 * Metrics::Frame_FrameWidth - sizeCorrection); // adwaita qt style tab
         } else {
             tabBarRect.setWidth(qMin(tabBarRect.width(), rect.width() - 2)); // fixed width tabs
@@ -3559,6 +3634,12 @@ QRect Style::tabWidgetTabContentsRect(const QStyleOption *option, const QWidget 
         switch (tabOption->shape) {
         case QTabBar::RoundedNorth:
         case QTabBar::TriangularNorth:
+            // Dolphin document mode: the pane already overlaps the tab bar
+            // by TabBar_BaseOverlap - 1, so only that overlap below the pane
+            // top starts the contents flush with the bar's end. The general
+            // margin would leave an uncovered strip between bar and view.
+            if (documentMode && widget && widget->inherits("DolphinTabWidget"))
+                return rect.adjusted(0, Metrics::TabBar_BaseOverlap - 1, 0, 0);
             return rect.adjusted(0, Metrics::TabWidget_MarginWidth /*+ Metrics::Frame_FrameWidth*/, 0, 0);
 
         case QTabBar::RoundedSouth:
@@ -4862,7 +4943,32 @@ bool Style::drawFramePrimitive(const QStyleOption *option, QPainter *painter, co
             : palette.color(isTitleWidget ? widget->backgroundRole() : QPalette::Base);
         if (isQtQuickControl(option, widget) && option->styleObject->property("elementType").toString() == QStringLiteral("frame"))
             background = _helper->alphaColor(background, StyleConfigData::qtItemViewOpacity() / 100.0);
-        _helper->renderFrame(painter, rect, background, enabled, widget && widget->isWindow(), translucentView);
+
+        QPainterPath connectedFrame;
+        if (scrollArea && scrollArea->inherits("KItemListContainer")) {
+            for (const QWidget *parent = scrollArea->parentWidget(); parent; parent = parent->parentWidget()) {
+                const auto *tabs = qobject_cast<const QTabWidget *>(parent);
+                if (!tabs || !tabs->inherits("DolphinTabWidget"))
+                    continue;
+
+                connectedFrame = dolphinConnectedOutlinePath(tabs);
+                connectedFrame.translate(scrollArea->mapFrom(tabs, QPoint()));
+                break;
+            }
+        }
+
+        if (connectedFrame.isEmpty()) {
+            _helper->renderFrame(painter, rect, background, enabled, widget && widget->isWindow(), translucentView);
+        } else {
+            // The overlay strokes this path above the tab and the viewport.
+            painter->save();
+            painter->setClipRect(rect, Qt::IntersectClip);
+            painter->setRenderHint(QPainter::Antialiasing);
+            if (translucentView)
+                painter->setCompositionMode(QPainter::CompositionMode_Source);
+            painter->fillPath(connectedFrame, background);
+            painter->restore();
+        }
 
         if (scrollArea)
             renderHeaderMargins(painter, scrollArea);
@@ -5274,6 +5380,40 @@ static QPainterPath connectedUnionPath(const QRectF &frame, const QRect &tabRect
     return northPath.isEmpty() ? northPath : toNorth.inverted().map(northPath);
 }
 
+QPainterPath Style::dolphinConnectedOutlinePath(const QTabWidget *tabWidget) const
+{
+    // Only Dolphin's document-mode tab bar gets the connected union outline;
+    // the overlay and the tab-shape fallback both consult this.
+    if (!tabWidget || !tabWidget->inherits("DolphinTabWidget") || !tabWidget->documentMode()
+        || !StyleConfigData::tabBarConnectedStyle() || StyleConfigData::noOutline())
+        return QPainterPath();
+
+    const auto *tabBar = tabWidget->tabBar();
+    if (!tabBar || tabBar->isHidden() || tabBar->size().isEmpty())
+        return QPainterPath();
+    const int index = tabBar->currentIndex();
+    if (index < 0 || index >= tabBar->count() || _tabBarData->isLocked(tabBar))
+        return QPainterPath();
+
+    // Frame around the stack contents (the file view), inset by the usual
+    // frame width, with the real tab geometry.
+    QStyleOptionTabWidgetFrame frameOpt;
+    frameOpt.initFrom(tabWidget);
+    frameOpt.rect = tabWidget->rect();
+    frameOpt.tabBarSize = tabBar->size();
+    frameOpt.shape = tabBar->shape();
+    frameOpt.lineWidth = 0; // document mode
+    const QRect contents = subElementRect(SE_TabWidgetTabContents, &frameOpt, tabWidget);
+    if (contents.isNull() || contents.isEmpty())
+        return QPainterPath();
+    const QRectF frameRect(QRectF(contents).adjusted(Metrics::Frame_FrameWidth, Metrics::Frame_FrameWidth,
+                                                     -Metrics::Frame_FrameWidth, -Metrics::Frame_FrameWidth));
+    const QRect tabRect = tabBar->tabRect(index).translated(tabBar->pos());
+    if (tabRect.isEmpty())
+        return QPainterPath();
+    return connectedUnionPath(frameRect, tabRect, tabBar->shape(), _helper->frameRadius(PenWidth::NoPen, -1));
+}
+
 //___________________________________________________________________________________
 bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
@@ -5281,6 +5421,27 @@ bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *pa
     const auto tabOption(qstyleoption_cast<const QStyleOptionTabWidgetFrame *>(option));
     if (!tabOption)
         return true;
+
+    const auto &palette(option->palette);
+    if (!widget && option->styleObject && StyleConfigData::tabBarConnectedStyle()) {
+        const auto pane = option->styleObject->property("dmtConnectedPaneRect").toRectF();
+        if (!pane.isEmpty()) {
+            const QRect tab = option->styleObject->property("dmtConnectedTabRect").toRect();
+            const auto shape = option->styleObject->property("dmtConnectedFooter").toBool() ? QTabBar::RoundedSouth : QTabBar::RoundedNorth;
+            const auto path = connectedUnionPath(pane.adjusted(1.5, 0.5, -1.5, -1.5), tab, shape,
+                                                 _helper->frameRadius(PenWidth::NoPen, -1));
+            painter->setRenderHint(QPainter::Antialiasing);
+            // Quick composites this item over the window; keep that fill once.
+            if (StyleConfigData::qtWindowOpacity() == 100)
+                painter->fillPath(path, _helper->frameBackgroundColor(palette));
+            if (!StyleConfigData::noOutline()) {
+                painter->setBrush(Qt::NoBrush);
+                painter->setPen(QPen(_helper->alphaColor(palette.color(QPalette::WindowText), 0.14), 1.0));
+                painter->drawPath(path);
+            }
+            return true;
+        }
+    }
 
     // do nothing if tabbar is hidden
     const bool isQtQuickControl(this->isQtQuickControl(option, widget));
@@ -5291,9 +5452,11 @@ bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *pa
     // both punch transparent holes and fill at dolphinViewOpacity. The frame background
     // here would otherwise be a fully opaque strip between them — the visible line.
     // Match the surrounding areas: punch transparent and fill at the same opacity.
+    const bool dolphinTabWidget = widget && widget->inherits("DolphinTabWidget");
     if (_isDolphin && StyleConfigData::dolphinViewOpacity() < 100 && widget && _translucentWidgets.contains(widget->window())) {
         _helper->renderTransparentArea(painter, option->rect);
-        QColor backgroundColor = option->palette.color(QPalette::Window);
+        // The pane behind the view shares the view tone (Base), not Window.
+        QColor backgroundColor = option->palette.color(dolphinTabWidget ? QPalette::Base : QPalette::Window);
         backgroundColor.setAlphaF(effectiveOpacity(StyleConfigData::dolphinViewOpacity(), widget) / 100.0);
         // Replace at the view opacity, as renderWindowBackground does, so the
         // frame does not stack a second alpha layer over the window background.
@@ -5305,8 +5468,8 @@ bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *pa
     }
 
     // define colors
-    const auto &palette(option->palette);
-    const auto uncappedBackground(_helper->frameBackgroundColor(palette));
+    // Dolphin's pane shares the file view tone (Base) with the active tab.
+    const auto uncappedBackground(dolphinTabWidget ? palette.color(QPalette::Base) : _helper->frameBackgroundColor(palette));
     const auto background(capColorToWindowOpacity(uncappedBackground, widget));
     const bool replaceFill = background.alphaF() < uncappedBackground.alphaF();
 
@@ -6170,6 +6333,63 @@ bool Style::drawIndicatorToolBarSeparatorPrimitive(const QStyleOption *option, Q
 }
 
 //___________________________________________________________________________________
+bool Style::drawIndicatorDockWidgetResizeHandlePrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
+{
+    // Only the vertical separator next to a translucent Dolphin sidebar is
+    // repainted here; everything else falls back to the parent style.
+    if (option->state & State_Horizontal)
+        return false;
+
+    const auto *mainWindow = qobject_cast<const QMainWindow *>(widget);
+    if (!mainWindow || !_isDolphin || StyleConfigData::dolphinSidebarOpacity() >= 100 || option->rect.width() != 1)
+        return false;
+
+    // A single handle can span several stacked docks, so repaint the
+    // intersection with each adjacent dock instead of requiring the whole
+    // handle to fit inside one dock. The 1 px slack tolerates the union
+    // pixel between stacked docks.
+    QVector<QPair<QRect, QColor>> segments;
+    for (QDockWidget *dock : mainWindow->findChildren<QDockWidget *>()) {
+        if (!dock->isVisible() || dock->isFloating() || !dock->inherits("DolphinDockWidget"))
+            continue;
+        const Qt::DockWidgetArea area = mainWindow->dockWidgetArea(dock);
+        if (area != Qt::LeftDockWidgetArea && area != Qt::RightDockWidgetArea)
+            continue;
+        if (dock->window() != mainWindow->window() || !_translucentWidgets.contains(dock->window()))
+            continue;
+
+        const QRect dockRect = dock->geometry();
+        const bool adjacent = (area == Qt::LeftDockWidgetArea && option->rect.left() == dockRect.right() + 1)
+            || (area == Qt::RightDockWidgetArea && option->rect.right() == dockRect.left() - 1);
+        if (!adjacent)
+            continue;
+
+        const int top = qMax(option->rect.top(), dockRect.top() - 1);
+        const int bottom = qMin(option->rect.bottom(), dockRect.bottom() + 1);
+        if (top > bottom)
+            continue;
+
+        // Same color/alpha as eventFilterDockWidget: replace the opaque
+        // parent pixel with the sidebar's translucent Window color.
+        QColor color = dock->palette().color(QPalette::Window);
+        color.setAlphaF(effectiveOpacity(StyleConfigData::dolphinSidebarOpacity(), dock) / 100.0);
+        segments.append({QRect(option->rect.left(), top, 1, bottom - top + 1), color});
+    }
+    if (segments.isEmpty())
+        return false;
+
+    // Paint the usual parent separator first, once, so segments that do
+    // not belong to these docks keep the habitual behavior.
+    ParentStyleClass::drawPrimitive(PE_IndicatorDockWidgetResizeHandle, option, painter, widget);
+    painter->save();
+    painter->setCompositionMode(QPainter::CompositionMode_Source);
+    for (const auto &segment : segments)
+        painter->fillRect(segment.first, segment.second);
+    painter->restore();
+    return true;
+}
+
+//___________________________________________________________________________________
 bool Style::drawIndicatorBranchPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *) const
 {
     // copy rect and palette
@@ -6657,13 +6877,8 @@ bool Style::drawMenuBarEmptyAreaControl(const QStyleOption *option, QPainter *pa
     const auto &rect(option->rect);
     const auto &palette(option->palette);
 
-    // draw background
-
-    QColor background(palette.color(QPalette::Window));
-
-    // menubar and toolbar background should match for consistency
     QColor opacityBackground(
-        _toolsAreaManager->palette().color((windowActive || _matchInactiveTitleBar) ? QPalette::Active : QPalette::Inactive, QPalette::Window));
+        widget->window()->palette().color((windowActive || _matchInactiveTitleBar) ? QPalette::Active : QPalette::Inactive, QPalette::Window));
 
     // changes menubar background opacity
     if (StyleConfigData::menuBarOpacity() < 100 && !_isOpaque) {
@@ -6714,11 +6929,9 @@ bool Style::drawMenuBarItemControl(const QStyleOption *option, QPainter *painter
     const auto &rect(option->rect);
     const auto &palette(option->palette);
 
-    QColor background(palette.color(QPalette::Window));
-
-    // menubar and toolbar background should match for consistency
     QColor opacityBackground(
-        _toolsAreaManager->palette().color((windowActive || _matchInactiveTitleBar) ? QPalette::Active : QPalette::Inactive, QPalette::Window));
+        (widget ? widget->window()->palette() : palette)
+            .color((windowActive || _matchInactiveTitleBar) ? QPalette::Active : QPalette::Inactive, QPalette::Window));
 
     // changes menubar background opacity
     if (StyleConfigData::menuBarOpacity() < 100 && !_isOpaque) {
@@ -7062,13 +7275,18 @@ bool Style::drawToolBarBackgroundControl(const QStyleOption *option, QPainter *p
     // paint background
     QColor backgroundColor = palette.color(QPalette::Window);
 
-    // menubar and toolbar background should match for consistency
     QColor opacityBackground(
-        _toolsAreaManager->palette().color((widget->isActiveWindow() || _matchInactiveTitleBar) ? QPalette::Active : QPalette::Inactive, QPalette::Window));
+        widget->window()->palette()
+            .color((widget->isActiveWindow() || _matchInactiveTitleBar) ? QPalette::Active : QPalette::Inactive, QPalette::Window));
 
     // changes toolbar background opacity
-
-    if (StyleConfigData::toolBarOpacity() < 100 && !_isOpaque) {
+    // Dolphin's horizontal toolbar shares the Window tone of Places and the
+    // tab strip, even at 100, where the tools-area header would otherwise
+    // show through. Non-stylable, floating and docked toolbars already
+    // returned above; the alpha still comes from toolBarOpacity.
+    const bool dolphinHorizontalToolbar = _isDolphin && (option->state & State_Horizontal);
+    if ((StyleConfigData::toolBarOpacity() < 100 && !_isOpaque)
+        || (dolphinHorizontalToolbar && StyleConfigData::toolBarOpacity() == 100)) {
         opacityBackground = _helper->transparentBarBgColor(opacityBackground, painter, rect, BarType::ToolBar, widget);
         painter->fillRect(rect, opacityBackground);
     }
@@ -7748,9 +7966,8 @@ bool Style::drawTabBarTabLabelControl(const QStyleOption *option, QPainter *pain
 
     if (tabOption) {
         // use the highlighted text color if selected tabs use the highlight color as background
-        // Connected only changes real (non-Qt Quick) tabs; Qt Quick keeps the previous path.
         const bool useHighlightedText((tabOption->state & State_Selected) && StyleConfigData::tabUseHighlightColor()
-            && !StyleConfigData::tabBarAltStyle() && (!StyleConfigData::tabBarConnectedStyle() || isQtQuickControl(option, widget))
+            && !StyleConfigData::tabBarAltStyle() && !StyleConfigData::tabBarConnectedStyle()
             && useAccentText(tabOption->palette, StyleConfigData::qtTabOpacity(), QPalette::Window, QPalette::WindowText));
 
         QStyleOptionTab highlightedTab;
@@ -7973,17 +8190,40 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
 
     // Connected: only the selected tab is painted, with the panel color and an
     // outline open toward the pane. Inactive tabs are text only (label control).
-    // Qt Quick keeps the previous path: its pane is not a QTabWidget frame.
-    if (StyleConfigData::tabBarConnectedStyle() && !isQtQuickControl) {
+    if (StyleConfigData::tabBarConnectedStyle()) {
         if (!selected)
             return true;
+        if (isQtQuickControl) {
+            const auto *control = option->styleObject->property("control").value<QObject *>();
+            if (control && control->property("dmtFrameOwnsTabShape").toBool())
+                return true;
+        }
 
         QColor panelColor;
-        if (_isDolphin && StyleConfigData::dolphinViewOpacity() < 100 && widget && _translucentWidgets.contains(widget->window())) {
-            panelColor = palette.color(QPalette::Window);
-            panelColor.setAlphaF(effectiveOpacity(StyleConfigData::dolphinViewOpacity(), widget) / 100.0);
+        const auto *dolphinTabWidget = (widget && widget->parentWidget())
+            ? qobject_cast<const QTabWidget *>(widget->parentWidget()) : nullptr;
+        if (dolphinTabWidget && dolphinTabWidget->inherits("DolphinTabWidget")) {
+            panelColor = palette.color(QPalette::Base);
+            const int viewOpacity = effectiveOpacity(StyleConfigData::dolphinViewOpacity(), widget);
+            if (viewOpacity < 100 && _translucentWidgets.contains(widget->window())) {
+                // Translucent file views paint with the viewport's own palette.
+                if (const auto *page = dolphinTabWidget->currentWidget()) {
+                    for (const auto *view : page->findChildren<QAbstractScrollArea *>()) {
+                        if (view->inherits("KItemListContainer") && view->isVisible()) {
+                            const auto *viewport = view->viewport();
+                            panelColor = viewport->palette().color(viewport->backgroundRole());
+                            break;
+                        }
+                    }
+                }
+                panelColor.setAlphaF(viewOpacity / 100.0);
+            } else {
+                panelColor.setAlpha(255);
+            }
         } else {
             panelColor = capColorToWindowOpacity(_helper->frameBackgroundColor(palette), widget);
+            if (isQtQuickControl)
+                panelColor.setAlphaF(qMin(panelColor.alphaF(), StyleConfigData::qtWindowOpacity() / 100.0));
         }
 
         // Reach the pane's frame edge so the fill covers it under the tab.
@@ -8060,8 +8300,14 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
                 painter->setCompositionMode(QPainter::CompositionMode_Source);
             _helper->renderTabBarTab(painter, fillRect, panelColor, connectedCorners);
             painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
-            _helper->renderSurfaceOutline(painter, fillRect, connectedCorners, _helper->frameRadius(PenWidth::NoPen, -1),
-                                          _helper->alphaColor(palette.color(QPalette::WindowText), 0.17));
+            // The overlay draws the union outline; keep this fallback only
+            // when it cannot (drag/lock, hidden bar, unusable geometry).
+            const auto *outlineTabWidget = (widget && widget->parentWidget())
+                ? qobject_cast<const QTabWidget *>(widget->parentWidget()) : nullptr;
+            if ((!isQtQuickControl || !StyleConfigData::noOutline())
+                && (!outlineTabWidget || dolphinConnectedOutlinePath(outlineTabWidget).isEmpty()))
+                _helper->renderSurfaceOutline(painter, fillRect, connectedCorners, _helper->frameRadius(PenWidth::NoPen, -1),
+                                              _helper->alphaColor(palette.color(QPalette::WindowText), 0.17));
             // repaint the pane-side edge with the panel color to open the outline
             painter->setRenderHint(QPainter::Antialiasing, false);
             painter->setPen(Qt::NoPen);

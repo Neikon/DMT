@@ -35,7 +35,6 @@
 #include <QIcon>
 #include <QPainterPath>
 #include <QPixmap>
-#include <QToolBar>
 #include <QVector>
 #include <QWidget>
 
@@ -420,9 +419,6 @@ public:
         return qGray(palette.color(QPalette::Window).rgb()) > 110 ? false : true;
     }
 
-    //* returns true if the tools area should be drawn
-    bool shouldDrawToolsArea(const QWidget *) const;
-
     //@}
 
     //* return device pixel ratio for a given pixmap
@@ -556,7 +552,6 @@ private:
     //* shapes of the highlight at the top of widgets
     mutable QCache<QVector<int>, QPainterPath> _highlightPaths{256};
 
-    mutable bool _cachedAutoValid = false;
     friend class ToolsAreaManager;
     friend class PaletteChangedEventFilter;
 };
