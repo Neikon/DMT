@@ -38,7 +38,8 @@ constexpr quint32 fallbackSeed = 0xff6750a4;
 
 QString activeScheme()
 {
-    const KConfig globals(globalsFile, KConfig::NoGlobals);
+    KConfig globals(globalsFile, KConfig::NoGlobals);
+    globals.reparseConfiguration();
     return globals.group("General").readEntry("ColorScheme", QString{});
 }
 
@@ -378,6 +379,7 @@ bool recoverPendingAccent(KConfig &state)
     if (!saved.readEntry("Recorded", false))
         return true;
     KConfig globals(globalsFile, KConfig::NoGlobals);
+    globals.reparseConfiguration();
     auto general = globals.group("General");
     const bool temporary = !general.readEntry("accentColorFromWallpaper", false)
         && general.readEntry("AccentColor", QList<int>{}) == QList<int>{0, 0, 0, 0};
@@ -516,6 +518,7 @@ static bool accentSelfTest(QCoreApplication &app)
                           const QList<int> &savedAccent, bool savedWallpaper, bool saveWallpaper) {
         clear();
         KConfig globals(globalsFile, KConfig::NoGlobals);
+        globals.reparseConfiguration();
         auto general = globals.group("General");
         general.writeEntry("ColorScheme", scheme);
         general.writeEntry("AccentColor", accent);
@@ -523,6 +526,7 @@ static bool accentSelfTest(QCoreApplication &app)
         if (!globals.sync())
             return false;
         KConfig state(QStringLiteral("dmt-material-colorsrc"), KConfig::SimpleConfig);
+        state.reparseConfiguration();
         auto saved = state.group("AccentBeforeMaterial");
         saved.writeEntry("AccentColor", savedAccent);
         if (saveWallpaper)
@@ -531,14 +535,16 @@ static bool accentSelfTest(QCoreApplication &app)
         return state.sync();
     };
     const auto readGlobals = [&] {
-        const KConfig globals(globalsFile, KConfig::NoGlobals);
+        KConfig globals(globalsFile, KConfig::NoGlobals);
+        globals.reparseConfiguration();
         const auto general = globals.group("General");
         return std::tuple<QList<int>, bool, bool>(general.readEntry("AccentColor", QList<int>{}),
                                                   general.readEntry("accentColorFromWallpaper", false),
                                                   general.hasKey("accentColorFromWallpaper"));
     };
     const auto recorded = [&] {
-        const KConfig state(QStringLiteral("dmt-material-colorsrc"), KConfig::SimpleConfig);
+        KConfig state(QStringLiteral("dmt-material-colorsrc"), KConfig::SimpleConfig);
+        state.reparseConfiguration();
         return state.group("AccentBeforeMaterial").readEntry("Recorded", false);
     };
     const auto runWatch = [&] {
