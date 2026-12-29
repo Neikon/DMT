@@ -9,19 +9,26 @@ BIN=${1:?usage: test-accent-transitions.sh <dmt-material-colors> <DMTDark.colors
 TEMPLATE=${2:?usage: test-accent-transitions.sh <dmt-material-colors> <DMTDark.colors>}
 
 ROOT=$(mktemp -d "${TMPDIR:-/tmp}/dmt-accent-transitions.XXXXXX") || exit 1
-cleanup() {
-    kill_watchers
-    rm -rf "$ROOT"
-}
-trap cleanup EXIT INT TERM
-
-kill_watchers() {
-    if command -v pkill >/dev/null 2>&1; then
-        pkill -f -- "$BIN --watch" 2>/dev/null || true
-        sleep 1
-        pkill -9 -f -- "$BIN --watch" 2>/dev/null || true
+stop_watcher() {
+    lockfile="$ROOT/runtime/dmt-material-watch.lock"
+    [ -s "$lockfile" ] || return 0
+    IFS= read -r watcher_pid < "$lockfile" || return 0
+    case "$watcher_pid" in
+        ''|*[!0-9]*) return 1 ;;
+    esac
+    process="/proc/$watcher_pid"
+    if [ -r "$process/environ" ] &&
+        tr '\000' '\n' 2>/dev/null < "$process/environ" | grep -Fxq "XDG_RUNTIME_DIR=$ROOT/runtime"; then
+        kill "$watcher_pid" 2>/dev/null || true
     fi
 }
+
+cleanup() {
+    stop_watcher
+    rm -rf "$ROOT"
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM
 
 export XDG_CONFIG_HOME="$ROOT/config"
 export XDG_RUNTIME_DIR="$ROOT/runtime"
@@ -113,7 +120,16 @@ seed_record() { # accent(-=absent) wallpaper(-=absent)
 
 select_mode() {
     "$BIN" --select "$1" || fail "--select $1 failed"
-    [ "$1" = material ] && kill_watchers
+    if [ "$1" = material ]; then
+        # The detached child creates this private lock after initialization.
+        attempt=0
+        while [ ! -s "$XDG_RUNTIME_DIR/dmt-material-watch.lock" ]; do
+            [ "$attempt" -lt 100 ] || fail "Material watcher did not start"
+            sleep 0.05
+            attempt=$((attempt + 1))
+        done
+        stop_watcher || fail "invalid watcher lock"
+    fi
 }
 
 run_watch() {
@@ -194,14 +210,18 @@ if has_key "$GLOBALS" AccentColor || has_key "$GLOBALS" accentColorFromWallpaper
 fi
 expect "$(recorded)" false "fixed retires missing-key baseline"
 
-# An old Pastel profile with no record must not invent a baseline on Material.
+# An old Pastel profile has no historical baseline. Before taking over,
+# Material saves the observable Pastel values, as it did before this change.
 seed_globals DMTDarkPastel "$ORIGINAL" true
 select_mode material
 expect "$(scheme)" DMTDarkMaterial "old pastel -> material scheme"
-expect "$(recorded)" false "old pastel -> material invents no record"
+expect "$(saved_accent)" "$ORIGINAL" "old pastel keeps the observable accent"
+expect "$(saved_wallpaper)" true "old pastel keeps the observable wallpaper flag"
 select_mode fixed
 expect "$(scheme)" DMTDark "old pastel -> fixed scheme"
-expect "$(recorded)" false "old pastel -> fixed invents no record"
+expect "$(wallpaper_flag)" true "old pastel -> fixed restores the observable wallpaper flag"
+expect "$(accent)" "$ORIGINAL" "old pastel -> fixed restores the observable accent"
+expect "$(recorded)" false "old pastel -> fixed retires fallback"
 
 # A failed apply rolls globals back and keeps the record for a retry.
 seed_globals DMTDark "$ORIGINAL" false
@@ -220,6 +240,18 @@ run_watch
 expect "$(recorded)" true "watcher keeps pastel baseline"
 expect "$(accent)" "$ORIGINAL" "watcher keeps pastel accent"
 expect "$(wallpaper_flag)" true "watcher keeps pastel flag"
+
+# An interrupted Pastel -> Material transition still belongs to Pastel.
+seed_globals DMTDarkPastel "$TEMPORARY" false
+seed_record "$ORIGINAL" false
+run_watch
+expect "$(scheme)" DMTDarkPastel "watcher keeps interrupted pastel scheme"
+expect "$(wallpaper_flag)" true "watcher restores pastel wallpaper flag"
+expect "$(accent)" "$ORIGINAL" "watcher restores pastel accent"
+expect "$(recorded)" true "watcher retains the baseline until Fixed"
+select_mode fixed
+expect "$(wallpaper_flag)" false "fixed restores original flag after interrupted transition"
+expect "$(recorded)" false "fixed retires recovered pastel baseline"
 
 # Watcher startup still recovers a genuine interrupted Material transition.
 seed_globals DMTDark "$TEMPORARY" false

@@ -342,11 +342,11 @@ bool changeMode(const QString &mode, KConfig &state)
             previous.insert(key, general.readEntry(key, QString{}));
     }
 
-    if ((material || pastel) && !wasDynamic) {
-        // First entry into a dynamic mode: record the Fixed values,
-        // including which keys were absent. Moving between dynamic modes
-        // retains the baseline (and invents none for old profiles that
-        // have no record).
+    const bool enteringDynamic = (material || pastel) && !wasDynamic;
+    const bool legacyPastelToMaterial = material && isPastelScheme(current) && !saved.readEntry("Recorded", false);
+    if (enteringDynamic || legacyPastelToMaterial) {
+        // Old Pastel installs have no pre-Pastel baseline. Save their
+        // observable accent before Material takes temporary ownership.
         saved.deleteGroup();
         for (auto entry = previous.cbegin(); entry != previous.cend(); ++entry)
             saved.writeEntry(entry.key().constData(), entry.value());
@@ -427,6 +427,8 @@ bool recoverPendingAccent(KConfig &state)
             return false;
         if (hasTemporaryAccent(general)) {
             restoreAccent(general, saved);
+            if (isPastelScheme(general.readEntry("ColorScheme", QString{})))
+                general.writeEntry("accentColorFromWallpaper", true, KConfig::Notify);
             if (!globals.sync()) {
                 qWarning("Cannot restore the previous Plasma accent settings");
                 return true;
@@ -441,6 +443,8 @@ bool recoverPendingAccent(KConfig &state)
         }
     }
 
+    if (isPastelScheme(general.readEntry("ColorScheme", QString{})))
+        return true;
     saved.deleteGroup();
     if (!state.sync())
         qWarning("Cannot clear the previous Plasma accent record");
