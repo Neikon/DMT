@@ -23,6 +23,12 @@ inline bool qtWindowOpacityApplies(const QWidget *widget, bool isDolphin, bool i
     return StyleConfigData::qtWindowOpacity() < 100 && isQtOpacityWindow(widget, isDolphin, isKonsole);
 }
 
+//* true when MenuOpacity should make a popup/combo/dialog surface translucent
+inline bool menuOpacityTranslucent()
+{
+    return StyleConfigData::menuOpacity() < 100;
+}
+
 inline bool qtSurfaceOpacityApplies(const QWidget *widget, bool isDolphin, bool isKonsole)
 {
     return (StyleConfigData::qtWindowOpacity() < 100 || StyleConfigData::qtItemViewOpacity() < 100)

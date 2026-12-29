@@ -1323,6 +1323,10 @@ void Style::renderWindowBackground(QWidget *widget, const QRegion &region) const
             painter.setCompositionMode(QPainter::CompositionMode_Source);
         } else if (qobject_cast<QDialog *>(widget) && !widget->isFullScreen()) {
             color.setAlphaF(qMin(color.alphaF(), StyleConfigData::menuOpacity() / 100.0));
+            // Replace, like the QtWindowOpacity branch, so the capped color
+            // does not blend onto opaque pixels already painted behind it.
+            if (Darkly::menuOpacityTranslucent())
+                painter.setCompositionMode(QPainter::CompositionMode_Source);
         }
         painter.fillRect(widget->rect(), color);
 
@@ -2875,13 +2879,15 @@ bool Style::eventFilterComboBoxContainer(QWidget *widget, QEvent *event)
 
         const auto rect(widget->rect());
         const auto &palette(widget->palette());
-        const auto background(_helper->frameBackgroundColor(palette));
+        auto background(_helper->frameBackgroundColor(palette));
         const auto outline(_helper->frameOutlineColor(palette));
         painter.setCompositionMode(QPainter::CompositionMode_Clear);
         painter.fillRect(rect, Qt::transparent);
         painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
-    
+
         const bool hasAlpha(_helper->hasAlphaChannel(widget));
+        if (hasAlpha && Darkly::menuOpacityTranslucent())
+            background.setAlphaF(qMin(background.alphaF(), StyleConfigData::menuOpacity() / 100.0));
         if (hasAlpha) {
             painter.setCompositionMode(QPainter::CompositionMode_Source);
             _helper->renderMenuFrame(&painter, rect, background, outline, true);
@@ -2890,9 +2896,11 @@ bool Style::eventFilterComboBoxContainer(QWidget *widget, QEvent *event)
             _helper->renderMenuFrame(&painter, rect, background, outline, false);
         }
     }
-    // update blur region
-    if (event->type() == QEvent::Move || event->type() == QEvent::Show || event->type() == QEvent::Hide) {
-    _blurHelper->forceUpdate(widget->window());
+    // update blur region only for a translucent combo; an opaque combo
+    // must not request blur (BlurHelper::update would also drop it)
+    if ((event->type() == QEvent::Move || event->type() == QEvent::Show || event->type() == QEvent::Hide)
+        && Darkly::menuOpacityTranslucent()) {
+        _blurHelper->forceUpdate(widget->window());
     }
 
     return false;
