@@ -2,6 +2,7 @@
 
 #include "darklywindowalpha.h"
 
+#include <QAction>
 #include <QCoreApplication>
 #include <QDockWidget>
 #include <QDialog>
@@ -16,6 +17,7 @@
 #include <QStyleOption>
 #include <QPainter>
 #include <QPluginLoader>
+#include <QProxyStyle>
 #include <QScopeGuard>
 #include <QStyleOptionButton>
 #include <QStyleOptionComboBox>
@@ -28,6 +30,7 @@
 #include <QTabWidget>
 #include <QTableView>
 #include <QTemporaryDir>
+#include <QToolBar>
 #include <QtTest>
 
 #include <KConfig>
@@ -60,6 +63,21 @@ public:
     DolphinDockWidget(const QString &title, QWidget *parent)
         : QDockWidget(title, parent)
     {
+    }
+};
+
+// Replica of KPageView's NoPaddingToolBarProxyStyle: it zeroes only
+// PM_ToolBarItemMargin and delegates the rest (including
+// PM_ToolBarFrameWidth) to the base style, after the toolbar already has
+// its "KPageView::TitleWidget" objectName.
+class NoPaddingToolBarProxyStyle : public QProxyStyle
+{
+public:
+    int pixelMetric(PixelMetric metric, const QStyleOption *option, const QWidget *widget) const override
+    {
+        if (metric == QStyle::PM_ToolBarItemMargin)
+            return 0;
+        return QProxyStyle::pixelMetric(metric, option, widget);
     }
 };
 
@@ -161,6 +179,42 @@ private Q_SLOTS:
         style->unpolish(&searchContainer);
         QVERIFY(!searchContainer.testAttribute(Qt::WA_SetPalette));
         style->unpolish(qApp);
+    }
+
+    void kPageViewTitleToolBarHasNoReservedWidth()
+    {
+        QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
+        auto plugin = qobject_cast<QStylePlugin *>(loader.instance());
+        QVERIFY2(plugin, qPrintable(loader.errorString()));
+        std::unique_ptr<QStyle> style(plugin->create(QStringLiteral("DMT")));
+        QVERIFY(style != nullptr);
+
+        // KPageView order: objectName first, then the no-padding proxy style.
+        // setBaseStyle takes ownership, so release the unique_ptr into it.
+        NoPaddingToolBarProxyStyle proxy;
+        proxy.setBaseStyle(style.release());
+        QStyle *baseStyle = proxy.baseStyle();
+        QToolBar headerToolBar;
+        headerToolBar.setObjectName(QStringLiteral("KPageView::TitleWidget"));
+        headerToolBar.setStyle(&proxy);
+        QCOMPARE(headerToolBar.sizeHint().width(), 0);
+
+        // The gate must not depend on the toolbar being empty: a page with
+        // actions still gets no frame width, but keeps its action's width.
+        headerToolBar.addAction(QStringLiteral("Action"));
+        QCOMPARE(baseStyle->pixelMetric(QStyle::PM_ToolBarFrameWidth, nullptr, &headerToolBar), 0);
+        QVERIFY(headerToolBar.sizeHint().width() > 0);
+
+        // Ordinary toolbars keep their frame width and reserved empty width.
+        QToolBar ordinaryToolBar;
+        ordinaryToolBar.setStyle(baseStyle);
+        QCOMPARE(baseStyle->pixelMetric(QStyle::PM_ToolBarFrameWidth, nullptr, &ordinaryToolBar), 2);
+        QCOMPARE(ordinaryToolBar.sizeHint().width(), 8);
+
+        // The real KTitleWidget shares the objectName but is not a QToolBar.
+        QWidget titleWidget;
+        titleWidget.setObjectName(QStringLiteral("KPageView::TitleWidget"));
+        QCOMPARE(baseStyle->pixelMetric(QStyle::PM_ToolBarFrameWidth, nullptr, &titleWidget), 2);
     }
 
     void wellsRecedeBelowTheWindowInBothPalettes()

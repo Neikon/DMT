@@ -995,12 +995,6 @@ void Style::polish(QWidget *widget)
         widget->setProperty("_darklyColorOverlay", true);
     }
 
-    // enforce translucency for drag and drop window
-    if (widget->testAttribute(Qt::WA_X11NetWmWindowTypeDND) && _helper->compositingActive()) {
-        widget->setAttribute(Qt::WA_TranslucentBackground);
-        widget->clearMask();
-    }
-
     if ((qobject_cast<QToolBar *>(widget) || qobject_cast<QMenuBar *>(widget)) && _helper->titleBarColor(true).alphaF() * 100.0 < 100) {
         // only accept top most widgets, besides the main window
         if (!widget->isWindow() && widget->parentWidget()->isWindow()) {
@@ -1710,6 +1704,11 @@ int Style::pixelMetric(PixelMetric metric, const QStyleOption *option, const QWi
     case PM_SpinBoxFrameWidth:
         return Metrics::SpinBox_FrameWidth;
     case PM_ToolBarFrameWidth:
+        // KPageView's actions toolbar shares the title widget's objectName and
+        // installs a proxy style zeroing PM_ToolBarItemMargin; zeroing the frame
+        // width too leaves it with no reserved width when it has no actions.
+        if (qobject_cast<const QToolBar *>(widget) && widget->objectName() == QLatin1String("KPageView::TitleWidget"))
+            return 0;
         return Metrics::ToolBar_FrameWidth;
     case PM_ToolTipLabelFrameWidth:
         return Metrics::ToolTip_FrameWidth;
