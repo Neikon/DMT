@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "darklywindowalpha.h"
+
 #include <QCoreApplication>
 #include <QDockWidget>
 #include <QDialog>
@@ -960,6 +962,9 @@ private Q_SLOTS:
         style->polish(qApp);
 
         QMainWindow mainWindow;
+        // Request translucency before the docks can cause platform window creation.
+        style->polish(&mainWindow);
+        QVERIFY(mainWindow.testAttribute(Qt::WA_TranslucentBackground));
         mainWindow.setCentralWidget(new QWidget(&mainWindow));
         // Two stacked sidebar docks share one vertical handle spanning the
         // combined height, as in real Dolphin with Lugares and Carpetas.
@@ -975,11 +980,13 @@ private Q_SLOTS:
         folders.setPalette(foldersPalette);
         mainWindow.addDockWidget(Qt::LeftDockWidgetArea, &places);
         mainWindow.splitDockWidget(&places, &folders, Qt::Vertical);
-        // Polish before show so the window registers as translucent.
-        style->polish(&mainWindow);
         mainWindow.resize(600, 400);
         mainWindow.show();
         QCoreApplication::processEvents();
+        if (!Darkly::windowHasAlphaChannel(mainWindow.windowHandle())) {
+            QSKIP("This platform surface did not provide an alpha channel for the dock window.");
+        }
+        QVERIFY(mainWindow.testAttribute(Qt::WA_TranslucentBackground));
         QVERIFY(places.isVisible() && folders.isVisible());
         QVERIFY(places.geometry().width() > 0 && folders.geometry().width() > 0);
         QVERIFY(places.geometry().right() == folders.geometry().right());
