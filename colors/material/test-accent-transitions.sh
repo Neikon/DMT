@@ -82,6 +82,15 @@ case "${1:-}" in
     --*)
         if [ -n "${DMT_STUB_ACCENT_VARIANT:-}" ]; then
             sed -i "s/^ColorScheme=.*/ColorScheme=$DMT_STUB_ACCENT_VARIANT/" "$XDG_CONFIG_HOME/kdeglobals"
+        elif [ "${DMT_STUB_SUPERSEDE_REAPPLY:-0}" = 1 ]; then
+            case "$2" in
+                '#ff5384b4')
+                    sed -i 's/^AccentColor=.*/AccentColor=60,70,80/; s/^accentColorFromWallpaper=.*/accentColorFromWallpaper=false/' "$XDG_CONFIG_HOME/kdeglobals"
+                    ;;
+                '#ff3c4650')
+                    sed -i 's/^ColorScheme=.*/ColorScheme=DMTLightPastel/' "$XDG_CONFIG_HOME/kdeglobals"
+                    ;;
+            esac
         fi
         exit 0
         ;;
@@ -835,20 +844,38 @@ fi
 
 # An external Pastel variant can also supersede Fixed while DMT is
 # applying the deferred accent. Preserve the baseline for the next exit.
-seed_globals DMTDark "83,132,180" false
-select_mode pastel
-sed -i 's/^AccentColor=.*/AccentColor=50,60,70/' "$GLOBALS"
-if DMT_STUB_ACCENT_VARIANT=DMTLightPastel "$BIN" --select fixed; then
-    fail "superseded Fixed accent application reported success"
-fi
-expect "$(scheme)" DMTLightPastel "external Pastel supersedes Fixed"
-expect "$(accent)" 50,60,70 "superseded Fixed keeps the current Pastel accent"
-expect "$(recorded)" true "superseded Fixed keeps the pre-dynamic baseline"
-select_mode fixed
-expect "$(scheme)" DMTLight "retry applies Fixed from the current variant"
-expect "$(accent)" "83,132,180" "retry restores the pre-dynamic accent"
-expect "$(wallpaper_flag)" false "retry restores the pre-dynamic preference"
-expect "$(pending)" false "retry clears the superseded snapshot"
+for finisher in selector watcher reapply; do
+    seed_globals DMTDark "83,132,180" false
+    select_mode pastel
+    sed -i 's/^AccentColor=.*/AccentColor=50,60,70/' "$GLOBALS"
+    visible_accent=50,60,70
+    if [ "$finisher" = watcher ]; then
+        if DMT_STUB_KILL_PARENT=2 "$BIN" --select fixed; then
+            fail "interrupted Fixed transition reported success"
+        fi
+        expect "$(pending)" true "interrupted Fixed keeps pending snapshot"
+        DMT_STUB_ACCENT_VARIANT=DMTLightPastel start_watch
+        expect "$(pending)" false "watcher clears superseded Fixed snapshot"
+        stop_watcher
+    elif [ "$finisher" = reapply ]; then
+        if DMT_STUB_SUPERSEDE_REAPPLY=1 "$BIN" --select fixed; then
+            fail "superseded Fixed accent reapplication reported success"
+        fi
+        visible_accent=60,70,80
+    else
+        if DMT_STUB_ACCENT_VARIANT=DMTLightPastel "$BIN" --select fixed; then
+            fail "superseded Fixed accent application reported success"
+        fi
+    fi
+    expect "$(scheme)" DMTLightPastel "external Pastel supersedes Fixed"
+    expect "$(accent)" "$visible_accent" "superseded Fixed keeps the current Pastel accent"
+    expect "$(recorded)" true "superseded Fixed keeps the pre-dynamic baseline"
+    select_mode fixed
+    expect "$(scheme)" DMTLight "retry applies Fixed from the current variant"
+    expect "$(accent)" "83,132,180" "retry restores the pre-dynamic accent"
+    expect "$(wallpaper_flag)" false "retry restores the pre-dynamic preference"
+    expect "$(pending)" false "retry clears the superseded snapshot"
+done
 
 # A superseded first entry must not leave a baseline that could override
 # a manual accent when the user later chooses an external Pastel scheme.

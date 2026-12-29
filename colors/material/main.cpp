@@ -338,13 +338,16 @@ bool applyAccent(const QList<int> &rgb)
     return applyScheme({QStringLiteral("--accent-color"), accent.name(QColor::HexArgb)});
 }
 
-void reapplyCurrentAccent(const KConfigGroup &general)
+void reapplyCurrentAccent(KConfig &globals, const KConfigGroup &general)
 {
     const auto current = general.readEntry("AccentColor", QList<int>{});
     const bool wallpaper = general.readEntry("accentColorFromWallpaper", false);
     const bool hasColor = current.size() >= 3 && current.value(3, 255) != 0;
-    if ((!wallpaper || hasColor) && !applyAccent(current))
-        qWarning("Cannot reapply the newly selected Plasma accent");
+    if (!wallpaper || hasColor) {
+        if (!applyAccent(current))
+            qWarning("Cannot reapply the newly selected Plasma accent");
+        globals.reparseConfiguration();
+    }
 }
 
 bool finishDeferredAccent(KConfig &globals, const KConfigGroup &pending, const KConfigGroup &saved)
@@ -366,7 +369,7 @@ bool finishDeferredAccent(KConfig &globals, const KConfigGroup &pending, const K
     }
     globals.reparseConfiguration();
     if (!canRestore()) {
-        reapplyCurrentAccent(general);
+        reapplyCurrentAccent(globals, general);
         return true;
     }
     restoreAccent(general, saved);
@@ -591,11 +594,16 @@ bool recoverPendingAccent(KConfig &state)
         if (fixedFromPastel && saved.readEntry("Recorded", false) && !isPastelScheme(schemeNow)) {
             if (!finishDeferredAccent(globals, pending, saved))
                 return true;
-            pending.deleteGroup();
-            saved.deleteGroup();
-            if (!state.sync())
-                qWarning("Cannot clear the completed Pastel exit snapshot");
-            return !isMaterialScheme(general.readEntry("ColorScheme", QString{}));
+            schemeNow = general.readEntry("ColorScheme", QString{});
+            if (isMaterialScheme(schemeNow))
+                return false;
+            if (!isPastelScheme(schemeNow)) {
+                pending.deleteGroup();
+                saved.deleteGroup();
+                if (!state.sync())
+                    qWarning("Cannot clear the completed Pastel exit snapshot");
+                return true;
+            }
         }
         if (!toMaterial && isMaterialScheme(sourceScheme) && firstDynamicFrom.isEmpty()
             && isPastelScheme(schemeNow) && saved.readEntry("Recorded", false)) {
@@ -656,7 +664,7 @@ bool recoverPendingAccent(KConfig &state)
             }
         } else {
             // The helper may have painted the old accent after a new selection.
-            reapplyCurrentAccent(general);
+            reapplyCurrentAccent(globals, general);
         }
     }
 
