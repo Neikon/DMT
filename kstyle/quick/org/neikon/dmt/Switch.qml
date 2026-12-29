@@ -12,13 +12,8 @@ Desktop.Switch {
 
     // Declarative default only: an app-supplied `indicator` overrides this
     // Loader, as it did before the QuickSwitchStyle setting existed.
-    // The Loader positions the loaded indicator with the geometry of the
-    // selected variant; the loaded item itself fills the Loader.
+    // Position the Loader using the geometry of the selected variant.
     indicator: Loader {
-        implicitWidth: item ? item.implicitWidth
-                            : Kirigami.Units.gridUnit * (Opacity.quickSwitchStyle ? 2.5 : 2)
-        implicitHeight: item ? item.implicitHeight : Kirigami.Units.gridUnit
-
         x: if (Opacity.quickSwitchStyle ? control.text
                                         : control.contentItem !== null && control.contentItem.width > 0) {
                return control.mirrored ? control.width - width - control.rightPadding : control.leftPadding
@@ -43,7 +38,6 @@ Desktop.Switch {
             id: dmtIndicator
 
             Item {
-                anchors.fill: parent
                 implicitWidth: implicitHeight * 2.5
                 implicitHeight: Kirigami.Units.gridUnit
                 layer.enabled: control.opacity < 1.0
@@ -114,7 +108,6 @@ Desktop.Switch {
             id: stockIndicator
 
             Private.SwitchIndicator {
-                anchors.fill: parent
                 control: control
             }
         }
