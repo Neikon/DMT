@@ -69,6 +69,8 @@ env -u QT_STYLE_OVERRIDE QT_QPA_PLATFORMTHEME=kde \
   QT_QUICK_CONTROLS_STYLE=org.neikon.dmt APP
 ```
 
+Enable **Blur GTK and Qt Quick popup backgrounds** in **DMT Settings → Transparency** to blur the background behind translucent combo-box popups and dialogs that stay inside the window. Popups in separate or native windows fall back to the translucent tint; enable KWin **Blur** for those surfaces. Reopen the app after changing the setting. Veil is unchanged.
+
 For a local installation outside Qt's default paths, add the installation's QML directory to `QML_IMPORT_PATH` and its Qt plugins directory to `QT_PLUGIN_PATH`. For KDE Flatpaks with the matching DMT style extension installed and DMT selected through `kdeglobals`, use:
 
 ```sh
@@ -91,7 +93,7 @@ Plasma may take a moment to redraw the panel after applying a change. If it stil
 
 In **DMT Settings → General**, select **Use DMT colors in GTK and libadwaita apps**. It uses Plasma’s GTK color export and follows the current Plasma palette, including Pastel and Material 3. Reopen GTK apps after toggling the option or changing colors if they keep a cached palette. Flatpaks need the read-only opt-in under [Flatpak apps and DMT settings](#flatpak-apps-and-dmt-settings) and may use their own stylesheet.
 
-In **DMT Settings → Transparency → GTK and libadwaita**, set the opacity of window backgrounds, header bars, menus and popovers, cards and grouped rows, buttons and indicators, fields and selectors, tabs, and selections. **100%** is the default for each control and applies no additional transparency. The GTK 4 scrollbar track follows the window opacity, and its thumb follows the button setting with a minimum opacity for visibility. Text and state marks keep their normal opacity. Apps with their own opaque surfaces may cover the tinted background. The compositor controls background blur. Apps that do not request it can use Better Blur DX’s optional per-window rules.
+In **DMT Settings → Transparency → GTK and libadwaita**, set the opacity of window backgrounds, header bars, menus and popovers, cards and grouped rows, buttons and indicators, fields and selectors, tabs, and selections. **100%** is the default for each control and applies no additional transparency. The GTK 4 scrollbar track follows the window opacity, and its thumb follows the button setting with a minimum opacity for visibility. Text and state marks keep their normal opacity. Apps with their own opaque surfaces may cover the tinted background. **Blur GTK and Qt Quick popup backgrounds** adds `backdrop-filter` to translucent popovers and dialogs: GTK 4.24 and newer forward it to the compositor, while GTK 4.22 filters it in-app. The compositor controls background blur for other surfaces. Apps that do not request it can use Better Blur DX’s optional per-window rules. Reopen GTK apps after changing the setting.
 
 Clear the checkbox to remove DMT’s GTK color and opacity rules. Existing GTK stylesheets and Plasma’s own GTK integration are preserved. Turn the option off before uninstalling if you want to remove the user color rules.
 
