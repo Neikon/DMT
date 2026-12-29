@@ -560,7 +560,7 @@ static bool accentSelfTest(QCoreApplication &app)
         return false;
     {
         QFile log(stubLog);
-        if (!log.open(QIODevice::ReadOnly) || !QString::fromUtf8(log.readAll()).contains(QStringLiteral("--accent-color #0a141eff")))
+        if (!log.open(QIODevice::ReadOnly) || !QString::fromUtf8(log.readAll()).contains(QStringLiteral("--accent-color #ff0a141e")))
             return false;
     }
     // A recorded accent without the wallpaper key restores absence.
