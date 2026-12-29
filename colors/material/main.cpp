@@ -456,15 +456,12 @@ bool applyAccent(const QList<int> &rgb)
 
 // A selector can be interrupted after Plasma applies Material but before
 // it clears the pending record. Recognize the applied scheme under the lock.
-void finishMaterialEntry(KConfig &state, const QString &scheme)
+void finishMaterialEntry(KConfig &state)
 {
     state.reparseConfiguration();
     auto pending = state.group("AccentBeforePaletteTransition");
     if (!pending.readEntry("PendingPaletteTransition", false) || !pending.readEntry("ToMaterial", false))
         return;
-    const QString firstDynamicFrom = pending.readEntry("FirstDynamicFrom", QString{});
-    if (!firstDynamicFrom.isEmpty() && scheme != firstDynamicFrom + materialSuffix)
-        state.group("AccentBeforeMaterial").deleteGroup();
     pending.deleteGroup();
     if (!state.sync())
         qWarning("Cannot finish the pending Material entry snapshot");
@@ -479,7 +476,7 @@ bool recoverPendingAccent(KConfig &state)
     auto general = globals.group("General");
     const QString scheme = general.readEntry("ColorScheme", QString{});
     if (isMaterialScheme(scheme)) {
-        finishMaterialEntry(state, scheme);
+        finishMaterialEntry(state);
         return false;
     }
 
@@ -649,7 +646,7 @@ bool watchPalette(KConfig &state, QCoreApplication &app)
             return;
         }
 
-        finishMaterialEntry(state, current);
+        finishMaterialEntry(state);
         if (!refreshPalette) {
             updateLock.unlock();
             return;

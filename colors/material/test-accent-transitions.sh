@@ -510,26 +510,36 @@ expect "$(accent)" "$MANUAL" "Fixed keeps manual accent after external re-entry"
 expect "$(wallpaper_flag)" false "Fixed keeps manual flag after external re-entry"
 expect "$(recorded)" false "external re-entry has no baseline to restore"
 
-# Plasma can finish applying Material just before the selector is killed.
-# The watcher recognizes that ownership, then restores the accent on exit.
-seed_globals DMTDark "$ORIGINAL" false
-if DMT_STUB_KILL_PARENT=2 "$BIN" --select material; then
-    fail "interrupted applied Material entry reported success"
-fi
-expect "$(scheme)" DMTDarkMaterial "helper applied Material before interruption"
-expect "$(pending)" true "applied Material entry still has a pending snapshot"
-"$BIN" --watch &
-material_watcher=$!
-attempt=0
-while [ "$(pending)" = true ]; do
-    [ "$attempt" -lt 100 ] || fail "applied Material snapshot was not finalized"
-    sleep 0.05
-    attempt=$((attempt + 1))
+# Observing active Material confirms ownership even if the selector was
+# interrupted or Plasma activated the other Material flavor.
+for interruption in applied alternate; do
+    seed_globals DMTDark "$ORIGINAL" false
+    if [ "$interruption" = applied ]; then
+        kill_stage=2
+    else
+        kill_stage=1
+    fi
+    if DMT_STUB_KILL_PARENT="$kill_stage" "$BIN" --select material; then
+        fail "interrupted Material entry reported success"
+    fi
+    if [ "$interruption" = alternate ]; then
+        sed -i 's/^ColorScheme=.*/ColorScheme=DMTLightMaterial/' "$GLOBALS"
+    fi
+    expect "$(pending)" true "Material entry still has a pending snapshot"
+    "$BIN" --watch &
+    material_watcher=$!
+    attempt=0
+    while [ "$(pending)" = true ]; do
+        [ "$attempt" -lt 100 ] || fail "active Material snapshot was not finalized"
+        sleep 0.05
+        attempt=$((attempt + 1))
+    done
+    expect "$(recorded)" true "active Material keeps the original accent"
+    sed -i 's/^ColorScheme=.*/ColorScheme=BreezeDark/' "$GLOBALS"
+    wait "$material_watcher" || fail "Material watcher failed after external scheme switch"
+    expect "$(accent)" "$ORIGINAL" "watcher recovers original accent after active Material"
+    expect "$(recorded)" false "watcher retires the Material record after external exit"
 done
-sed -i 's/^ColorScheme=.*/ColorScheme=BreezeDark/' "$GLOBALS"
-wait "$material_watcher" || fail "Material watcher failed after external scheme switch"
-expect "$(accent)" "$ORIGINAL" "watcher recovers original accent after applied Material"
-expect "$(recorded)" false "watcher retires the Material record after external exit"
 
 # If an interrupted first Material attempt still owns the temporary accent
 # after an external scheme change, the original #75 recovery still applies.
