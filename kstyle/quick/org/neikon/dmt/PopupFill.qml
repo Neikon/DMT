@@ -70,6 +70,7 @@ QtObject {
                 }
 
                 MultiEffect {
+                    id: blurred
                     anchors.fill: parent
                     source: capture
                     blurEnabled: true
@@ -78,6 +79,29 @@ QtObject {
                     autoPaddingEnabled: false
                     maskEnabled: true
                     maskSource: roundedMask
+                }
+
+                // Frosted-glass finish closer to Better Blur DX: subtle
+                // chromatic dispersion plus animated grain over the blur.
+                ShaderEffectSource {
+                    id: blurCapture
+                    sourceItem: blurred
+                    live: true
+                    visible: false
+                }
+
+                ShaderEffect {
+                    anchors.fill: parent
+                    property variant source: blurCapture
+                    property real time: 0
+                    NumberAnimation on time {
+                        running: true
+                        from: 0
+                        to: 1
+                        duration: 1000
+                        loops: -1
+                    }
+                    fragmentShader: "PopupBackdrop.qsb"
                 }
 
                 Connections {
