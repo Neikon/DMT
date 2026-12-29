@@ -84,7 +84,7 @@ class PlasmaPanelOpacityTest : public QObject
         const QString hash = name.mid(prefix.size());
         QCOMPARE(hash.size(), 12);
         for (const QChar &c : hash)
-            QVERIFY(c.isDigit() || (c >= QLatin1Char('a') && c <= QLatin1Char('f')));
+            QVERIFY((c >= QLatin1Char('0') && c <= QLatin1Char('9')) || (c >= QLatin1Char('a') && c <= QLatin1Char('f')));
     }
 
     void appendMarkerToBase(const QString &relative, const QString &marker)
@@ -299,6 +299,11 @@ private Q_SLOTS:
         QVERIFY(!Darkly::plasmaBackgroundOpacities().has_value());
         writeMetadata(QStringLiteral("dmt-panel-v11-40-45-44-abc"), 40, 45, 44);
         setTheme(QStringLiteral("dmt-panel-v11-40-45-44-abc"));
+        QVERIFY(!Darkly::plasmaBackgroundOpacities().has_value());
+
+        const QString unicodeDigits = QStringLiteral("dmt-panel-v11-40-45-44-") + QString(12, QChar(0x0661));
+        writeMetadata(unicodeDigits, 40, 45, 44);
+        setTheme(unicodeDigits);
         QVERIFY(!Darkly::plasmaBackgroundOpacities().has_value());
 
         setTheme(QStringLiteral("some-user-theme"));

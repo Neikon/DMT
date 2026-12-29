@@ -80,7 +80,7 @@ bool isContentHash(const QString &text)
     if (text.size() != 12)
         return false;
     for (const QChar &c : text) {
-        if (!c.isDigit() && (c < QLatin1Char('a') || c > QLatin1Char('f')))
+        if ((c < QLatin1Char('0') || c > QLatin1Char('9')) && (c < QLatin1Char('a') || c > QLatin1Char('f')))
             return false;
     }
     return true;
@@ -212,7 +212,8 @@ std::optional<QString> baseFingerprint(const PlasmaBackgroundOpacities &opacitie
             return false;
         hash.addData(label.toLocal8Bit());
         hash.addData(QByteArrayLiteral("\0"));
-        hash.addData(file.readAll());
+        if (!hash.addData(&file))
+            return false;
         hash.addData(QByteArrayLiteral("\0"));
         return true;
     };
