@@ -1,3 +1,4 @@
+#include <QScopeGuard>
 #include <QTest>
 #include <QTemporaryDir>
 #include <QDir>
@@ -113,11 +114,11 @@ class PlasmaPanelOpacityTest : public QObject
 
     void createBaseTheme()
     {
-        QByteArray popup = "<svg><mask id=\"m\"/></svg>";
+        QByteArray popup = "<svg><mask id=\"m\"/>";
         for (int i = 0; i < 9; ++i)
             popup += "<rect class=\"ColorScheme-Background\" style=\"opacity:0.92;fill:currentColor\"/>";
         m_basePanel = "<svg><path class=\"ColorScheme-Background\" style=\"opacity:0.9;fill:currentColor\"/></svg>";
-        m_basePopup = popup;
+        m_basePopup = popup + "</svg>";
         m_baseButton = "<svg>";
         for (int i = 0; i < 9; ++i)
             m_baseButton += "<rect class=\"ColorScheme-ButtonBackground\" style=\"opacity:0.94;fill:currentColor\"/>";
@@ -508,6 +509,39 @@ private Q_SLOTS:
         QCOMPARE(readFile(variantDir() + QStringLiteral("/dialogs/background.svg")), generated);
         QVERIFY((Darkly::plasmaBackgroundOpacities()
                  == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{40, 45, 100}}));
+
+        // Preserve the replacement tokens but make the SVG malformed.
+        base = m_basePopup.toLocal8Bit();
+        base.chop(QByteArrayLiteral("</svg>").size());
+        QVERIFY(writeFile(basePath, base));
+        Darkly::refreshPlasmaPanelStyle();
+        QCOMPARE(currentTheme(), before);
+        QCOMPARE(readFile(variantDir() + QStringLiteral("/dialogs/background.svg")), generated);
+    }
+
+    void testRefreshRelinksWhenBaseMoves()
+    {
+        QVERIFY(Darkly::applyPlasmaBackgroundOpacities({40, 45}));
+        const QString before = currentTheme();
+        const QString alternateData = m_tempDir.filePath(QStringLiteral("alternate"));
+        const QString alternateTheme = alternateData + QStringLiteral("/plasma/desktoptheme/dmt");
+        const QString baseTheme = themeDir(QStringLiteral("dmt"));
+        QVERIFY(QDir().mkpath(QFileInfo(alternateTheme).absolutePath()));
+        QVERIFY(QDir().rename(baseTheme, alternateTheme));
+        const auto restoreBase = qScopeGuard([&] { QDir().rename(alternateTheme, baseTheme); });
+        const QByteArray dataDirs = qgetenv("XDG_DATA_DIRS");
+        const auto restoreDirs = qScopeGuard([&] { qputenv("XDG_DATA_DIRS", dataDirs); });
+        qputenv("XDG_DATA_DIRS", QFile::encodeName(alternateData));
+
+        const QString button = QStringLiteral("/widgets/button.svg");
+        const QByteArray updated = m_baseButton.toLocal8Bit() + "<!-- new linked asset -->";
+        QVERIFY(writeFile(alternateTheme + button, updated));
+        Darkly::refreshPlasmaPanelStyle();
+        QVERIFY(currentTheme() != before);
+        verifyHashedVariant(QStringLiteral("40-45-100"));
+        QCOMPARE(QFileInfo(variantDir() + button).symLinkTarget(), alternateTheme + button);
+        QCOMPARE(readFile(variantDir() + button), updated);
+        QVERIFY(!QFile::exists(themeDir(before)));
     }
 };
 

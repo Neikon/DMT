@@ -14,6 +14,7 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QXmlStreamReader>
 
 namespace Darkly
 {
@@ -161,6 +162,16 @@ bool writeFile(const QString &path, const QByteArray &contents)
     return file.open(QIODevice::WriteOnly) && file.write(contents) == contents.size() && file.commit();
 }
 
+bool writeSvg(const QString &path, const QByteArray &contents)
+{
+    QXmlStreamReader xml(contents);
+    if (!xml.readNextStartElement() || xml.name() != QLatin1String("svg"))
+        return false;
+    while (!xml.atEnd())
+        xml.readNext();
+    return !xml.hasError() && writeFile(path, contents);
+}
+
 int countOccurrences(const QByteArray &haystack, const QByteArray &needle)
 {
     int count = 0;
@@ -195,9 +206,8 @@ bool readAsset(const QDir &sourceWidgets, const QString &asset, QByteArray &cont
     return true;
 }
 
-// Fingerprint of the base inputs prepareTheme rewrites (plus the base
-// metadata it copies). Linked assets need no entry: they track the base
-// file. Unreadable inputs fail the apply instead of minting a bad target.
+// Include copied contents and the origins of the links in the variant ID.
+// A linked file follows edits at its existing path.
 std::optional<QString> baseFingerprint(const PlasmaBackgroundOpacities &opacities, const QString &panelPath,
                                        const QString &popupPath)
 {
@@ -206,12 +216,21 @@ std::optional<QString> baseFingerprint(const PlasmaBackgroundOpacities &opacitie
     if (!source.cdUp())
         return std::nullopt;
     QCryptographicHash hash(QCryptographicHash::Sha256);
-    const auto add = [&hash](const QString &label, const QString &path) {
+    const auto addName = [&hash](const QString &name) {
+        hash.addData(QFile::encodeName(name));
+        hash.addData(QByteArrayLiteral("\0"));
+    };
+    for (const auto &directory : {source, sourceWidgets, QFileInfo(popupPath).absoluteDir()}) {
+        addName(directory.absolutePath());
+        for (const auto &name : directory.entryList(QDir::AllEntries | QDir::NoDotAndDotDot, QDir::Name))
+            addName(name);
+        hash.addData(QByteArrayLiteral("\0"));
+    }
+    const auto add = [&hash, &addName](const QString &label, const QString &path) {
         QFile file(path);
         if (!file.open(QIODevice::ReadOnly))
             return false;
-        hash.addData(label.toLocal8Bit());
-        hash.addData(QByteArrayLiteral("\0"));
+        addName(label);
         if (!hash.addData(&file))
             return false;
         hash.addData(QByteArrayLiteral("\0"));
@@ -354,15 +373,15 @@ bool prepareTheme(const QString &name, const PlasmaBackgroundOpacities &opacitie
 
     if (!linkAssets(source, target, {metadataFile, QStringLiteral("widgets"), QStringLiteral("dialogs")})
         || !linkAssets(sourceWidgets, QDir(target.filePath(QStringLiteral("widgets"))), excludedWidgets)
-        || (customPanel && !writeFile(target.filePath(panelAsset), panelSvg))
-        || (customControls && (!writeFile(target.filePath(QStringLiteral("widgets/") + buttonAsset), buttonSvg)
-                               || !writeFile(target.filePath(QStringLiteral("widgets/") + lineeditAsset), lineeditSvg)
-                               || !writeFile(target.filePath(QStringLiteral("widgets/") + switchAsset), switchSvg)
-                               || !writeFile(target.filePath(QStringLiteral("widgets/") + sliderAsset), sliderSvg)))
-        || (customPopup && !writeFile(target.filePath(QStringLiteral("widgets/") + tooltipAsset), tooltipSvg))
+        || (customPanel && !writeSvg(target.filePath(panelAsset), panelSvg))
+        || (customControls && (!writeSvg(target.filePath(QStringLiteral("widgets/") + buttonAsset), buttonSvg)
+                               || !writeSvg(target.filePath(QStringLiteral("widgets/") + lineeditAsset), lineeditSvg)
+                               || !writeSvg(target.filePath(QStringLiteral("widgets/") + switchAsset), switchSvg)
+                               || !writeSvg(target.filePath(QStringLiteral("widgets/") + sliderAsset), sliderSvg)))
+        || (customPopup && !writeSvg(target.filePath(QStringLiteral("widgets/") + tooltipAsset), tooltipSvg))
         || !linkAssets(sourceDialogs, QDir(target.filePath(QStringLiteral("dialogs"))),
                        customPopup ? QStringList{QStringLiteral("background.svg")} : QStringList{})
-        || (customPopup && !writeFile(target.filePath(popupAsset), popupSvg))
+        || (customPopup && !writeSvg(target.filePath(popupAsset), popupSvg))
         || !writeFile(target.filePath(metadataFile), QJsonDocument(information).toJson())
         || !root.rename(staging.path(), root.filePath(name)))
         return false;
