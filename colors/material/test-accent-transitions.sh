@@ -382,11 +382,12 @@ seed_globals DMTDarkPastel "$ORIGINAL" false
 seed_record "$ORIGINAL" false
 seed_pending "$ORIGINAL" true
 sed -i "s/^AccentColor=.*/AccentColor=50,60,70/" "$GLOBALS"
-run_watch
+start_watch
 expect "$(accent)" 50,60,70 "watcher respects newer accent edit"
 expect "$(wallpaper_flag)" false "watcher respects newer flag edit"
 expect "$(pending)" false "watcher clears pending after newer edit"
 expect "$(recorded)" true "watcher keeps baseline after newer edit"
+stop_watcher
 
 # A stale snapshot for an already-applied Fixed transition is skipped.
 seed_globals DMTDark "$ORIGINAL" false
