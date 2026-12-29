@@ -336,6 +336,9 @@ bool changeMode(const QString &mode, KConfig &state)
     // records are reused as-is.
     auto saved = state.group("AccentBeforeMaterial");
     const bool wasDynamic = isDynamicScheme(current);
+    // Existing records without an ownership flag were created for Material.
+    const bool materialOwnedAccent = wasDynamic && saved.readEntry("Recorded", false)
+        && saved.readEntry("MaterialOwnsAccent", true);
     QMap<QByteArray, QString> previous;
     for (const auto &key : {"AccentColor", "accentColorFromWallpaper"}) {
         if (general.hasKey(key))
@@ -351,10 +354,13 @@ bool changeMode(const QString &mode, KConfig &state)
         for (auto entry = previous.cbegin(); entry != previous.cend(); ++entry)
             saved.writeEntry(entry.key().constData(), entry.value());
         saved.writeEntry("Recorded", true);
-        if (!state.sync()) {
-            qWarning("Cannot save the previous Plasma accent settings");
-            return false;
-        }
+        saved.writeEntry("MaterialOwnsAccent", material);
+    } else if (material && saved.readEntry("Recorded", false)) {
+        saved.writeEntry("MaterialOwnsAccent", true);
+    }
+    if (!state.sync()) {
+        qWarning("Cannot save the previous Plasma accent settings");
+        return false;
     }
 
     if (material) {
@@ -378,12 +384,19 @@ bool changeMode(const QString &mode, KConfig &state)
                 general.deleteEntry(key, KConfig::Notify);
         }
         globals.sync();
+        if (material && saved.readEntry("Recorded", false)) {
+            saved.writeEntry("MaterialOwnsAccent", materialOwnedAccent);
+            if (!state.sync())
+                qWarning("Cannot roll back the Plasma accent ownership record");
+        }
         return false;
     }
-    if (!material && !pastel) {
+    if (pastel && saved.readEntry("Recorded", false))
+        saved.writeEntry("MaterialOwnsAccent", false);
+    else if (!material && !pastel)
         saved.deleteGroup();
-        state.sync();
-    }
+    if (!state.sync())
+        qWarning("Cannot update the Plasma accent ownership record");
     return true;
 }
 
@@ -413,9 +426,7 @@ bool recoverPendingAccent(KConfig &state)
     auto saved = state.group("AccentBeforeMaterial");
     if (!saved.readEntry("Recorded", false))
         return true;
-    if (isPastelScheme(general.readEntry("ColorScheme", QString{})) && !hasTemporaryAccent(general))
-        return true; // Intentional Pastel keeps the common baseline until Fixed.
-    if (hasTemporaryAccent(general)) {
+    if (saved.readEntry("MaterialOwnsAccent", true) && hasTemporaryAccent(general)) {
         // Keep the temporary values until Plasma applies the accent, so a
         // failed command remains eligible for recovery at the next startup.
         if (!applyAccent(saved.readEntry("AccentColor", QList<int>{}))) {
@@ -444,10 +455,11 @@ bool recoverPendingAccent(KConfig &state)
     }
 
     if (isPastelScheme(general.readEntry("ColorScheme", QString{})))
-        return true;
-    saved.deleteGroup();
+        saved.writeEntry("MaterialOwnsAccent", false);
+    else
+        saved.deleteGroup();
     if (!state.sync())
-        qWarning("Cannot clear the previous Plasma accent record");
+        qWarning("Cannot update the Plasma accent ownership record");
     return true;
 }
 

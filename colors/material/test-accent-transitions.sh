@@ -244,6 +244,7 @@ expect "$(wallpaper_flag)" true "watcher keeps pastel flag"
 # An interrupted Pastel -> Material transition still belongs to Pastel.
 seed_globals DMTDarkPastel "$TEMPORARY" false
 seed_record "$ORIGINAL" false
+printf 'MaterialOwnsAccent=true\n' >> "$STATE"
 run_watch
 expect "$(scheme)" DMTDarkPastel "watcher keeps interrupted pastel scheme"
 expect "$(wallpaper_flag)" true "watcher restores pastel wallpaper flag"
@@ -252,6 +253,17 @@ expect "$(recorded)" true "watcher retains the baseline until Fixed"
 select_mode fixed
 expect "$(wallpaper_flag)" false "fixed restores original flag after interrupted transition"
 expect "$(recorded)" false "fixed retires recovered pastel baseline"
+
+# Leaving Pastel outside DMT must not confuse Plasma's default accent with a
+# temporary Material accent.
+seed_globals DMTDark "$ORIGINAL" false
+select_mode pastel
+sed -i "s/^ColorScheme=.*/ColorScheme=BreezeDark/; s/^AccentColor=.*/AccentColor=$TEMPORARY/; s/^accentColorFromWallpaper=.*/accentColorFromWallpaper=false/" "$GLOBALS"
+run_watch
+expect "$(scheme)" BreezeDark "watcher keeps external scheme"
+expect "$(accent)" "$TEMPORARY" "watcher keeps selected default accent"
+expect "$(wallpaper_flag)" false "watcher keeps selected default flag"
+expect "$(recorded)" false "watcher retires abandoned Pastel baseline"
 
 # Watcher startup still recovers a genuine interrupted Material transition.
 seed_globals DMTDark "$TEMPORARY" false
