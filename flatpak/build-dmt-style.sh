@@ -42,7 +42,8 @@ cmake --build "$2/build" --target darkly6 --parallel "$3"
 install -Dm755 "$2/build/bin/dmt6.so" \
     /usr/share/runtime/lib/plugins/DMT/styles/dmt6.so
 install -Dm644 -t /usr/share/runtime/lib/plugins/DMT/qml/org/neikon/dmt \
-    "$1/kstyle/quick/org/neikon/dmt/qmldir" "$1/kstyle/quick/org/neikon/dmt/"*.qml
+    "$1/kstyle/quick/org/neikon/dmt/qmldir" "$1/kstyle/quick/org/neikon/dmt/"*.qml \
+    "$1/kstyle/quick/org/neikon/dmt/"*.qsb
 kirigami="$(qtpaths --query QT_INSTALL_QML)/org/kde/kirigami"
 bash "$1/kstyle/quick/install-kirigami-style.sh" "$kirigami" \
     /usr/share/runtime/lib/plugins/DMT/qml/org/kde/kirigami "$1/kstyle/quick/kirigami"
@@ -55,7 +56,7 @@ SDK
 
 test -f "$build_dir/files/styles/dmt6.so"
 test -L "$build_dir/files/kf6/kirigami/platform/org.neikon.dmt.so"
-for file in "$source_dir/kstyle/quick/org/neikon/dmt/"{qmldir,*.qml}; do
+for file in "$source_dir/kstyle/quick/org/neikon/dmt/"{qmldir,*.qml,*.qsb}; do
     cmp "$file" "$build_dir/files/qml/org/neikon/dmt/${file##*/}"
 done
 
