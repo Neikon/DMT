@@ -44,11 +44,13 @@ export PATH="$ROOT/bin:$PATH"
 cat > "$ROOT/bin/plasma-apply-colorscheme" <<'STUB'
 #!/bin/sh
 printf '%s\n' "$*" >> "$DMT_STUB_LOG"
-if [ "${DMT_STUB_KILL_PARENT:-0}" = 1 ] && [ "${1:-}" = DMTDark ]; then
-    case "$(tr '\000' ' ' < "/proc/$PPID/cmdline" 2>/dev/null)" in
-        *dmt-material-colors*--select*fixed*) kill -9 "$PPID" ;;
+if [ "${DMT_STUB_KILL_PARENT:-0}" = 1 ]; then
+    case "${1:-}:$(tr '\000' ' ' < "/proc/$PPID/cmdline")" in
+        DMTDark:*dmt-material-colors*--select*fixed*|DMTDarkMaterial:*dmt-material-colors*--select*material*)
+            kill -9 "$PPID" ;;
+        *) exit 1 ;;
     esac
-    exit 0
+    exit 1
 fi
 if [ "${DMT_STUB_FAIL:-0}" = 1 ]; then
     exit 1
@@ -364,5 +366,25 @@ expect "$(accent)" "$ORIGINAL" "watcher keeps applied Fixed accent"
 expect "$(wallpaper_flag)" false "watcher keeps applied Fixed flag"
 expect "$(pending)" false "watcher clears stale pending snapshot"
 expect "$(recorded)" false "watcher retires baseline for applied Fixed"
+
+# An interrupted exit toward Material restores the observed Pastel values,
+# leaving the original pre-Pastel accent available for Fixed.
+for flag in true false; do
+    seed_globals DMTDark "$ORIGINAL" false
+    select_mode pastel
+    sed -i "s/^AccentColor=.*/AccentColor=50,60,70/; s/^accentColorFromWallpaper=.*/accentColorFromWallpaper=$flag/" "$GLOBALS"
+    if DMT_STUB_KILL_PARENT=1 "$BIN" --select material; then
+        fail "interrupted Material exit reported success"
+    fi
+    expect "$(scheme)" DMTDarkPastel "killed material exit keeps Pastel"
+    expect "$(pending)" true "killed material exit keeps snapshot"
+    run_watch
+    expect "$(accent)" 50,60,70 "watcher restores observed Pastel accent"
+    expect "$(wallpaper_flag)" "$flag" "watcher restores observed Pastel mode"
+    expect "$(pending)" false "watcher retires Material exit snapshot"
+    select_mode fixed
+    expect "$(accent)" "$ORIGINAL" "Fixed restores the original baseline after recovery"
+    expect "$(wallpaper_flag)" false "Fixed restores the original mode after recovery"
+done
 
 echo "accent-transitions: all scenarios passed"

@@ -382,26 +382,20 @@ bool changeMode(const QString &mode, KConfig &state)
     } else if (material && saved.readEntry("Recorded", false)) {
         saved.writeEntry("MaterialOwnsAccent", true);
     }
-    if (!state.sync()) {
-        qWarning("Cannot save the previous Plasma accent settings");
-        return false;
-    }
-
-    // Managed Pastel -> Fixed restores the baseline before applying the
-    // scheme, so a kill during applyScheme would otherwise leave Pastel
-    // with Fixed values. Snapshot the pre-exit values first; recovery
-    // restores them only if the baseline was actually written.
-    const bool managedPastelExit = !material && !pastel && isPastelScheme(current)
-        && saved.readEntry("Recorded", false) && !saved.readEntry("LegacyPastelFallback", false);
+    // Snapshot the actual Pastel values before a helper can be interrupted.
+    // The pre-dynamic baseline remains reserved for a completed Fixed exit.
+    const bool managedPastelExit = isPastelScheme(current)
+        && (material || (!pastel && saved.readEntry("Recorded", false) && !staleLegacyFallback));
     if (managedPastelExit) {
         pending.deleteGroup();
         for (auto entry = previous.cbegin(); entry != previous.cend(); ++entry)
             pending.writeEntry(entry.key().constData(), entry.value());
         pending.writeEntry("PendingPastelExit", true);
-        if (!state.sync()) {
-            qWarning("Cannot save the pending Pastel exit snapshot");
-            return false;
-        }
+        pending.writeEntry("ToMaterial", material);
+    }
+    if (!state.sync()) {
+        qWarning("Cannot save the previous Plasma accent settings");
+        return false;
     }
 
     if (material) {
@@ -440,8 +434,7 @@ bool changeMode(const QString &mode, KConfig &state)
         }
         return false;
     }
-    if (managedPastelExit)
-        pending.deleteGroup();
+    pending.deleteGroup();
     if (pastel && saved.readEntry("Recorded", false) && !saved.readEntry("LegacyPastelFallback", false))
         saved.writeEntry("MaterialOwnsAccent", false);
     else if (!material)
@@ -473,10 +466,10 @@ bool recoverPendingAccent(KConfig &state)
     if (pending.readEntry("PendingPastelExit", false)) {
         const QString schemeNow = general.readEntry("ColorScheme", QString{});
         if (isPastelScheme(schemeNow) && saved.readEntry("Recorded", false)) {
-            // Only undo the interrupted exit when its baseline write is
-            // still visible; newer edits (or already-restored Pastel
-            // values) are left alone. The baseline itself is kept.
-            if (sameAccentKeys(general, saved)) {
+            // Only undo our interrupted write. Keep any later user edit.
+            const bool toMaterial = pending.readEntry("ToMaterial", false);
+            const bool wroteAccent = toMaterial ? hasTemporaryAccent(general) : sameAccentKeys(general, saved);
+            if (wroteAccent) {
                 restoreAccent(general, pending);
                 if (!globals.sync()) {
                     qWarning("Cannot restore the pending Pastel exit snapshot");
@@ -484,7 +477,10 @@ bool recoverPendingAccent(KConfig &state)
                 }
             }
             pending.deleteGroup();
-            saved.writeEntry("MaterialOwnsAccent", false);
+            if (saved.readEntry("LegacyPastelFallback", false))
+                saved.deleteGroup();
+            else
+                saved.writeEntry("MaterialOwnsAccent", false);
             if (!state.sync())
                 qWarning("Cannot clear the pending Pastel exit snapshot");
             return true;
@@ -836,6 +832,11 @@ int main(int argc, char **argv)
             return 1;
         }
         state.reparseConfiguration();
+        if (isPastelScheme(activeScheme()) && state.group("AccentBeforePastelExit").readEntry("PendingPastelExit", false)) {
+            recoverPendingAccent(state);
+            if (state.group("AccentBeforePastelExit").readEntry("PendingPastelExit", false))
+                return 1;
+        }
         if (!changeMode(args.last(), state))
             return 1;
         if (args.last() == QLatin1String("material")) {
