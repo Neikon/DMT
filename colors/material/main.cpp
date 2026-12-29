@@ -510,6 +510,8 @@ static bool accentSelfTest(QCoreApplication &app)
     const QString stubLog = root.filePath(QStringLiteral("plasma-apply-colorscheme.log"));
     if (!QDir().mkpath(configDir) || !QDir().mkpath(runtimeDir) || !QDir().mkpath(stubDir))
         return fail(__LINE__);
+    if (!QFile::setPermissions(runtimeDir, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner))
+        return fail(__LINE__);
     qputenv("XDG_CONFIG_HOME", QFile::encodeName(configDir));
     qputenv("XDG_RUNTIME_DIR", QFile::encodeName(runtimeDir));
     qputenv("DMT_STUB_LOG", QFile::encodeName(stubLog));
