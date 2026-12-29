@@ -384,8 +384,7 @@ bool recoverPendingAccent(KConfig &state)
     KConfig globals(globalsFile, KConfig::NoGlobals);
     globals.reparseConfiguration();
     auto general = globals.group("General");
-    const QString scheme = general.readEntry("ColorScheme", QString{});
-    if (isMaterialScheme(scheme))
+    if (isMaterialScheme(general.readEntry("ColorScheme", QString{})))
         return false;
 
     state.reparseConfiguration();
@@ -400,8 +399,7 @@ bool recoverPendingAccent(KConfig &state)
             return true;
         }
         globals.reparseConfiguration();
-        const QString currentScheme = general.readEntry("ColorScheme", QString{});
-        if (isMaterialScheme(currentScheme))
+        if (isMaterialScheme(general.readEntry("ColorScheme", QString{})))
             return false;
         if (hasTemporaryAccent(general)) {
             restoreAccent(general, saved);
@@ -409,10 +407,12 @@ bool recoverPendingAccent(KConfig &state)
                 qWarning("Cannot restore the previous Plasma accent settings");
                 return true;
             }
-        } else if (currentScheme == scheme && !general.readEntry("accentColorFromWallpaper", false)) {
-            // The helper may have painted the old accent after a manual selection.
+        } else {
+            // The helper may have painted the old accent after a new selection.
             const auto currentAccent = general.readEntry("AccentColor", QList<int>{});
-            if (currentAccent.size() >= 3 && !applyAccent(currentAccent))
+            const bool wallpaper = general.readEntry("accentColorFromWallpaper", false);
+            const bool hasColor = currentAccent.size() >= 3 && currentAccent.value(3, 255) != 0;
+            if ((!wallpaper || hasColor) && !applyAccent(currentAccent))
                 qWarning("Cannot reapply the newly selected Plasma accent");
         }
     }
@@ -533,7 +533,7 @@ static bool accentSelfTest(QCoreApplication &app)
             return fail(__LINE__);
         stub.write("#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$DMT_STUB_LOG\"\n"
                    "if [ \"${DMT_STUB_CHANGES_ACCENT:-0}\" = 1 ] && [ \"$2\" = '#ff0a141e' ]; then\n"
-                   "    printf '%s\\n' '[General]' 'ColorScheme=DMTDark' 'AccentColor=50,60,70' 'accentColorFromWallpaper=false' > \"$XDG_CONFIG_HOME/kdeglobals\"\n"
+                   "    printf '%s\\n' '[General]' 'ColorScheme=BreezeDark' 'AccentColor=50,60,70' 'accentColorFromWallpaper=false' > \"$XDG_CONFIG_HOME/kdeglobals\"\n"
                    "fi\n"
                    "test \"${DMT_STUB_FAIL:-0}\" = 0\n");
         stub.close();
