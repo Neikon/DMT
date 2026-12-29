@@ -409,13 +409,16 @@ done
 
 # An externally selected Pastel after a failed first DMT entry has no DMT
 # baseline. Choosing Fixed later must leave the external accent alone.
-seed_globals DMTDark "$ORIGINAL" false
-if DMT_STUB_FAIL=1 "$BIN" --select pastel; then
-    fail "failed first Pastel entry reported success"
-fi
-sed -i 's/^ColorScheme=.*/ColorScheme=DMTDarkPastel/; s/^AccentColor=.*/AccentColor=50,60,70/' "$GLOBALS"
-select_mode fixed
-expect "$(accent)" 50,60,70 "Fixed keeps external accent after failed first entry"
+for mode in pastel material; do
+    seed_globals DMTDark "$ORIGINAL" false
+    if DMT_STUB_FAIL=1 "$BIN" --select "$mode"; then
+        fail "failed first $mode entry reported success"
+    fi
+    expect "$(recorded)" false "failed first $mode entry leaves no baseline"
+    sed -i 's/^ColorScheme=.*/ColorScheme=DMTDarkPastel/; s/^AccentColor=.*/AccentColor=50,60,70/' "$GLOBALS"
+    select_mode fixed
+    expect "$(accent)" 50,60,70 "Fixed keeps external accent after failed first $mode entry"
+done
 
 # An unrelated scheme chosen after an interruption abandons the provisional
 # baseline, so a later external Pastel selection cannot inherit that record.

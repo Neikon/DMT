@@ -429,7 +429,7 @@ bool changeMode(const QString &mode, KConfig &state)
                 qWarning("Cannot clear the pending Pastel transition snapshot");
         }
         if (rolledBack && material && saved.readEntry("Recorded", false)) {
-            if (legacyPastelToMaterial)
+            if (enteringDynamic || legacyPastelToMaterial)
                 saved.deleteGroup();
             else
                 saved.writeEntry("MaterialOwnsAccent", materialOwnedAccent);
