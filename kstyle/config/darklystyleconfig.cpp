@@ -121,6 +121,9 @@ StyleConfig::StyleConfig(QWidget *parent)
     connect(_popupOpacity, &QSlider::valueChanged, _popupOpacityPercent, &QSpinBox::setValue);
     connect(_popupOpacityPercent, QOverload<int>::of(&QSpinBox::valueChanged), _popupOpacity, &QSlider::setValue);
     connect(_popupOpacity, &QSlider::valueChanged, this, &StyleConfig::updateChanged);
+    connect(_controlsOpacity, &QSlider::valueChanged, _controlsOpacityPercent, &QSpinBox::setValue);
+    connect(_controlsOpacityPercent, QOverload<int>::of(&QSpinBox::valueChanged), _controlsOpacity, &QSlider::setValue);
+    connect(_controlsOpacity, &QSlider::valueChanged, this, &StyleConfig::updateChanged);
 
     for (const auto &[slider, percent] : {std::pair{_qtWindowOpacity, _qtWindowOpacityPercent},
                                           std::pair{_qtItemViewOpacity, _qtItemViewOpacityPercent},
@@ -274,7 +277,7 @@ void StyleConfig::save()
         QDBusConnection::sessionBus().send(message);
     }
     savePaletteMode();
-    const PlasmaBackgroundOpacities plasmaOpacities{_panelOpacity->value(), _popupOpacity->value()};
+    const PlasmaBackgroundOpacities plasmaOpacities{_panelOpacity->value(), _popupOpacity->value(), _controlsOpacity->value()};
     if (_panelOpacity->isEnabled() && plasmaOpacities != m_savedPlasmaOpacities) {
         if (applyPlasmaBackgroundOpacities(plasmaOpacities)) {
             m_savedPlasmaOpacities = plasmaOpacities;
@@ -283,7 +286,9 @@ void StyleConfig::save()
             _panelOpacityPercent->setValue(m_savedPlasmaOpacities.panel);
             _popupOpacity->setValue(m_savedPlasmaOpacities.popup);
             _popupOpacityPercent->setValue(m_savedPlasmaOpacities.popup);
-            QMessageBox::warning(this, i18n("DMT Settings"), i18n("Could not apply the Plasma panel and popup opacity."));
+            _controlsOpacity->setValue(m_savedPlasmaOpacities.controls);
+            _controlsOpacityPercent->setValue(m_savedPlasmaOpacities.controls);
+            QMessageBox::warning(this, i18n("DMT Settings"), i18n("Could not apply the Plasma panel, popup and control opacity."));
         }
     }
 
@@ -409,6 +414,7 @@ void StyleConfig::defaults()
     if (_panelOpacity->isEnabled()) {
         _panelOpacity->setValue(defaultPanelOpacity);
         _popupOpacity->setValue(defaultPopupOpacity);
+        _controlsOpacity->setValue(defaultControlsOpacity);
     }
 }
 
@@ -571,7 +577,8 @@ void StyleConfig::updateChanged()
                  || _paletteMode->currentIndex() != m_savedPaletteMode
                  || _gtkPaletteEnabled->isChecked() != m_savedGtkPaletteEnabled
                  || gtkOpacityControls() != savedGtkOpacity()
-                 || PlasmaBackgroundOpacities{_panelOpacity->value(), _popupOpacity->value()} != m_savedPlasmaOpacities);
+                 || PlasmaBackgroundOpacities{_panelOpacity->value(), _popupOpacity->value(), _controlsOpacity->value()}
+                        != m_savedPlasmaOpacities);
 }
 
 //__________________________________________________________________
@@ -590,6 +597,8 @@ void StyleConfig::load()
     _panelOpacityPercent->setValue(m_savedPlasmaOpacities.panel);
     _popupOpacity->setValue(m_savedPlasmaOpacities.popup);
     _popupOpacityPercent->setValue(m_savedPlasmaOpacities.popup);
+    _controlsOpacity->setValue(m_savedPlasmaOpacities.controls);
+    _controlsOpacityPercent->setValue(m_savedPlasmaOpacities.controls);
     _panelOpacitySettings->setEnabled(opacities.has_value());
 
     const KConfig globals(QStringLiteral("kdeglobals"), KConfig::NoGlobals);
