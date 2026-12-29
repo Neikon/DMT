@@ -363,6 +363,23 @@ void GtkCardOpacityTest::testPrepareFailureBlocksOtherVersion()
     writeGtkCss(3, QStringLiteral("@import 'colors.css';\n/* DMT palette: begin */\nstale\n"));
     QVERIFY(!Darkly::applyGtkPalette(true, {48, 45, 45, 45}));
     QVERIFY(readGtkCss(4).contains(QStringLiteral("dmt_card_bg alpha(@theme_button_background_normal_breeze, 0)")));
+
+    removeGtkDir(3);
+    const QString gtk3 = m_configDir.path() + QStringLiteral("/gtk-3.0");
+    QFile obstruction(gtk3);
+    QVERIFY(obstruction.open(QIODevice::WriteOnly));
+    obstruction.close();
+    QVERIFY(!Darkly::applyGtkPalette(true, {48, 45, 45, 45}));
+    QVERIFY(readGtkCss(4).contains(QStringLiteral("dmt_card_bg alpha(@theme_button_background_normal_breeze, 0)")));
+
+    QVERIFY(obstruction.remove());
+    seedGtkCssVersion(3, QStringLiteral("@import 'colors.css';\n"));
+    const QString exportPath = gtk3 + QStringLiteral("/colors.css");
+    QVERIFY(QFile::remove(exportPath));
+    QVERIFY(QDir().mkdir(exportPath));
+    QVERIFY(!Darkly::applyGtkPalette(true, {48, 45, 45, 45}));
+    QVERIFY(readGtkCss(4).contains(QStringLiteral("dmt_card_bg alpha(@theme_button_background_normal_breeze, 0)")));
+    QVERIFY(QDir().rmdir(exportPath));
 }
 
 void GtkCardOpacityTest::testDisableCleansNonIntegratedManagedBlock()

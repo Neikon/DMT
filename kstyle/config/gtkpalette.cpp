@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <array>
+#include <filesystem>
 
 namespace Darkly
 {
@@ -136,13 +137,21 @@ enum class PrepareResult {
     Failed,   // Real read/prepare failure: abort the whole update.
 };
 
+bool pathIsMissing(const QString &path)
+{
+    std::error_code error;
+    const auto status = std::filesystem::symlink_status(QFile::encodeName(path).constData(), error);
+    return status.type() == std::filesystem::file_type::not_found
+        && (!error || error == std::errc::no_such_file_or_directory);
+}
+
 PrepareResult prepareStylesheet(int version, bool enabled, const GtkSurfaceOpacity &opacity, Stylesheet &style)
 {
     const QString directory = gtkConfigDir(version);
     style.path = directory + QStringLiteral("gtk.css");
     QFile file(style.path);
     if (!file.open(QIODevice::ReadOnly))
-        return file.exists() ? PrepareResult::Failed : PrepareResult::Skipped;
+        return pathIsMissing(style.path) ? PrepareResult::Skipped : PrepareResult::Failed;
 
     style.original = file.readAll();
     if (file.error() != QFileDevice::NoError)
@@ -159,10 +168,11 @@ PrepareResult prepareStylesheet(int version, bool enabled, const GtkSurfaceOpaci
 
     if (enabled) {
         // KDE owns colors.css and updates its named colors whenever the Plasma palette changes.
-        // A version without that export is simply not integrated; disabling
-        // above still cleans a managed block it previously owned.
-        if (!QFileInfo(directory + QStringLiteral("colors.css")).isReadable() || !style.updated.contains("colors.css"))
+        if (!style.updated.contains("colors.css"))
             return PrepareResult::Skipped;
+        const QFileInfo exportFile(directory + QStringLiteral("colors.css"));
+        if (!exportFile.isFile() || !exportFile.isReadable())
+            return pathIsMissing(exportFile.filePath()) ? PrepareResult::Skipped : PrepareResult::Failed;
 
         QFile common(QStringLiteral(":/dmt/gtk/common.css"));
         if (!common.open(QIODevice::ReadOnly))
