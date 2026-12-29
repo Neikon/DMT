@@ -59,6 +59,16 @@ bool isMaterialScheme(const QString &scheme)
     return !baseScheme(scheme).isEmpty() && scheme.endsWith(materialSuffix);
 }
 
+bool isPastelScheme(const QString &scheme)
+{
+    return !baseScheme(scheme).isEmpty() && scheme.endsWith(pastelSuffix);
+}
+
+bool isDynamicScheme(const QString &scheme)
+{
+    return isMaterialScheme(scheme) || isPastelScheme(scheme);
+}
+
 QVariantMap wallpaper()
 {
     auto message = QDBusMessage::createMethodCall(QStringLiteral("org.kde.plasmashell"),
@@ -321,15 +331,22 @@ bool changeMode(const QString &mode, KConfig &state)
 
     KConfig globals(globalsFile, KConfig::NoGlobals);
     auto general = globals.group("General");
+    // The group name predates Pastel; it now holds the common pre-dynamic
+    // baseline for both Pastel and Material 3, so existing Material
+    // records are reused as-is.
     auto saved = state.group("AccentBeforeMaterial");
-    const bool wasMaterial = current.endsWith(materialSuffix);
+    const bool wasDynamic = isDynamicScheme(current);
     QMap<QByteArray, QString> previous;
     for (const auto &key : {"AccentColor", "accentColorFromWallpaper"}) {
         if (general.hasKey(key))
             previous.insert(key, general.readEntry(key, QString{}));
     }
 
-    if (material) {
+    if ((material || pastel) && !wasDynamic) {
+        // First entry into a dynamic mode: record the Fixed values,
+        // including which keys were absent. Moving between dynamic modes
+        // retains the baseline (and invents none for old profiles that
+        // have no record).
         saved.deleteGroup();
         for (auto entry = previous.cbegin(); entry != previous.cend(); ++entry)
             saved.writeEntry(entry.key().constData(), entry.value());
@@ -338,13 +355,18 @@ bool changeMode(const QString &mode, KConfig &state)
             qWarning("Cannot save the previous Plasma accent settings");
             return false;
         }
+    }
+
+    if (material) {
         general.writeEntry("AccentColor", QList<int>{0, 0, 0, 0}, KConfig::Notify);
         general.writeEntry("accentColorFromWallpaper", false, KConfig::Notify);
-    } else {
-        if (wasMaterial && saved.readEntry("Recorded", false))
+    } else if (pastel) {
+        if (isMaterialScheme(current) && saved.readEntry("Recorded", false))
             restoreAccent(general, saved);
-        if (pastel)
-            general.writeEntry("accentColorFromWallpaper", true, KConfig::Notify);
+        general.writeEntry("accentColorFromWallpaper", true, KConfig::Notify);
+    } else if (saved.readEntry("Recorded", false)) {
+        // Returning to Fixed from either dynamic mode.
+        restoreAccent(general, saved);
     }
 
     if (!globals.sync() || !applyScheme({target})) {
@@ -358,7 +380,7 @@ bool changeMode(const QString &mode, KConfig &state)
         globals.sync();
         return false;
     }
-    if (!material) {
+    if (!material && !pastel) {
         saved.deleteGroup();
         state.sync();
     }
@@ -391,6 +413,8 @@ bool recoverPendingAccent(KConfig &state)
     auto saved = state.group("AccentBeforeMaterial");
     if (!saved.readEntry("Recorded", false))
         return true;
+    if (isPastelScheme(general.readEntry("ColorScheme", QString{})) && !hasTemporaryAccent(general))
+        return true; // Intentional Pastel keeps the common baseline until Fixed.
     if (hasTemporaryAccent(general)) {
         // Keep the temporary values until Plasma applies the accent, so a
         // failed command remains eligible for recovery at the next startup.
