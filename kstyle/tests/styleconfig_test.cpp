@@ -35,6 +35,8 @@ private Q_SLOTS:
     void testLineEditFocusAnimation();
     void testButtonCornerRadius();
     void testQtWindowOpacity();
+    void testMenuOpacityTranslucentGate();
+    void testPopupBackdropBlurDefault();
 };
 
 void StyleConfigTest::initTestCase()
@@ -227,6 +229,40 @@ void StyleConfigTest::testQtWindowOpacity()
     Darkly::StyleConfigData::self()->load();
     QCOMPARE(Darkly::StyleConfigData::qtWindowOpacity(), 55);
     QCOMPARE(Darkly::StyleConfigData::qtItemViewOpacity(), 55);
+}
+
+void StyleConfigTest::testMenuOpacityTranslucentGate()
+{
+    // The combo frame, dialog fallback and combo blur all key off this gate:
+    // translucent only below 100, independent of QtWindowOpacity.
+    Darkly::StyleConfigData::setMenuOpacity(100);
+    QVERIFY(!Darkly::menuOpacityTranslucent());
+
+    Darkly::StyleConfigData::setMenuOpacity(43);
+    QVERIFY(Darkly::menuOpacityTranslucent());
+    Darkly::StyleConfigData::setQtWindowOpacity(100);
+    QVERIFY(Darkly::menuOpacityTranslucent());
+    Darkly::StyleConfigData::setQtWindowOpacity(55);
+    QVERIFY(Darkly::menuOpacityTranslucent());
+
+    Darkly::StyleConfigData::setMenuOpacity(99);
+    QVERIFY(Darkly::menuOpacityTranslucent());
+    Darkly::StyleConfigData::setMenuOpacity(100);
+    QVERIFY(!Darkly::menuOpacityTranslucent());
+}
+
+void StyleConfigTest::testPopupBackdropBlurDefault()
+{
+    // Shared [Style] key: off by default, round-trips through save/load.
+    QVERIFY(!Darkly::StyleConfigData::popupBackdropBlur());
+    Darkly::StyleConfigData::setPopupBackdropBlur(true);
+    QVERIFY(Darkly::StyleConfigData::popupBackdropBlur());
+    Darkly::StyleConfigData::self()->save();
+    Darkly::StyleConfigData::self()->setDefaults();
+    QVERIFY(!Darkly::StyleConfigData::popupBackdropBlur());
+    Darkly::StyleConfigData::self()->load();
+    QVERIFY(Darkly::StyleConfigData::popupBackdropBlur());
+    Darkly::StyleConfigData::setPopupBackdropBlur(false);
 }
 
 QTEST_MAIN(StyleConfigTest)

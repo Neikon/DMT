@@ -12,6 +12,7 @@ struct GtkSurfaceOpacity {
     int input = 100;
     int tab = 100;
     int selection = 100;
+    bool popupBackdropBlur = false;
 
     bool operator==(const GtkSurfaceOpacity &) const = default;
 };

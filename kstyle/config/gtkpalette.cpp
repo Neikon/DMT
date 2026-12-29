@@ -97,6 +97,22 @@ QByteArray surfaceColors(const GtkSurfaceOpacity &opacity)
         + "@define-color dmt_card_bg alpha(@theme_button_background_normal_breeze, " + card + ");\n";
 }
 
+QByteArray popupBackdropCss(const GtkSurfaceOpacity &opacity)
+{
+    // Opt-in only, and only on translucent surfaces: popovers key off
+    // GtkPopupOpacity, dialogs off GtkWindowOpacity. GTK 4.22 filters
+    // in-window; >= 4.24 forwards it as a compositor background effect.
+    if (!opacity.popupBackdropBlur)
+        return {};
+    QByteArray css;
+    if (opacity.popup < 100)
+        css += "popover > contents {\n  backdrop-filter: blur(12px);\n}\n";
+    if (opacity.window < 100)
+        css += "window.csd.dialog.message {\n  backdrop-filter: blur(12px);\n}\n"
+               "dialog sheet.background {\n  backdrop-filter: blur(12px);\n}\n";
+    return css;
+}
+
 QByteArray controlColors(QByteArray style, const GtkSurfaceOpacity &opacity)
 {
     style.replace("@DMT_BUTTON_ALPHA@", alpha(opacity.button));
@@ -152,6 +168,9 @@ bool prepareStylesheet(int version, bool enabled, const GtkSurfaceOpacity &opaci
             gtk4Style.replace("@DMT_WINDOW_CORNER_RADIUS@", windowCornerRadius());
             gtk4Style.replace("@DMT_BUTTON_CORNER_RADIUS@", buttonCornerRadius());
             style.updated += '\n' + gtk4Style;
+            const auto backdrop = popupBackdropCss(opacity);
+            if (!backdrop.isEmpty())
+                style.updated += '\n' + backdrop;
         }
         style.updated += endMarker;
     }
@@ -205,7 +224,8 @@ void refreshGtkPalette()
     updateGtkPalette(true,
                      {style.readEntry("GtkWindowOpacity", 100), style.readEntry("GtkHeaderOpacity", 100), style.readEntry("GtkPopupOpacity", 100),
                       style.readEntry("GtkCardOpacity", 100), style.readEntry("GtkButtonOpacity", 100),
-                      style.readEntry("GtkInputOpacity", 100), style.readEntry("GtkTabOpacity", 100), style.readEntry("GtkSelectionOpacity", 100)},
+                      style.readEntry("GtkInputOpacity", 100), style.readEntry("GtkTabOpacity", 100), style.readEntry("GtkSelectionOpacity", 100),
+                      style.readEntry("PopupBackdropBlur", false)},
                      true);
 }
 }

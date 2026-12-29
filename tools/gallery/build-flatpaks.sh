@@ -32,7 +32,7 @@ finish_app() {
 for variant in Gtk4 Adwaita; do
     id="$id_prefix.$variant"
     app="$work/$variant"
-    flatpak build-init "$app" "$id" org.gnome.Platform org.gnome.Platform 50
+    flatpak build-init "$app" "$id" org.gnome.Platform org.gnome.Platform 51
     install -Dm755 "$gallery/gtk.py" "$app/files/bin/dmt-gallery-gtk"
     if [[ "$variant" == Adwaita ]]; then
         finish_app "$app" "$id" "GTK 4 + libadwaita" dmt-gallery-gtk --adwaita

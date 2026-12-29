@@ -55,7 +55,8 @@ Darkly::GtkSurfaceOpacity savedGtkOpacity()
 {
     return {Darkly::StyleConfigData::gtkWindowOpacity(), Darkly::StyleConfigData::gtkHeaderOpacity(), Darkly::StyleConfigData::gtkPopupOpacity(),
             Darkly::StyleConfigData::gtkCardOpacity(), Darkly::StyleConfigData::gtkButtonOpacity(), Darkly::StyleConfigData::gtkInputOpacity(),
-            Darkly::StyleConfigData::gtkTabOpacity(), Darkly::StyleConfigData::gtkSelectionOpacity()};
+            Darkly::StyleConfigData::gtkTabOpacity(), Darkly::StyleConfigData::gtkSelectionOpacity(),
+            Darkly::StyleConfigData::popupBackdropBlur()};
 }
 
 QString dmtBaseScheme(const QString &scheme)
@@ -96,6 +97,7 @@ StyleConfig::StyleConfig(QWidget *parent)
     connect(_paletteMode, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &StyleConfig::updateChanged);
     connect(_gtkPaletteEnabled, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_gtkPaletteEnabled, &QAbstractButton::toggled, _gtkOpacitySettings, &QWidget::setEnabled);
+    connect(_popupBackdropBlur, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     for (const auto &[slider, percent] : {std::pair{_gtkWindowOpacity, _gtkWindowOpacityPercent},
                                           std::pair{_gtkHeaderOpacity, _gtkHeaderOpacityPercent},
                                           std::pair{_gtkPopupOpacity, _gtkPopupOpacityPercent},
@@ -305,7 +307,8 @@ void StyleConfig::save()
 GtkSurfaceOpacity StyleConfig::gtkOpacityControls() const
 {
     return {_gtkWindowOpacity->value(), _gtkHeaderOpacity->value(), _gtkPopupOpacity->value(), _gtkCardOpacity->value(),
-            _gtkButtonOpacity->value(), _gtkInputOpacity->value(), _gtkTabOpacity->value(), _gtkSelectionOpacity->value()};
+            _gtkButtonOpacity->value(), _gtkInputOpacity->value(), _gtkTabOpacity->value(), _gtkSelectionOpacity->value(),
+            _popupBackdropBlur->isChecked()};
 }
 
 void StyleConfig::setGtkOpacityControls(const GtkSurfaceOpacity &opacity)
@@ -326,6 +329,7 @@ void StyleConfig::setGtkOpacityControls(const GtkSurfaceOpacity &opacity)
     _gtkTabOpacityPercent->setValue(opacity.tab);
     _gtkSelectionOpacity->setValue(opacity.selection);
     _gtkSelectionOpacityPercent->setValue(opacity.selection);
+    _popupBackdropBlur->setChecked(opacity.popupBackdropBlur);
 }
 
 void StyleConfig::saveGtkPalette()
@@ -333,7 +337,8 @@ void StyleConfig::saveGtkPalette()
     const bool enabled = _gtkPaletteEnabled->isChecked();
     const auto opacity = gtkOpacityControls();
     const auto previous = savedGtkOpacity();
-    if ((enabled != m_savedGtkPaletteEnabled || (enabled && opacity != previous)) && !applyGtkPalette(enabled, opacity)) {
+    if ((enabled != m_savedGtkPaletteEnabled || (enabled && opacity != previous))
+        && !applyGtkPalette(enabled, opacity)) {
         _gtkPaletteEnabled->setChecked(m_savedGtkPaletteEnabled);
         setGtkOpacityControls(previous);
         QMessageBox::warning(this, i18n("DMT Settings"),
@@ -342,6 +347,7 @@ void StyleConfig::saveGtkPalette()
     }
 
     m_savedGtkPaletteEnabled = enabled;
+    StyleConfigData::setPopupBackdropBlur(opacity.popupBackdropBlur);
     StyleConfigData::setGtkWindowOpacity(opacity.window);
     StyleConfigData::setGtkHeaderOpacity(opacity.header);
     StyleConfigData::setGtkPopupOpacity(opacity.popup);
