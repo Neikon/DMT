@@ -16,6 +16,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QFileSystemWatcher>
 #include <QImageReader>
 #include <QJSEngine>
 #include <QLockFile>
@@ -552,6 +553,17 @@ bool recoverPendingAccent(KConfig &state)
     return true;
 }
 
+// Pastel entered through DMT with a live baseline. Unmanaged (external
+// or legacy) Pastel gets no lingering watcher.
+bool isManagedPastel(KConfig &state)
+{
+    if (!isPastelScheme(activeScheme()))
+        return false;
+    state.reparseConfiguration();
+    auto saved = state.group("AccentBeforeMaterial");
+    return saved.readEntry("Recorded", false) && !saved.readEntry("LegacyPastelFallback", false);
+}
+
 bool watchPalette(KConfig &state, QCoreApplication &app)
 {
     const QString runtime = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
@@ -561,9 +573,9 @@ bool watchPalette(KConfig &state, QCoreApplication &app)
             return true; // A --select owns the transition.
         const bool nonMaterial = recoverPendingAccent(state);
         updateLock.unlock();
-        if (nonMaterial)
+        if (nonMaterial && !isManagedPastel(state))
             return true;
-        // Raced into Material: fall through and watch.
+        // Raced into Material, or managed Pastel: fall through and watch.
     }
     QLockFile singleton(runtime + QStringLiteral("/dmt-material-watch.lock"));
     if (!singleton.tryLock())
@@ -574,12 +586,30 @@ bool watchPalette(KConfig &state, QCoreApplication &app)
 
     QTimer timer;
     timer.setInterval(3000);
+    QFileSystemWatcher configWatcher;
+    configWatcher.addPath(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation));
     QString lastScheme;
     quint32 lastSeed = 0;
     const auto update = [&] {
         if (!updateLock.tryLock())
             return;
         const QString current = activeScheme();
+        if (isPastelScheme(current)) {
+            // Stay through managed Pastel without palette work; only
+            // pending snapshots need recovery. Unmanaged Pastel exits.
+            if (!isManagedPastel(state)) {
+                const bool recovered = recoverPendingAccent(state);
+                updateLock.unlock();
+                if (recovered)
+                    app.quit();
+                return;
+            }
+            state.reparseConfiguration();
+            if (state.group("AccentBeforePaletteTransition").readEntry("PendingPaletteTransition", false))
+                recoverPendingAccent(state);
+            updateLock.unlock();
+            return;
+        }
         if (!isMaterialScheme(current)) {
             const bool recovered = recoverPendingAccent(state);
             updateLock.unlock();
@@ -604,6 +634,10 @@ bool watchPalette(KConfig &state, QCoreApplication &app)
         updateLock.unlock();
     };
     QObject::connect(&timer, &QTimer::timeout, &app, update);
+    QObject::connect(&configWatcher, &QFileSystemWatcher::directoryChanged, &app,
+                     [&update](const QString &) { update(); });
+    QObject::connect(&configWatcher, &QFileSystemWatcher::fileChanged, &app,
+                     [&update](const QString &) { update(); });
     QTimer::singleShot(0, &app, update);
     timer.start();
     return app.exec() == 0;
@@ -862,7 +896,8 @@ int main(int argc, char **argv)
         }
         if (!changeMode(args.last(), state))
             return 1;
-        if (args.last() == QLatin1String("material")) {
+        if (args.last() == QLatin1String("material")
+            || (args.last() == QLatin1String("pastel") && isManagedPastel(state))) {
             QProcess watcher;
             watcher.setProgram(app.applicationFilePath());
             watcher.setArguments({QStringLiteral("--watch")});
