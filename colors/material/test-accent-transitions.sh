@@ -223,6 +223,24 @@ expect "$(wallpaper_flag)" true "old pastel -> fixed restores the observable wal
 expect "$(accent)" "$ORIGINAL" "old pastel -> fixed restores the observable accent"
 expect "$(recorded)" false "old pastel -> fixed retires fallback"
 
+# A failed legacy transition did not establish a baseline. A later manual
+# selection must survive either a Material retry or a direct return to Fixed.
+for next in fixed material; do
+    seed_globals DMTDarkPastel "$ORIGINAL" true
+    if DMT_STUB_FAIL=1 "$BIN" --select material; then
+        fail "failed legacy transition reported success"
+    fi
+    expect "$(scheme)" DMTDarkPastel "failed legacy transition keeps Pastel"
+    expect "$(recorded)" false "failed legacy transition has no provisional baseline"
+    sed -i "s/^AccentColor=.*/AccentColor=50,60,70/; s/^accentColorFromWallpaper=.*/accentColorFromWallpaper=false/" "$GLOBALS"
+    if [ "$next" = material ]; then
+        select_mode material
+    fi
+    select_mode fixed
+    expect "$(accent)" 50,60,70 "manual accent after failed legacy transition"
+    expect "$(wallpaper_flag)" false "manual mode after failed legacy transition"
+done
+
 # A failed apply rolls globals back and keeps the record for a retry.
 seed_globals DMTDark "$ORIGINAL" false
 DMT_STUB_FAIL=1 "$BIN" --select pastel || true

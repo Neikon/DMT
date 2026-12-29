@@ -383,9 +383,11 @@ bool changeMode(const QString &mode, KConfig &state)
             else
                 general.deleteEntry(key, KConfig::Notify);
         }
-        globals.sync();
-        if (material && saved.readEntry("Recorded", false)) {
-            saved.writeEntry("MaterialOwnsAccent", materialOwnedAccent);
+        if (globals.sync() && material && saved.readEntry("Recorded", false)) {
+            if (legacyPastelToMaterial)
+                saved.deleteGroup();
+            else
+                saved.writeEntry("MaterialOwnsAccent", materialOwnedAccent);
             if (!state.sync())
                 qWarning("Cannot roll back the Plasma accent ownership record");
         }
