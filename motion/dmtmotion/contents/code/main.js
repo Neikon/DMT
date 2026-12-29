@@ -153,8 +153,26 @@ function releaseVeil(window, animation) {
         window.setData(blurRole, animation.previousBlur ?? null);
 }
 
+function isHelpPopup(window) {
+    // App tooltips arrive as generic popups, like one-row combo popups: every
+    // KWin type flag is false. A tooltip is offset from the pointer so the
+    // cursor sits outside its horizontal span; a control popup is anchored to
+    // the control under the pointer, so the cursor stays inside its span.
+    if (!window.popupWindow || window.popupMenu || window.dropdownMenu || window.comboBox
+        || window.dialog || window.modal || window.tooltip || window.appletPopup)
+        return false;
+    if (window.geometry.height > 40)
+        return false;
+    const cursor = effects.cursorPos;
+    if (!cursor)
+        return false;
+    const rect = window.geometry;
+    return cursor.x < rect.x || cursor.x > rect.x + rect.width;
+}
+
 function isVeilSurface(window) {
     return !window.lockScreen && !window.outline && !window.onScreenDisplay && !window.splash
+        && !isHelpPopup(window)
         && (window.modal || window.dialog || window.popupWindow || window.popupMenu || window.dropdownMenu
             || window.comboBox || window.tooltip || window.appletPopup
             || /(^|[ .])krunner([ .]|$)/i.test(window.windowClass));
