@@ -44,6 +44,12 @@ export PATH="$ROOT/bin:$PATH"
 cat > "$ROOT/bin/plasma-apply-colorscheme" <<'STUB'
 #!/bin/sh
 printf '%s\n' "$*" >> "$DMT_STUB_LOG"
+if [ "${DMT_STUB_KILL_PARENT:-0}" = 1 ] && [ "${1:-}" = DMTDark ]; then
+    case "$(tr '\000' ' ' < "/proc/$PPID/cmdline" 2>/dev/null)" in
+        *dmt-material-colors*--select*fixed*) kill -9 "$PPID" ;;
+    esac
+    exit 0
+fi
 if [ "${DMT_STUB_FAIL:-0}" = 1 ]; then
     exit 1
 fi
@@ -93,6 +99,7 @@ wallpaper_flag() { value "$GLOBALS" accentColorFromWallpaper; }
 recorded() { has_key "$STATE" Recorded && [ "$(value "$STATE" Recorded)" = true ] && echo true || echo false; }
 saved_accent() { value "$STATE" AccentColor; }
 saved_wallpaper() { value "$STATE" accentColorFromWallpaper; }
+pending() { has_key "$STATE" PendingPastelExit && [ "$(value "$STATE" PendingPastelExit)" = true ] && echo true || echo false; }
 
 reset() {
     rm -f "$GLOBALS" "$STATE" "$DMT_STUB_LOG" \
@@ -116,6 +123,15 @@ seed_record() { # accent(-=absent) wallpaper(-=absent)
         [ "$2" != - ] && printf 'accentColorFromWallpaper=%s\n' "$2"
         printf 'Recorded=true\n'
     } > "$STATE"
+}
+
+seed_pending() { # accent(-=absent) wallpaper(-=absent); appends after seed_record
+    {
+        printf '[AccentBeforePastelExit]\n'
+        [ "$1" != - ] && printf 'AccentColor=%s\n' "$1"
+        [ "$2" != - ] && printf 'accentColorFromWallpaper=%s\n' "$2"
+        printf 'PendingPastelExit=true\n'
+    } >> "$STATE"
 }
 
 select_mode() {
@@ -304,5 +320,49 @@ expect "$(accent)" "$ORIGINAL" "watcher recovers interrupted accent"
 expect "$(wallpaper_flag)" true "watcher recovers interrupted flag"
 expect "$(recorded)" false "watcher retires recovered baseline"
 grep -q -- '--accent-color #ff0a141e' "$DMT_STUB_LOG" || fail "watcher did not apply recovered accent"
+
+# A --select fixed killed inside plasma-apply-colorscheme leaves Pastel with
+# the restored Fixed values; the watcher must restore the pre-exit Pastel
+# state and keep the established baseline.
+seed_globals DMTDark "$ORIGINAL" false
+select_mode pastel
+DMT_STUB_KILL_PARENT=1 "$BIN" --select fixed || true
+expect "$(scheme)" DMTDarkPastel "killed fixed exit keeps Pastel scheme"
+expect "$(accent)" "$ORIGINAL" "killed fixed exit wrote baseline accent"
+expect "$(wallpaper_flag)" false "killed fixed exit wrote baseline flag"
+expect "$(pending)" true "killed fixed exit keeps pending snapshot"
+expect "$(recorded)" true "killed fixed exit keeps baseline"
+run_watch
+expect "$(scheme)" DMTDarkPastel "watcher keeps Pastel after killed exit"
+expect "$(accent)" "$ORIGINAL" "watcher restores Pastel accent after killed exit"
+expect "$(wallpaper_flag)" true "watcher restores Pastel flag after killed exit"
+expect "$(pending)" false "watcher clears pending snapshot"
+expect "$(recorded)" true "watcher keeps baseline after killed exit"
+select_mode fixed
+expect "$(wallpaper_flag)" false "fixed after recovery restores flag"
+expect "$(recorded)" false "fixed after recovery retires baseline"
+expect "$(pending)" false "fixed after recovery keeps pending cleared"
+
+# A newer explicit edit after the interruption is respected, not overwritten.
+seed_globals DMTDarkPastel "$ORIGINAL" false
+seed_record "$ORIGINAL" false
+seed_pending "$ORIGINAL" true
+sed -i "s/^AccentColor=.*/AccentColor=50,60,70/" "$GLOBALS"
+run_watch
+expect "$(accent)" 50,60,70 "watcher respects newer accent edit"
+expect "$(wallpaper_flag)" false "watcher respects newer flag edit"
+expect "$(pending)" false "watcher clears pending after newer edit"
+expect "$(recorded)" true "watcher keeps baseline after newer edit"
+
+# A stale snapshot for an already-applied Fixed transition is skipped.
+seed_globals DMTDark "$ORIGINAL" false
+seed_record "$ORIGINAL" false
+seed_pending "$ORIGINAL" true
+run_watch
+expect "$(scheme)" DMTDark "watcher keeps applied Fixed scheme"
+expect "$(accent)" "$ORIGINAL" "watcher keeps applied Fixed accent"
+expect "$(wallpaper_flag)" false "watcher keeps applied Fixed flag"
+expect "$(pending)" false "watcher clears stale pending snapshot"
+expect "$(recorded)" false "watcher retires baseline for applied Fixed"
 
 echo "accent-transitions: all scenarios passed"
