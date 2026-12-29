@@ -574,4 +574,29 @@ expect "$(wallpaper_flag)" false "external exit recovers observed Pastel flag"
 expect "$(pending)" false "external exit retires interrupted attempt snapshot"
 expect "$(recorded)" false "external exit retires the pre-dynamic baseline"
 
+# An abandoned exit toward Fixed must not leave the Fixed keys on an
+# unrelated scheme or discard a newer explicit selection.
+for newest in no yes; do
+    seed_globals DMTDark "$ORIGINAL" false
+    select_mode pastel
+    sed -i 's/^AccentColor=.*/AccentColor=29,53,79/' "$GLOBALS"
+    if DMT_STUB_KILL_PARENT=1 "$BIN" --select fixed; then
+        fail "interrupted Fixed transition reported success"
+    fi
+    sed -i 's/^ColorScheme=.*/ColorScheme=BreezeDark/' "$GLOBALS"
+    if [ "$newest" = yes ]; then
+        sed -i 's/^AccentColor=.*/AccentColor=50,60,70/' "$GLOBALS"
+    fi
+    run_watch
+    if [ "$newest" = yes ]; then
+        expect "$(accent)" 50,60,70 "external scheme keeps newer accent"
+        expect "$(wallpaper_flag)" false "external scheme keeps newer mode"
+    else
+        expect "$(accent)" 29,53,79 "external scheme recovers observed Pastel accent"
+        expect "$(wallpaper_flag)" true "external scheme recovers observed Pastel flag"
+    fi
+    expect "$(pending)" false "external scheme retires interrupted Fixed snapshot"
+    expect "$(recorded)" false "external scheme retires pre-dynamic baseline"
+done
+
 echo "accent-transitions: all scenarios passed"

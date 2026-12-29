@@ -391,6 +391,7 @@ bool changeMode(const QString &mode, KConfig &state)
         for (auto entry = previous.cbegin(); entry != previous.cend(); ++entry)
             pending.writeEntry(entry.key().constData(), entry.value());
         pending.writeEntry("PendingPaletteTransition", true);
+        pending.writeEntry("SourceScheme", current);
         pending.writeEntry("ToMaterial", material);
         if (enteringDynamic)
             pending.writeEntry("FirstDynamicFrom", current);
@@ -460,7 +461,7 @@ void finishMaterialEntry(KConfig &state)
 {
     state.reparseConfiguration();
     auto pending = state.group("AccentBeforePaletteTransition");
-    if (!pending.readEntry("PendingPaletteTransition", false) || !pending.readEntry("ToMaterial", false))
+    if (!pending.readEntry("PendingPaletteTransition", false))
         return;
     pending.deleteGroup();
     if (!state.sync())
@@ -485,6 +486,7 @@ bool recoverPendingAccent(KConfig &state)
     auto pending = state.group("AccentBeforePaletteTransition");
     bool interruptedMaterial = false;
     bool interruptedFirstMaterial = false;
+    bool interruptedPastelExit = false;
     if (pending.readEntry("PendingPaletteTransition", false)) {
         const QString schemeNow = general.readEntry("ColorScheme", QString{});
         const QString firstDynamicFrom = pending.readEntry("FirstDynamicFrom", QString{});
@@ -531,9 +533,11 @@ bool recoverPendingAccent(KConfig &state)
                 qWarning("Cannot clear the pending DMT palette transition snapshot");
             return true;
         }
-        // A still-owned Material attempt uses the recovery below with the
-        // observed pre-attempt snapshot, rather than the Fixed baseline.
-        if (!interruptedMaterial) {
+        const QString sourceScheme = pending.readEntry("SourceScheme", QString{});
+        interruptedPastelExit = !toMaterial && isPastelScheme(sourceScheme)
+            && schemeNow != baseScheme(sourceScheme) && sameAccentKeys(general, saved);
+        // Keep the observed snapshot until the interrupted write is recovered.
+        if (!interruptedMaterial && !interruptedPastelExit) {
             pending.deleteGroup();
             if (!state.sync())
                 qWarning("Cannot clear the pending DMT palette transition snapshot");
@@ -541,10 +545,14 @@ bool recoverPendingAccent(KConfig &state)
     }
     if (!saved.readEntry("Recorded", false))
         return true;
-    if (saved.readEntry("MaterialOwnsAccent", true) && hasTemporaryAccent(general)) {
+    const bool interrupted = interruptedMaterial || interruptedPastelExit;
+    const auto stillOwnsAccent = [&] {
+        return interruptedPastelExit ? sameAccentKeys(general, saved) : hasTemporaryAccent(general);
+    };
+    if ((interruptedPastelExit || saved.readEntry("MaterialOwnsAccent", true)) && stillOwnsAccent()) {
         // Keep the temporary values until Plasma applies the accent, so a
         // failed command remains eligible for recovery at the next startup.
-        const auto recovery = interruptedMaterial ? pending : saved;
+        const auto recovery = interrupted ? pending : saved;
         if (!applyAccent(recovery.readEntry("AccentColor", QList<int>{}))) {
             qWarning("Cannot reapply the previous Plasma accent");
             return true;
@@ -552,9 +560,9 @@ bool recoverPendingAccent(KConfig &state)
         globals.reparseConfiguration();
         if (isMaterialScheme(general.readEntry("ColorScheme", QString{})))
             return false;
-        if (hasTemporaryAccent(general)) {
+        if (stillOwnsAccent()) {
             restoreAccent(general, recovery);
-            if (!interruptedMaterial && isPastelScheme(general.readEntry("ColorScheme", QString{})))
+            if (!interrupted && isPastelScheme(general.readEntry("ColorScheme", QString{})))
                 general.writeEntry("accentColorFromWallpaper", true, KConfig::Notify);
             if (!globals.sync()) {
                 qWarning("Cannot restore the previous Plasma accent settings");
@@ -570,7 +578,7 @@ bool recoverPendingAccent(KConfig &state)
         }
     }
 
-    if (interruptedMaterial)
+    if (interrupted)
         pending.deleteGroup();
     if (!interruptedFirstMaterial && isPastelScheme(general.readEntry("ColorScheme", QString{}))
         && !saved.readEntry("LegacyPastelFallback", false))
