@@ -118,6 +118,9 @@ StyleConfig::StyleConfig(QWidget *parent)
     connect(_panelOpacity, &QSlider::valueChanged, _panelOpacityPercent, &QSpinBox::setValue);
     connect(_panelOpacityPercent, QOverload<int>::of(&QSpinBox::valueChanged), _panelOpacity, &QSlider::setValue);
     connect(_panelOpacity, &QSlider::valueChanged, this, &StyleConfig::updateChanged);
+    connect(_popupOpacity, &QSlider::valueChanged, _popupOpacityPercent, &QSpinBox::setValue);
+    connect(_popupOpacityPercent, QOverload<int>::of(&QSpinBox::valueChanged), _popupOpacity, &QSlider::setValue);
+    connect(_popupOpacity, &QSlider::valueChanged, this, &StyleConfig::updateChanged);
 
     for (const auto &[slider, percent] : {std::pair{_qtWindowOpacity, _qtWindowOpacityPercent},
                                           std::pair{_qtItemViewOpacity, _qtItemViewOpacityPercent},
@@ -271,12 +274,16 @@ void StyleConfig::save()
         QDBusConnection::sessionBus().send(message);
     }
     savePaletteMode();
-    if (_panelOpacity->isEnabled() && _panelOpacity->value() != m_savedPanelOpacity) {
-        if (applyPlasmaPanelOpacity(_panelOpacity->value())) {
-            m_savedPanelOpacity = _panelOpacity->value();
+    const PlasmaBackgroundOpacities plasmaOpacities{_panelOpacity->value(), _popupOpacity->value()};
+    if (_panelOpacity->isEnabled() && plasmaOpacities != m_savedPlasmaOpacities) {
+        if (applyPlasmaBackgroundOpacities(plasmaOpacities)) {
+            m_savedPlasmaOpacities = plasmaOpacities;
         } else {
-            _panelOpacity->setValue(m_savedPanelOpacity);
-            QMessageBox::warning(this, i18n("DMT Settings"), i18n("Could not apply the Plasma panel opacity."));
+            _panelOpacity->setValue(m_savedPlasmaOpacities.panel);
+            _panelOpacityPercent->setValue(m_savedPlasmaOpacities.panel);
+            _popupOpacity->setValue(m_savedPlasmaOpacities.popup);
+            _popupOpacityPercent->setValue(m_savedPlasmaOpacities.popup);
+            QMessageBox::warning(this, i18n("DMT Settings"), i18n("Could not apply the Plasma panel and popup opacity."));
         }
     }
 
@@ -399,8 +406,10 @@ void StyleConfig::defaults()
     _qtInputOpacity->setValue(100);
     _qtTabOpacity->setValue(100);
     _qtSelectionOpacity->setValue(100);
-    if (_panelOpacity->isEnabled())
+    if (_panelOpacity->isEnabled()) {
         _panelOpacity->setValue(defaultPanelOpacity);
+        _popupOpacity->setValue(defaultPopupOpacity);
+    }
 }
 
 //__________________________________________________________________
@@ -562,7 +571,7 @@ void StyleConfig::updateChanged()
                  || _paletteMode->currentIndex() != m_savedPaletteMode
                  || _gtkPaletteEnabled->isChecked() != m_savedGtkPaletteEnabled
                  || gtkOpacityControls() != savedGtkOpacity()
-                 || _panelOpacity->value() != m_savedPanelOpacity);
+                 || PlasmaBackgroundOpacities{_panelOpacity->value(), _popupOpacity->value()} != m_savedPlasmaOpacities);
 }
 
 //__________________________________________________________________
@@ -575,11 +584,13 @@ void StyleConfig::load()
     _gtkOpacitySettings->setEnabled(m_savedGtkPaletteEnabled);
     setGtkOpacityControls(savedGtkOpacity());
 
-    const auto panelOpacity = plasmaPanelOpacity();
-    m_savedPanelOpacity = panelOpacity.value_or(defaultPanelOpacity);
-    _panelOpacity->setValue(m_savedPanelOpacity);
-    _panelOpacityPercent->setValue(m_savedPanelOpacity);
-    _panelOpacitySettings->setEnabled(panelOpacity.has_value());
+    const auto opacities = plasmaBackgroundOpacities();
+    m_savedPlasmaOpacities = opacities.value_or(PlasmaBackgroundOpacities{});
+    _panelOpacity->setValue(m_savedPlasmaOpacities.panel);
+    _panelOpacityPercent->setValue(m_savedPlasmaOpacities.panel);
+    _popupOpacity->setValue(m_savedPlasmaOpacities.popup);
+    _popupOpacityPercent->setValue(m_savedPlasmaOpacities.popup);
+    _panelOpacitySettings->setEnabled(opacities.has_value());
 
     const KConfig globals(QStringLiteral("kdeglobals"), KConfig::NoGlobals);
     const QString scheme = globals.group("General").readEntry("ColorScheme", QString{});

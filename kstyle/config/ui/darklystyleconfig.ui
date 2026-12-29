@@ -1834,10 +1834,49 @@
             </property>
            </widget>
           </item>
-          <item row="1" column="0" colspan="3">
+          <item row="1" column="0">
+           <widget class="QLabel" name="_popupOpacityLabel">
+            <property name="text">
+             <string>Popup background:</string>
+            </property>
+            <property name="buddy">
+             <cstring>_popupOpacity</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="1">
+           <widget class="QSlider" name="_popupOpacity">
+            <property name="maximum">
+             <number>100</number>
+            </property>
+            <property name="orientation">
+             <enum>Qt::Orientation::Horizontal</enum>
+            </property>
+            <property name="tickPosition">
+             <enum>QSlider::TickPosition::TicksBelow</enum>
+            </property>
+            <property name="tickInterval">
+             <number>10</number>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="2">
+           <widget class="QSpinBox" name="_popupOpacityPercent">
+            <property name="accessibleName">
+             <string>Popup background opacity</string>
+            </property>
+            <property name="suffix">
+             <string notr="true">%</string>
+            </property>
+            <property name="maximum">
+             <number>100</number>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="0" colspan="3">
            <widget class="QLabel" name="_panelOpacityHelp">
             <property name="text">
-             <string>Plasma may take a moment to refresh. If the panel still shows the old opacity, right-click it, enter Edit Mode, then exit.</string>
+             <string>The popup background is shared by panel popups and the Kickoff launcher. Plasma may take a moment to refresh. If the panel still shows the old opacity, right-click it, enter Edit Mode, then exit.</string>
             </property>
             <property name="wordWrap">
              <bool>true</bool>

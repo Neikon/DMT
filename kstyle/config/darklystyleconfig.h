@@ -21,6 +21,7 @@
  *************************************************************************/
 
 #include "gtkpalette.h"
+#include "plasmapanelopacity.h"
 #include "ui_darklystyleconfig.h"
 
 namespace Darkly
@@ -45,7 +46,7 @@ private:
     GtkSurfaceOpacity gtkOpacityControls() const;
     void setGtkOpacityControls(const GtkSurfaceOpacity &opacity);
     int m_savedPaletteMode = 0;
-    int m_savedPanelOpacity = 0;
+    PlasmaBackgroundOpacities m_savedPlasmaOpacities;
     bool m_savedGtkPaletteEnabled = false;
     bool m_savedVeilEnabled = true;
     std::list<QString> _shadowSizes = {"None", "Small", "Medium", "Large", "VeryLarge"};
