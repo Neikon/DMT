@@ -320,6 +320,13 @@
         </widget>
        </item>
        <item row="9" column="0" colspan="2">
+        <widget class="QCheckBox" name="_quickSwitchStyle">
+         <property name="text">
+          <string>Use the DMT switch design in Qt Quick and Kirigami</string>
+         </property>
+        </widget>
+       </item>
+       <item row="10" column="0" colspan="2">
         <widget class="QLabel" name="generalInteractionHeading">
          <property name="font">
           <font>
@@ -334,7 +341,7 @@
          </property>
         </widget>
        </item>
-       <item row="10" column="0">
+       <item row="11" column="0">
         <widget class="QLabel" name="_mnemonicsLabel">
          <property name="text">
           <string>Show keyboard access letters:</string>
@@ -344,7 +351,7 @@
          </property>
         </widget>
        </item>
-       <item row="10" column="1" alignment="Qt::AlignmentFlag::AlignTrailing">
+       <item row="11" column="1" alignment="Qt::AlignmentFlag::AlignTrailing">
         <widget class="QComboBox" name="_mnemonicsMode">
          <property name="sizePolicy">
           <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
@@ -372,7 +379,7 @@
          </item>
         </widget>
        </item>
-       <item row="11" column="0">
+       <item row="12" column="0">
         <widget class="QLabel" name="_windowDragLabel">
          <property name="text">
           <string>Drag windows from:</string>
@@ -382,7 +389,7 @@
          </property>
         </widget>
        </item>
-       <item row="11" column="1" alignment="Qt::AlignmentFlag::AlignTrailing">
+       <item row="12" column="1" alignment="Qt::AlignmentFlag::AlignTrailing">
         <widget class="QComboBox" name="_windowDragMode">
          <property name="sizePolicy">
           <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
@@ -410,21 +417,21 @@
          </item>
         </widget>
        </item>
-       <item row="12" column="0" colspan="2">
+       <item row="13" column="0" colspan="2">
         <widget class="QCheckBox" name="_scrollableMenu">
          <property name="text">
           <string>Scroll long menus</string>
          </property>
         </widget>
        </item>
-       <item row="13" column="0" colspan="2">
+       <item row="14" column="0" colspan="2">
         <widget class="QCheckBox" name="_viewDrawFocusIndicator">
          <property name="text">
           <string>Show keyboard focus in lists</string>
          </property>
         </widget>
        </item>
-       <item row="14" column="0" colspan="2">
+       <item row="15" column="0" colspan="2">
         <widget class="QLabel" name="generalApplicationsHeading">
          <property name="font">
           <font>
@@ -439,7 +446,7 @@
          </property>
         </widget>
        </item>
-       <item row="15" column="0">
+       <item row="16" column="0">
         <widget class="QLabel" name="label_16">
          <property name="text">
           <string>Tint for inactive Konsole terminals:</string>
@@ -449,14 +456,14 @@
          </property>
         </widget>
        </item>
-       <item row="15" column="1" alignment="Qt::AlignmentFlag::AlignTrailing">
+       <item row="16" column="1" alignment="Qt::AlignmentFlag::AlignTrailing">
         <widget class="KColorButton" name="_terminalInactiveTint">
          <property name="alphaChannelEnabled">
           <bool>true</bool>
          </property>
         </widget>
        </item>
-       <item row="16" column="0" colspan="2">
+       <item row="17" column="0" colspan="2">
         <widget class="QLabel" name="_versionNumber">
          <property name="font">
           <font>
@@ -474,7 +481,7 @@
          </property>
         </widget>
        </item>
-       <item row="17" column="0" colspan="2">
+       <item row="18" column="0" colspan="2">
         <spacer name="verticalSpacer_general">
          <property name="orientation">
           <enum>Qt::Orientation::Vertical</enum>
