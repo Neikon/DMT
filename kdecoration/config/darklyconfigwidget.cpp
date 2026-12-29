@@ -24,6 +24,7 @@
 //////////////////////////////////////////////////////////////////////////////
 
 #include "darklyconfigwidget.h"
+#include "../../kstyle/config/gtkpalette.h"
 #include "darklyexceptionlist.h"
 #include "darklysettings.h"
 
@@ -145,6 +146,8 @@ void ConfigWidget::save()
 
     // sync configuration
     m_configuration->sync();
+    // Regenerate the GTK CSS so its window corners follow the saved radius.
+    refreshGtkPalette();
     setNeedsSave(false);
 
     // needed to tell kwin to reload when running from external kcmshell

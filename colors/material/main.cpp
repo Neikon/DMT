@@ -7,6 +7,7 @@
 #include <QColor>
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QGuiApplication>
 #include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -452,6 +453,17 @@ static bool selfTest()
 
 int main(int argc, char **argv)
 {
+    // --watch refreshes the GTK CSS, which derives the window corner radius
+    // from the title font; that needs a GUI application. The other modes
+    // stay headless on QCoreApplication.
+    if (argc == 2 && QString::fromLocal8Bit(argv[1]) == QLatin1String("--watch")) {
+        QGuiApplication app(argc, argv);
+        QLoggingCategory::setFilterRules(QStringLiteral("qt.qml.usedbeforedeclared.warning=false"));
+        KConfig state(QStringLiteral("dmt-material-colorsrc"), KConfig::SimpleConfig);
+        Darkly::refreshPlasmaPanelStyle();
+        Darkly::refreshGtkPalette();
+        return watchPalette(state, app) ? 0 : 1;
+    }
     QCoreApplication app(argc, argv);
     QLoggingCategory::setFilterRules(QStringLiteral("qt.qml.usedbeforedeclared.warning=false"));
     const QStringList args = app.arguments().mid(1);
@@ -460,11 +472,6 @@ int main(int argc, char **argv)
         return selfTest() ? 0 : 1;
 #endif
     KConfig state(QStringLiteral("dmt-material-colorsrc"), KConfig::SimpleConfig);
-    if (args == QStringList{QStringLiteral("--watch")}) {
-        Darkly::refreshPlasmaPanelStyle();
-        Darkly::refreshGtkPalette();
-        return watchPalette(state, app) ? 0 : 1;
-    }
     if (args.size() == 2 && args.first() == QLatin1String("--select")
         && (args.last() == QLatin1String("fixed") || args.last() == QLatin1String("pastel") || args.last() == QLatin1String("material"))) {
         const QString runtime = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);

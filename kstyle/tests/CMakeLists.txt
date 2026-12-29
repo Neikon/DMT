@@ -39,7 +39,7 @@ if(QT_MAJOR_VERSION EQUAL 6)
     ecm_add_test(
         gtkcardopacity_test.cpp
         ../config/gtkpalette.cpp
-        LINK_LIBRARIES Qt6::Test KF6::ConfigCore
+        LINK_LIBRARIES Qt6::Test Qt6::Gui KF6::ConfigCore
         TEST_NAME gtkcardopacity_test6
     )
     qt6_add_resources(gtkcardopacity_test6 "dmt_gtk_palette"

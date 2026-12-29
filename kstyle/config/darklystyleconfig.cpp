@@ -194,6 +194,9 @@ StyleConfig::StyleConfig(QWidget *parent)
 //__________________________________________________________________
 void StyleConfig::save()
 {
+    // [Common] CornerRadius is also the decoration fallback, so a change
+    // here must refresh the GTK CSS and tell KWin to reload afterwards.
+    const int previousCornerRadius = StyleConfigData::cornerRadius();
     StyleConfigData::setTabDrawHighlight(_tabDrawHighlight->isChecked());
     StyleConfigData::setUnifiedTabBarKonsole(_unifiedTabBarKonsole->isChecked());
     StyleConfigData::setRenderThinSeperatorBetweenTheScrollBar(_renderThinSeperatorBetweenTheScrollBar->isChecked());
@@ -255,6 +258,11 @@ void StyleConfig::save()
 
     saveGtkPalette();
     StyleConfigData::self()->save();
+    if (_cornerRadius->value() != previousCornerRadius) {
+        refreshGtkPalette();
+        QDBusMessage message = QDBusMessage::createSignal(QStringLiteral("/KWin"), QStringLiteral("org.kde.KWin"), QStringLiteral("reloadConfig"));
+        QDBusConnection::sessionBus().send(message);
+    }
     savePaletteMode();
     if (_panelOpacity->isEnabled() && _panelOpacity->value() != m_savedPanelOpacity) {
         if (applyPlasmaPanelOpacity(_panelOpacity->value())) {

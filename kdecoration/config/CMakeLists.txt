@@ -2,6 +2,7 @@
 
 set(darklydecoration_config_SRCS
   ../darklyexceptionlist.cpp
+    ../../kstyle/config/gtkpalette.cpp
     darklyconfigwidget.cpp
     darklyexceptiondialog.cpp
     darklyexceptionlistwidget.cpp
@@ -15,6 +16,10 @@ ki18n_wrap_ui(darklydecoration_config_SRCS
 )
 
 kcoreaddons_add_plugin(kcm_dmtdecoration SOURCES kcm_darklydecoration.cpp ${darklydecoration_config_SRCS} INSTALL_NAMESPACE "${KDECORATION_KCM_PLUGIN_DIR}")
+qt6_add_resources(kcm_dmtdecoration "dmt_gtk_palette"
+    PREFIX "/dmt/gtk"
+    BASE "${CMAKE_SOURCE_DIR}/kstyle/config/gtk"
+    FILES ../../kstyle/config/gtk/common.css ../../kstyle/config/gtk/gtk4.css)
 kconfig_add_kcfg_files(kcm_dmtdecoration ../darklysettings.kcfgc)
 target_include_directories(kcm_dmtdecoration PRIVATE ${CMAKE_SOURCE_DIR}/kdecoration ${CMAKE_BINARY_DIR}/kdecoration/)
 target_link_libraries(kcm_dmtdecoration
