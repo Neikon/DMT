@@ -490,7 +490,10 @@ bool recoverPendingAccent(KConfig &state)
         const QString schemeNow = general.readEntry("ColorScheme", QString{});
         const QString firstDynamicFrom = pending.readEntry("FirstDynamicFrom", QString{});
         const bool toMaterial = pending.readEntry("ToMaterial", false);
-        if (!firstDynamicFrom.isEmpty()) {
+        // Keep the existing Material recovery even if Plasma left DMT before
+        // applying Material. A newer accent is handled as an abandoned entry.
+        const bool recoverTemporaryMaterial = toMaterial && !isPastelScheme(schemeNow) && hasTemporaryAccent(general);
+        if (!firstDynamicFrom.isEmpty() && !recoverTemporaryMaterial) {
             const bool enteredMode = toMaterial ? hasTemporaryAccent(general) : general.readEntry("accentColorFromWallpaper", false);
             const bool wroteAccent = enteredMode && (toMaterial || sameAccentKey(general, pending, "AccentColor"));
             if (schemeNow == firstDynamicFrom && wroteAccent) {

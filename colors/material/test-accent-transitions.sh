@@ -531,4 +531,18 @@ wait "$material_watcher" || fail "Material watcher failed after external scheme 
 expect "$(accent)" "$ORIGINAL" "watcher recovers original accent after applied Material"
 expect "$(recorded)" false "watcher retires the Material record after external exit"
 
+# If an interrupted first Material attempt still owns the temporary accent
+# after an external scheme change, the original #75 recovery still applies.
+seed_globals DMTDark "$ORIGINAL" true
+if DMT_STUB_KILL_PARENT=1 "$BIN" --select material; then
+    fail "interrupted first Material entry reported success"
+fi
+expect "$(pending)" true "interrupted Material write retains snapshot"
+sed -i 's/^ColorScheme=.*/ColorScheme=BreezeDark/' "$GLOBALS"
+run_watch
+expect "$(accent)" "$ORIGINAL" "watcher recovers Material accent after external exit"
+expect "$(wallpaper_flag)" true "watcher recovers Material flag after external exit"
+expect "$(pending)" false "watcher retires interrupted attempt snapshot"
+expect "$(recorded)" false "watcher retires recovered accent"
+
 echo "accent-transitions: all scenarios passed"
