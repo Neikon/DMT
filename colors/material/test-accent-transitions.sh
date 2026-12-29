@@ -574,8 +574,8 @@ expect "$(wallpaper_flag)" false "external exit recovers observed Pastel flag"
 expect "$(pending)" false "external exit retires interrupted attempt snapshot"
 expect "$(recorded)" false "external exit retires the pre-dynamic baseline"
 
-# An abandoned exit toward Fixed must not leave the Fixed keys on an
-# unrelated scheme or discard a newer explicit selection.
+# Before Plasma applies Fixed, an external scheme keeps the observed
+# Pastel keys unless the user has selected a newer accent.
 for newest in no yes; do
     seed_globals DMTDark "$ORIGINAL" false
     select_mode pastel
@@ -585,15 +585,15 @@ for newest in no yes; do
     fi
     sed -i 's/^ColorScheme=.*/ColorScheme=BreezeDark/' "$GLOBALS"
     if [ "$newest" = yes ]; then
-        sed -i 's/^AccentColor=.*/AccentColor=50,60,70/' "$GLOBALS"
+        sed -i 's/^AccentColor=.*/AccentColor=50,60,70/; s/^accentColorFromWallpaper=.*/accentColorFromWallpaper=false/' "$GLOBALS"
     fi
     run_watch
     if [ "$newest" = yes ]; then
         expect "$(accent)" 50,60,70 "external scheme keeps newer accent"
         expect "$(wallpaper_flag)" false "external scheme keeps newer mode"
     else
-        expect "$(accent)" 29,53,79 "external scheme recovers observed Pastel accent"
-        expect "$(wallpaper_flag)" true "external scheme recovers observed Pastel flag"
+        expect "$(accent)" 29,53,79 "external scheme retains observed Pastel accent"
+        expect "$(wallpaper_flag)" true "external scheme retains observed Pastel flag"
     fi
     expect "$(pending)" false "external scheme retires interrupted Fixed snapshot"
     expect "$(recorded)" false "external scheme retires pre-dynamic baseline"
@@ -601,7 +601,7 @@ done
 
 # If Plasma applied Fixed before interruption, finish restoring the original
 # accent only while Fixed is still current. A later external scheme wins.
-for successor in fixed external; do
+for successor in fixed external external-after-restore; do
     seed_globals DMTDark "$ORIGINAL" false
     select_mode pastel
     sed -i 's/^AccentColor=.*/AccentColor=29,53,79/' "$GLOBALS"
@@ -610,16 +610,21 @@ for successor in fixed external; do
     fi
     expect "$(scheme)" DMTDark "helper applied Fixed before interruption"
     expect "$(pending)" true "applied Fixed exit keeps pending snapshot"
-    if [ "$successor" = external ]; then
-        sed -i 's/^ColorScheme=.*/ColorScheme=BreezeDark/; s/^AccentColor=.*/AccentColor=50,60,70/; s/^accentColorFromWallpaper=.*/accentColorFromWallpaper=false/' "$GLOBALS"
+    if [ "$successor" != fixed ]; then
+        sed -i 's/^ColorScheme=.*/ColorScheme=BreezeDark/' "$GLOBALS"
+    fi
+    if [ "$successor" = external-after-restore ]; then
+        # The selector may also stop after saving the baseline and before clearing its snapshot.
+        sed -i "s/^AccentColor=.*/AccentColor=$ORIGINAL/; s/^accentColorFromWallpaper=.*/accentColorFromWallpaper=false/" "$GLOBALS"
     fi
     run_watch
     if [ "$successor" = external ]; then
-        expect "$(accent)" 50,60,70 "external scheme keeps its own accent"
+        expect "$(accent)" 29,53,79 "external scheme keeps the accent observed before recovery"
+        expect "$(wallpaper_flag)" true "external scheme keeps its wallpaper accent preference"
     else
-        expect "$(accent)" "$ORIGINAL" "watcher finishes confirmed Fixed accent"
+        expect "$(accent)" "$ORIGINAL" "watcher finishes or preserves restored Fixed accent"
+        expect "$(wallpaper_flag)" false "watcher preserves restored Fixed accent preference"
     fi
-    expect "$(wallpaper_flag)" false "watcher preserves Fixed or selected external mode"
     expect "$(pending)" false "watcher retires confirmed Fixed snapshot"
     expect "$(recorded)" false "watcher retires completed Pastel baseline"
 done
