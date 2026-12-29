@@ -182,7 +182,7 @@ QRegion BlurHelper::blurRegion(QWidget *widget) const
     if (!wMask.isEmpty() && wMask != QRegion(rect))
         return QRegion();
 
-    else if ((qobject_cast<QMenu *>(widget) && !widget->testAttribute(Qt::WA_X11NetWmWindowTypeMenu)) // not a detached menu
+    else if ((qobject_cast<QMenu *>(widget) && widget->windowType() == Qt::Popup) // not a detached (tear-off) menu
              || widget->inherits("QTipLabel")
              || (widget->inherits("QComboBoxPrivateContainer") && Darkly::menuOpacityTranslucent())) {
         // an opaque combo paints opaque, so there is nothing to blur behind it

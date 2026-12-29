@@ -1196,7 +1196,7 @@ bool Style::isTranslucentWindow(const QWidget *widget) const
         return false;
 
     /* take all precautions */
-    if (widget->testAttribute(Qt::WA_PaintOnScreen) || widget->testAttribute(Qt::WA_X11NetWmWindowTypeDesktop) || widget->inherits("KScreenSaver")
+    if (widget->testAttribute(Qt::WA_PaintOnScreen) || widget->inherits("KScreenSaver")
         || widget->inherits("QSplashScreen"))
         return false;
 
