@@ -23,8 +23,12 @@
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QTemporaryFile>
+#include <QTextStream>
 #include <QTimer>
 #include <QUrl>
+
+#include <tuple>
 
 namespace
 {
@@ -36,7 +40,8 @@ constexpr quint32 fallbackSeed = 0xff6750a4;
 
 QString activeScheme()
 {
-    const KConfig globals(globalsFile, KConfig::NoGlobals);
+    KConfig globals(globalsFile, KConfig::NoGlobals);
+    globals.reparseConfiguration();
     return globals.group("General").readEntry("ColorScheme", QString{});
 }
 
@@ -49,9 +54,8 @@ QString baseScheme(const QString &scheme)
     return {};
 }
 
-bool materialActive()
+bool isMaterialScheme(const QString &scheme)
 {
-    const QString scheme = activeScheme();
     return !baseScheme(scheme).isEmpty() && scheme.endsWith(materialSuffix);
 }
 
@@ -361,15 +365,80 @@ bool changeMode(const QString &mode, KConfig &state)
     return true;
 }
 
+bool hasTemporaryAccent(const KConfigGroup &general)
+{
+    return !general.readEntry("accentColorFromWallpaper", false)
+        && general.readEntry("AccentColor", QList<int>{}) == QList<int>{0, 0, 0, 0};
+}
+
+bool applyAccent(const QList<int> &rgb)
+{
+    const QColor accent = rgb.size() >= 3 ? QColor(rgb[0], rgb[1], rgb[2], rgb.value(3, 255)) : QColor(Qt::transparent);
+    return applyScheme({QStringLiteral("--accent-color"), accent.name(QColor::HexArgb)});
+}
+
+// Caller holds the update lock. Return false when Material is active and
+// the watcher should continue.
+bool recoverPendingAccent(KConfig &state)
+{
+    KConfig globals(globalsFile, KConfig::NoGlobals);
+    globals.reparseConfiguration();
+    auto general = globals.group("General");
+    if (isMaterialScheme(general.readEntry("ColorScheme", QString{})))
+        return false;
+
+    state.reparseConfiguration();
+    auto saved = state.group("AccentBeforeMaterial");
+    if (!saved.readEntry("Recorded", false))
+        return true;
+    if (hasTemporaryAccent(general)) {
+        // Keep the temporary values until Plasma applies the accent, so a
+        // failed command remains eligible for recovery at the next startup.
+        if (!applyAccent(saved.readEntry("AccentColor", QList<int>{}))) {
+            qWarning("Cannot reapply the previous Plasma accent");
+            return true;
+        }
+        globals.reparseConfiguration();
+        if (isMaterialScheme(general.readEntry("ColorScheme", QString{})))
+            return false;
+        if (hasTemporaryAccent(general)) {
+            restoreAccent(general, saved);
+            if (!globals.sync()) {
+                qWarning("Cannot restore the previous Plasma accent settings");
+                return true;
+            }
+        } else {
+            // The helper may have painted the old accent after a new selection.
+            const auto currentAccent = general.readEntry("AccentColor", QList<int>{});
+            const bool wallpaper = general.readEntry("accentColorFromWallpaper", false);
+            const bool hasColor = currentAccent.size() >= 3 && currentAccent.value(3, 255) != 0;
+            if ((!wallpaper || hasColor) && !applyAccent(currentAccent))
+                qWarning("Cannot reapply the newly selected Plasma accent");
+        }
+    }
+
+    saved.deleteGroup();
+    if (!state.sync())
+        qWarning("Cannot clear the previous Plasma accent record");
+    return true;
+}
+
 bool watchPalette(KConfig &state, QCoreApplication &app)
 {
-    if (!materialActive())
-        return true;
     const QString runtime = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    QLockFile updateLock(runtime + QStringLiteral("/dmt-material-update.lock"));
+    if (!isMaterialScheme(activeScheme())) {
+        if (!updateLock.tryLock(3000))
+            return true; // A --select owns the transition.
+        const bool nonMaterial = recoverPendingAccent(state);
+        updateLock.unlock();
+        if (nonMaterial)
+            return true;
+        // Raced into Material: fall through and watch.
+    }
     QLockFile singleton(runtime + QStringLiteral("/dmt-material-watch.lock"));
     if (!singleton.tryLock())
         return true;
-    QLockFile updateLock(runtime + QStringLiteral("/dmt-material-update.lock"));
     Palette palette;
     if (!palette.load())
         return false;
@@ -382,24 +451,11 @@ bool watchPalette(KConfig &state, QCoreApplication &app)
         if (!updateLock.tryLock())
             return;
         const QString current = activeScheme();
-        if (!materialActive()) {
-            state.reparseConfiguration();
-            auto saved = state.group("AccentBeforeMaterial");
-            KConfig globals(globalsFile, KConfig::NoGlobals);
-            auto general = globals.group("General");
-            if (saved.readEntry("Recorded", false) && !general.readEntry("accentColorFromWallpaper", false)
-                && general.readEntry("AccentColor", QList<int>{}) == QList<int>{0, 0, 0, 0}) {
-                restoreAccent(general, saved);
-                if (globals.sync()) {
-                    const auto rgb = general.readEntry("AccentColor", QList<int>{});
-                    const QColor accent = rgb.size() >= 3 ? QColor(rgb[0], rgb[1], rgb[2], rgb.value(3, 255)) : QColor(Qt::transparent);
-                    applyScheme({QStringLiteral("--accent-color"), accent.name(QColor::HexArgb)});
-                }
-            }
-            saved.deleteGroup();
-            state.sync();
+        if (!isMaterialScheme(current)) {
+            const bool recovered = recoverPendingAccent(state);
             updateLock.unlock();
-            app.quit();
+            if (recovered)
+                app.quit();
             return;
         }
 
@@ -449,6 +505,184 @@ static bool selfTest()
     return qAlpha(lightSurface) == 255 && qRed(lightSurface) > 200 && qAlpha(darkSurface) == 255 && qRed(darkSurface) < 70
         && light.property(QStringLiteral("primary")).toUInt() != dark.property(QStringLiteral("primary")).toUInt();
 }
+
+static bool accentSelfTest(QCoreApplication &app)
+{
+    const auto fail = [](int line) {
+        qWarning("Accent recovery self-test failed at line %d", line);
+        return false;
+    };
+    QTemporaryDir root;
+    if (!root.isValid())
+        return fail(__LINE__);
+    const QString configDir = root.filePath(QStringLiteral("config"));
+    const QString runtimeDir = root.filePath(QStringLiteral("runtime"));
+    const QString stubDir = root.filePath(QStringLiteral("bin"));
+    const QString stubLog = root.filePath(QStringLiteral("plasma-apply-colorscheme.log"));
+    if (!QDir().mkpath(configDir) || !QDir().mkpath(runtimeDir) || !QDir().mkpath(stubDir))
+        return fail(__LINE__);
+    if (!QFile::setPermissions(runtimeDir, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner))
+        return fail(__LINE__);
+    qputenv("XDG_CONFIG_HOME", QFile::encodeName(configDir));
+    qputenv("XDG_RUNTIME_DIR", QFile::encodeName(runtimeDir));
+    qputenv("DMT_STUB_LOG", QFile::encodeName(stubLog));
+    qputenv("PATH", QFile::encodeName(stubDir) + ':' + qgetenv("PATH"));
+    {
+        QFile stub(stubDir + QStringLiteral("/plasma-apply-colorscheme"));
+        if (!stub.open(QIODevice::WriteOnly))
+            return fail(__LINE__);
+        stub.write("#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$DMT_STUB_LOG\"\n"
+                   "if [ \"${DMT_STUB_CHANGES_ACCENT:-0}\" = 1 ] && [ \"$2\" = '#ff0a141e' ]; then\n"
+                   "    printf '%s\\n' '[General]' 'ColorScheme=BreezeDark' 'AccentColor=50,60,70' 'accentColorFromWallpaper=false' > \"$XDG_CONFIG_HOME/kdeglobals\"\n"
+                   "fi\n"
+                   "test \"${DMT_STUB_FAIL:-0}\" = 0\n");
+        stub.close();
+        QFile::setPermissions(stub.fileName(), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    }
+
+    const QList<int> temporary{0, 0, 0, 0};
+    const QList<int> original{10, 20, 30, 255};
+    const auto clear = [&] {
+        QFile::remove(configDir + QStringLiteral("/kdeglobals"));
+        QFile::remove(configDir + QStringLiteral("/dmt-material-colorsrc"));
+        QFile::remove(runtimeDir + QStringLiteral("/dmt-material-update.lock"));
+        QFile::remove(runtimeDir + QStringLiteral("/dmt-material-watch.lock"));
+        QFile::remove(stubLog);
+    };
+    const auto seed = [&](const QString &scheme, const QList<int> &accent, bool wallpaper,
+                          const QList<int> &savedAccent, bool savedWallpaper, bool saveWallpaper) {
+        clear();
+        KConfig globals(globalsFile, KConfig::NoGlobals);
+        globals.reparseConfiguration();
+        auto general = globals.group("General");
+        general.writeEntry("ColorScheme", scheme);
+        general.writeEntry("AccentColor", accent);
+        general.writeEntry("accentColorFromWallpaper", wallpaper);
+        if (!globals.sync())
+            return fail(__LINE__);
+        KConfig state(QStringLiteral("dmt-material-colorsrc"), KConfig::SimpleConfig);
+        state.reparseConfiguration();
+        auto saved = state.group("AccentBeforeMaterial");
+        saved.writeEntry("AccentColor", savedAccent);
+        if (saveWallpaper)
+            saved.writeEntry("accentColorFromWallpaper", savedWallpaper);
+        saved.writeEntry("Recorded", true);
+        return state.sync();
+    };
+    const auto readGlobals = [&] {
+        KConfig globals(globalsFile, KConfig::NoGlobals);
+        globals.reparseConfiguration();
+        const auto general = globals.group("General");
+        return std::tuple<QList<int>, bool, bool>(general.readEntry("AccentColor", QList<int>{}),
+                                                  general.readEntry("accentColorFromWallpaper", false),
+                                                  general.hasKey("accentColorFromWallpaper"));
+    };
+    const auto recorded = [&] {
+        KConfig state(QStringLiteral("dmt-material-colorsrc"), KConfig::SimpleConfig);
+        state.reparseConfiguration();
+        return state.group("AccentBeforeMaterial").readEntry("Recorded", false);
+    };
+    const auto runWatch = [&] {
+        KConfig state(QStringLiteral("dmt-material-colorsrc"), KConfig::SimpleConfig);
+        return watchPalette(state, app);
+    };
+
+    // Startup restores the recorded accent and applies it.
+    if (!seed(QStringLiteral("DMTDark"), temporary, false, original, true, true) || !runWatch())
+        return fail(__LINE__);
+    if (std::get<0>(readGlobals()) != original || !std::get<1>(readGlobals()) || recorded())
+        return fail(__LINE__);
+    {
+        QFile log(stubLog);
+        if (!log.open(QIODevice::ReadOnly) || !QString::fromUtf8(log.readAll()).contains(QStringLiteral("--accent-color #ff0a141e")))
+            return fail(__LINE__);
+    }
+    // A recorded accent without the wallpaper key restores absence.
+    if (!seed(QStringLiteral("DMTDark"), temporary, false, original, true, false) || !runWatch())
+        return fail(__LINE__);
+    if (std::get<0>(readGlobals()) != original || std::get<2>(readGlobals()) || recorded())
+        return fail(__LINE__);
+    // A manually changed accent is preserved and the record retired.
+    if (!seed(QStringLiteral("DMTDark"), {1, 2, 3, 255}, false, original, true, true) || !runWatch())
+        return fail(__LINE__);
+    if (std::get<0>(readGlobals()) != QList<int>{1, 2, 3, 255} || std::get<1>(readGlobals()) || recorded())
+        return fail(__LINE__);
+    // A manually changed wallpaper flag is preserved likewise.
+    if (!seed(QStringLiteral("DMTDark"), temporary, true, original, true, true) || !runWatch())
+        return fail(__LINE__);
+    if (std::get<0>(readGlobals()) != temporary || !std::get<1>(readGlobals()) || recorded())
+        return fail(__LINE__);
+    // An active Material scheme leaves the record alone.
+    if (!seed(QStringLiteral("DMTDarkMaterial"), temporary, false, original, true, true))
+        return fail(__LINE__);
+    {
+        KConfig state(QStringLiteral("dmt-material-colorsrc"), KConfig::SimpleConfig);
+        QLockFile lock(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)
+                       + QStringLiteral("/dmt-material-update.lock"));
+        if (!lock.tryLock() || recoverPendingAccent(state) || !recorded())
+            return fail(__LINE__);
+    }
+    // A failed kdeglobals write retains the record.
+    if (!seed(QStringLiteral("DMTDark"), temporary, false, original, true, true))
+        return fail(__LINE__);
+    const auto originalPermissions = QFile::permissions(configDir);
+    if (!QFile::setPermissions(configDir, originalPermissions & ~QFile::WriteOwner))
+        return fail(__LINE__);
+    // Privileged package builders may be able to write despite the mode.
+    QTemporaryFile probe(configDir + QStringLiteral("/write-probe-XXXXXX"));
+    const bool writeDenied = !probe.open();
+    if (writeDenied)
+        runWatch();
+    if (!QFile::setPermissions(configDir, originalPermissions))
+        return fail(__LINE__);
+    if (writeDenied && (std::get<0>(readGlobals()) != temporary || !recorded())) {
+        qWarning("Accent recovery self-test lost the pending accent after a failed write");
+        return fail(__LINE__);
+    }
+    // A failed Plasma apply can be retried on the next startup.
+    if (!seed(QStringLiteral("DMTDark"), temporary, false, original, true, true))
+        return fail(__LINE__);
+    qputenv("DMT_STUB_FAIL", "1");
+    runWatch();
+    qunsetenv("DMT_STUB_FAIL");
+    if (std::get<0>(readGlobals()) != temporary || !recorded()) {
+        qWarning("Accent recovery self-test lost the pending accent after a failed apply");
+        return fail(__LINE__);
+    }
+    if (!runWatch() || std::get<0>(readGlobals()) != original || recorded()) {
+        qWarning("Accent recovery self-test could not retry the apply");
+        return fail(__LINE__);
+    }
+    // A selection made while the helper runs must win in the palette too.
+    if (!seed(QStringLiteral("DMTDark"), temporary, false, original, true, true))
+        return fail(__LINE__);
+    qputenv("DMT_STUB_CHANGES_ACCENT", "1");
+    const bool recovered = runWatch();
+    qunsetenv("DMT_STUB_CHANGES_ACCENT");
+    QFile changedAccentLog(stubLog);
+    if (!recovered || std::get<0>(readGlobals()) != QList<int>{50, 60, 70} || recorded()
+        || !changedAccentLog.open(QIODevice::ReadOnly)
+        || !changedAccentLog.readAll().endsWith("--accent-color #ff323c46\n"))
+        return fail(__LINE__);
+    // A held update lock (racing --select) blocks recovery. The holder must
+    // be a separate process: flock locks are per-process, so an in-process
+    // QLockFile would not block the watcher.
+    if (!seed(QStringLiteral("DMTDark"), temporary, false, original, true, true))
+        return fail(__LINE__);
+    QProcess holder;
+    holder.start(QCoreApplication::applicationFilePath(), {QStringLiteral("--hold-update-lock")});
+    if (!holder.waitForReadyRead(5000) || holder.readAllStandardOutput().trimmed() != "locked") {
+        qWarning("Accent recovery self-test could not acquire the update lock in the holder");
+        return fail(__LINE__);
+    }
+    const bool watched = runWatch();
+    holder.kill();
+    holder.waitForFinished(5000);
+    const bool held = watched && std::get<0>(readGlobals()) == temporary && recorded();
+    if (!held)
+        qWarning("Accent recovery self-test changed the accent while another process held the update lock");
+    return held;
+}
 #endif
 
 int main(int argc, char **argv)
@@ -470,6 +704,17 @@ int main(int argc, char **argv)
 #ifdef DMT_PALETTE_SELF_TEST
     if (args == QStringList{QStringLiteral("--self-test")})
         return selfTest() ? 0 : 1;
+    if (args == QStringList{QStringLiteral("--self-test-accent")})
+        return accentSelfTest(app) ? 0 : 1;
+    if (args == QStringList{QStringLiteral("--hold-update-lock")}) {
+        QLockFile lock(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)
+                       + QStringLiteral("/dmt-material-update.lock"));
+        if (!lock.tryLock())
+            return 1;
+        QTextStream(stdout) << "locked" << Qt::endl;
+        QTimer::singleShot(10000, &app, &QCoreApplication::quit);
+        return app.exec();
+    }
 #endif
     KConfig state(QStringLiteral("dmt-material-colorsrc"), KConfig::SimpleConfig);
     if (args.size() == 2 && args.first() == QLatin1String("--select")
