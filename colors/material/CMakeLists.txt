@@ -21,6 +21,10 @@ if(BUILD_TESTING)
     target_compile_definitions(dmt-material-colors PRIVATE DMT_PALETTE_SELF_TEST)
     add_test(NAME dmt-material-palette COMMAND dmt-material-colors --self-test)
     add_test(NAME dmt-material-accent-recovery COMMAND dmt-material-colors --self-test-accent)
+    add_test(NAME dmt-material-accent-transitions
+        COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/test-accent-transitions.sh
+            $<TARGET_FILE:dmt-material-colors>
+            ${CMAKE_CURRENT_SOURCE_DIR}/../DMTDark.colors)
     add_test(NAME dmt-material-autostart
         COMMAND ${CMAKE_COMMAND}
             -DGENERATED_DESKTOP_FILE=${CMAKE_CURRENT_BINARY_DIR}/dmt-material-colors.desktop
