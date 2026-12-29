@@ -371,6 +371,23 @@ bool finishFixedFromPastel(KConfig &globals, const KConfigGroup &pending, const 
     return true;
 }
 
+// Finish a managed Material -> Pastel switch only once Pastel is active.
+// If the keys changed after the snapshot (a newer manual edit), leave them.
+bool finishPastelFromMaterial(KConfig &globals, const KConfigGroup &pending, const KConfigGroup &saved)
+{
+    globals.reparseConfiguration();
+    auto general = globals.group("General");
+    if (!isPastelScheme(general.readEntry("ColorScheme", QString{})) || !sameAccentKeys(general, pending))
+        return true;
+    restoreAccent(general, saved);
+    general.writeEntry("accentColorFromWallpaper", true, KConfig::Notify);
+    if (!globals.sync()) {
+        qWarning("Cannot restore the Pastel accent after Material");
+        return false;
+    }
+    return true;
+}
+
 bool changeMode(const QString &mode, KConfig &state)
 {
     const QString current = activeScheme();
@@ -431,8 +448,10 @@ bool changeMode(const QString &mode, KConfig &state)
     // The pre-dynamic baseline remains reserved for a completed Fixed exit.
     const bool fixedFromPastel = !material && !pastel && isPastelScheme(current)
         && saved.readEntry("Recorded", false) && !staleLegacyFallback;
+    const bool pastelFromMaterial = pastel && isMaterialScheme(current)
+        && saved.readEntry("Recorded", false) && !saved.readEntry("LegacyPastelFallback", false);
     const bool managedPastelExit = (material && isPastelScheme(current)) || fixedFromPastel;
-    if (managedPastelExit || enteringDynamic) {
+    if (managedPastelExit || enteringDynamic || pastelFromMaterial) {
         pending.deleteGroup();
         for (auto entry = previous.cbegin(); entry != previous.cend(); ++entry)
             pending.writeEntry(entry.key().constData(), entry.value());
@@ -450,7 +469,7 @@ bool changeMode(const QString &mode, KConfig &state)
     if (material) {
         general.writeEntry("AccentColor", QList<int>{0, 0, 0, 0}, KConfig::Notify);
         general.writeEntry("accentColorFromWallpaper", false, KConfig::Notify);
-    } else if (pastel) {
+    } else if (pastel && !pastelFromMaterial) {
         if (isMaterialScheme(current) && saved.readEntry("Recorded", false))
             restoreAccent(general, saved);
         general.writeEntry("accentColorFromWallpaper", true, KConfig::Notify);
@@ -460,13 +479,13 @@ bool changeMode(const QString &mode, KConfig &state)
     }
 
     const auto attempted = accentKeys(general);
-    const bool synced = fixedFromPastel || globals.sync();
+    const bool synced = fixedFromPastel || pastelFromMaterial || globals.sync();
     const QString applied = synced && applyScheme({target}) ? target : activeScheme();
     // Plasma may already have switched between light and dark variants of
     // the requested dynamic mode by the time a delayed helper reports back.
     const bool reachedMode = material ? isMaterialScheme(applied) : pastel ? isPastelScheme(applied) : applied == target;
     if (!synced || !reachedMode) {
-        if (fixedFromPastel)
+        if (fixedFromPastel || pastelFromMaterial)
             return false;
         globals.reparseConfiguration();
         if (accentKeys(general) == attempted) {
@@ -497,6 +516,8 @@ bool changeMode(const QString &mode, KConfig &state)
     }
     if (fixedFromPastel && !finishFixedFromPastel(globals, pending, saved))
         return false;
+    if (pastelFromMaterial && !finishPastelFromMaterial(globals, pending, saved))
+        return false;
     pending.deleteGroup();
     if (pastel && saved.readEntry("Recorded", false) && !saved.readEntry("LegacyPastelFallback", false))
         saved.writeEntry("MaterialOwnsAccent", false);
@@ -514,6 +535,12 @@ void finishMaterialEntry(KConfig &state)
     state.reparseConfiguration();
     auto pending = state.group("AccentBeforePaletteTransition");
     if (!pending.readEntry("PendingPaletteTransition", false))
+        return;
+    // A Material -> Pastel snapshot is not finished while Material is
+    // still active; its keys must stay temporary until Pastel applies.
+    if (isMaterialScheme(pending.readEntry("SourceScheme", QString{}))
+        && !pending.readEntry("ToMaterial", false)
+        && pending.readEntry("FirstDynamicFrom", QString{}).isEmpty())
         return;
     pending.deleteGroup();
     if (!state.sync())
@@ -575,6 +602,19 @@ bool recoverPendingAccent(KConfig &state)
             if (!state.sync())
                 qWarning("Cannot clear the completed Pastel exit snapshot");
             return !isMaterialScheme(general.readEntry("ColorScheme", QString{}));
+        }
+        if (!toMaterial && isMaterialScheme(sourceScheme) && firstDynamicFrom.isEmpty()
+            && isPastelScheme(schemeNow) && saved.readEntry("Recorded", false)
+            && !saved.readEntry("LegacyPastelFallback", false)) {
+            // A Pastel variant confirms the switch; finish it unless the
+            // keys were edited after the snapshot was taken.
+            if (!finishPastelFromMaterial(globals, pending, saved))
+                return true; // Keep the snapshot for the next startup.
+            pending.deleteGroup();
+            saved.writeEntry("MaterialOwnsAccent", false);
+            if (!state.sync())
+                qWarning("Cannot clear the pending DMT palette transition snapshot");
+            return true;
         }
         if (!interruptedFirstMaterial && isPastelScheme(schemeNow) && saved.readEntry("Recorded", false)) {
             // Only undo our interrupted write. Keep any later user edit.
