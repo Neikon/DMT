@@ -9,34 +9,42 @@ BIN=${1:?usage: test-accent-transitions.sh <dmt-material-colors> <DMTDark.colors
 TEMPLATE=${2:?usage: test-accent-transitions.sh <dmt-material-colors> <DMTDark.colors>}
 
 ROOT=$(mktemp -d "${TMPDIR:-/tmp}/dmt-accent-transitions.XXXXXX") || exit 1
-stop_watcher() {
-    lockfile="$ROOT/runtime/dmt-material-watch.lock"
-    [ -s "$lockfile" ] || return 0
-    IFS= read -r watcher_pid < "$lockfile" || return 0
+watcher_lock="$ROOT/runtime/dmt-material-watch.lock"
+
+read_watcher_pid() {
+    [ -s "$watcher_lock" ] && IFS= read -r watcher_pid < "$watcher_lock" || return 1
     case "$watcher_pid" in
         ''|*[!0-9]*) return 1 ;;
     esac
+}
+
+watcher_running() {
     process="/proc/$watcher_pid"
-    if [ -r "$process/environ" ] &&
-        tr '\000' '\n' 2>/dev/null < "$process/environ" | grep -Fxq "XDG_RUNTIME_DIR=$ROOT/runtime"; then
+    # A terminated process can keep its PID under a container that does
+    # not reap orphans, but its environment is already gone.
+    [ -r "$process/environ" ] &&
+        tr '\000' '\n' 2>/dev/null < "$process/environ" | grep -Fxq "XDG_RUNTIME_DIR=$ROOT/runtime"
+}
+
+stop_watcher() {
+    if read_watcher_pid && watcher_running; then
         kill "$watcher_pid" 2>/dev/null || true
         attempt=0
-        while kill -0 "$watcher_pid" 2>/dev/null; do
-            if [ "$attempt" -ge 100 ]; then
-                kill -9 "$watcher_pid" 2>/dev/null || true
-                sleep 0.2
+        while watcher_running; do
+            if [ "$attempt" -eq 100 ]; then
+                kill -KILL "$watcher_pid" 2>/dev/null || true
             fi
-            [ "$attempt" -ge 120 ] && break
+            [ "$attempt" -lt 120 ] || return 1
             sleep 0.05
             attempt=$((attempt + 1))
         done
-        kill -0 "$watcher_pid" 2>/dev/null || rm -f "$lockfile"
     fi
+    rm -f "$watcher_lock"
 }
 
 wait_for_watcher() {
     attempt=0
-    while [ ! -s "$XDG_RUNTIME_DIR/dmt-material-watch.lock" ]; do
+    until read_watcher_pid && watcher_running; do
         [ "$attempt" -lt 100 ] || fail "watcher did not start"
         sleep 0.05
         attempt=$((attempt + 1))
@@ -153,7 +161,7 @@ saved_wallpaper() { value "$STATE" accentColorFromWallpaper; }
 pending() { has_key "$STATE" PendingPaletteTransition && [ "$(value "$STATE" PendingPaletteTransition)" = true ] && echo true || echo false; }
 
 reset() {
-    stop_watcher
+    stop_watcher || fail "watcher did not stop"
     rm -f "$GLOBALS" "$STATE" "$DMT_STUB_LOG" \
         "$XDG_RUNTIME_DIR/dmt-material-update.lock" \
         "$XDG_RUNTIME_DIR/dmt-material-watch.lock"
