@@ -19,6 +19,10 @@ class PlasmaPanelOpacityTest : public QObject
     QString m_configHome;
     QString m_basePanel;
     QString m_basePopup;
+    QString m_baseButton;
+    QString m_baseLineedit;
+    QString m_baseSwitch;
+    QString m_baseSlider;
 
     static bool writeFile(const QString &path, const QByteArray &contents)
     {
@@ -86,8 +90,44 @@ class PlasmaPanelOpacityTest : public QObject
             popup += "<rect class=\"ColorScheme-Background\" style=\"opacity:0.92;fill:currentColor\"/>";
         m_basePanel = "<svg><path class=\"ColorScheme-Background\" style=\"opacity:0.9;fill:currentColor\"/></svg>";
         m_basePopup = popup;
+        m_baseButton = "<svg>";
+        for (int i = 0; i < 9; ++i)
+            m_baseButton += "<rect class=\"ColorScheme-ButtonBackground\" style=\"opacity:0.94;fill:currentColor\"/>";
+        m_baseButton += "</svg>";
+        m_baseLineedit = "<svg>";
+        for (int i = 0; i < 9; ++i)
+            m_baseLineedit += "<rect class=\"ColorScheme-ViewBackground\" style=\"opacity:0.92;fill:currentColor\"/>";
+        m_baseLineedit += "</svg>";
+        m_baseSwitch = "<svg>";
+        for (int i = 0; i < 5; ++i)
+            m_baseSwitch += "<rect class=\"ColorScheme-ViewBackground\" style=\"opacity:1;fill:currentColor;fill-opacity:1;stroke-width:1.5\"/>";
+        for (int i = 0; i < 3; ++i)
+            m_baseSwitch += "<rect class=\"ColorScheme-ViewBackground\" style=\"fill:currentColor;fill-opacity:1;stroke-width:1.5\"/>";
+        for (int i = 0; i < 2; ++i)
+            m_baseSwitch += "<rect class=\"ColorScheme-Highlight\" style=\"opacity:1;fill:currentColor;fill-opacity:1;stroke-width:1.5\"/>";
+        m_baseSwitch += "<rect class=\"ColorScheme-Highlight\" style=\"fill:currentColor;fill-opacity:1;stroke-width:1.5\"/>";
+        m_baseSwitch += "<circle class=\"ColorScheme-ButtonBackground\" style=\"fill:currentColor;fill-opacity:1;stroke:currentColor;stroke-opacity:0.50\"/>";
+        m_baseSwitch += "</svg>";
+        m_baseSlider = "<svg>";
+        for (int i = 0; i < 2; ++i)
+            m_baseSlider += "<rect class=\"ColorScheme-ButtonBackground\" style=\"fill:currentColor;fill-opacity:1;stroke-width:0.999996\"/>";
+        for (int i = 0; i < 2; ++i)
+            m_baseSlider += "<rect class=\"ColorScheme-Highlight\" style=\"opacity:1;fill:currentColor;fill-opacity:1;stroke-width:0.999996\"/>";
+        for (int i = 0; i < 2; ++i)
+            m_baseSlider += "<circle class=\"ColorScheme-ButtonBackground\" style=\"opacity:1;fill:currentColor;fill-opacity:1;stroke:currentColor;stroke-opacity:0.50\"/>";
+        for (int i = 0; i < 2; ++i)
+            m_baseSlider += "<circle class=\"ColorScheme-ButtonHover\" style=\"opacity:1;fill:currentColor;fill-opacity:1;stroke:currentColor;stroke-opacity:0.50\"/>";
+        // Inactive groove-center rail, then the highlighted center (its
+        // opacity:1 prefix keeps it out of the inactive-rail needle).
+        m_baseSlider += "<rect style=\"fill:#666666;fill-opacity:1;stroke-width:0.999997\"/>";
+        m_baseSlider += "<rect style=\"opacity:1;fill:#666666;fill-opacity:1;stroke-width:0.999997\"/>";
+        m_baseSlider += "</svg>";
         writeFile(themeDir(QStringLiteral("dmt")) + QStringLiteral("/widgets/panel-background.svg"), m_basePanel.toLocal8Bit());
         writeFile(themeDir(QStringLiteral("dmt")) + QStringLiteral("/dialogs/background.svg"), m_basePopup.toLocal8Bit());
+        writeFile(themeDir(QStringLiteral("dmt")) + QStringLiteral("/widgets/button.svg"), m_baseButton.toLocal8Bit());
+        writeFile(themeDir(QStringLiteral("dmt")) + QStringLiteral("/widgets/lineedit.svg"), m_baseLineedit.toLocal8Bit());
+        writeFile(themeDir(QStringLiteral("dmt")) + QStringLiteral("/widgets/switch.svg"), m_baseSwitch.toLocal8Bit());
+        writeFile(themeDir(QStringLiteral("dmt")) + QStringLiteral("/widgets/slider.svg"), m_baseSlider.toLocal8Bit());
         writeMetadata(QStringLiteral("dmt"), 90, 100);
     }
 
@@ -128,29 +168,29 @@ private Q_SLOTS:
     {
         QVERIFY(Darkly::applyPlasmaBackgroundOpacities({}));
         QCOMPARE(currentTheme(), QStringLiteral("dmt"));
-        QVERIFY(!QFile::exists(themeDir(QStringLiteral("dmt-panel-v10-90-100"))));
+        QVERIFY(!QFile::exists(themeDir(QStringLiteral("dmt-panel-v11-90-100-100"))));
         QVERIFY((Darkly::plasmaBackgroundOpacities() == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{}}));
     }
 
     void testPopupOnlyScalesNineFills()
     {
         QVERIFY(Darkly::applyPlasmaBackgroundOpacities({90, 45}));
-        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v10-90-45"));
-        const auto popup = readFile(themeDir(QStringLiteral("dmt-panel-v10-90-45")) + QStringLiteral("/dialogs/background.svg"));
+        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v11-90-45-100"));
+        const auto popup = readFile(themeDir(QStringLiteral("dmt-panel-v11-90-45-100")) + QStringLiteral("/dialogs/background.svg"));
         QCOMPARE(countOccurrences(popup, "opacity:0.414;fill:currentColor"), 9);
         QCOMPARE(countOccurrences(popup, "opacity:0.92;fill:currentColor"), 0);
         QVERIFY(popup.contains("<mask id=\"m\"/>"));
         // Panel default: asset stays byte-identical to the base theme.
-        QCOMPARE(readFile(themeDir(QStringLiteral("dmt-panel-v10-90-45")) + QStringLiteral("/widgets/panel-background.svg")), m_basePanel.toLocal8Bit());
+        QCOMPARE(readFile(themeDir(QStringLiteral("dmt-panel-v11-90-45-100")) + QStringLiteral("/widgets/panel-background.svg")), m_basePanel.toLocal8Bit());
     }
 
     void testPanelOnlyKeepsPopupByteIdentical()
     {
         QVERIFY(Darkly::applyPlasmaBackgroundOpacities({40, 100}));
-        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v10-40-100"));
-        const auto panel = readFile(themeDir(QStringLiteral("dmt-panel-v10-40-100")) + QStringLiteral("/widgets/panel-background.svg"));
+        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v11-40-100-100"));
+        const auto panel = readFile(themeDir(QStringLiteral("dmt-panel-v11-40-100-100")) + QStringLiteral("/widgets/panel-background.svg"));
         QCOMPARE(countOccurrences(panel, "opacity:0.4;fill:currentColor"), 1);
-        QCOMPARE(readFile(themeDir(QStringLiteral("dmt-panel-v10-40-100")) + QStringLiteral("/dialogs/background.svg")), m_basePopup.toLocal8Bit());
+        QCOMPARE(readFile(themeDir(QStringLiteral("dmt-panel-v11-40-100-100")) + QStringLiteral("/dialogs/background.svg")), m_basePopup.toLocal8Bit());
     }
 
     void testIndependentAndInvalid()
@@ -159,14 +199,20 @@ private Q_SLOTS:
         QVERIFY((Darkly::plasmaBackgroundOpacities() == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{40, 45}}));
         QVERIFY(!Darkly::applyPlasmaBackgroundOpacities({101, 45}));
         QVERIFY(!Darkly::applyPlasmaBackgroundOpacities({40, -1}));
-        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v10-40-45"));
+        QVERIFY(!Darkly::applyPlasmaBackgroundOpacities({40, 45, 101}));
+        QVERIFY(!Darkly::applyPlasmaBackgroundOpacities({40, 45, -1}));
+        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v11-40-45-100"));
     }
 
     void testLegacyRecognition()
     {
         writeMetadata(QStringLiteral("dmt-panel-v9-40-45-44"), 40, 45, 44);
         setTheme(QStringLiteral("dmt-panel-v9-40-45-44"));
-        QVERIFY((Darkly::plasmaBackgroundOpacities() == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{40, 45}}));
+        QVERIFY((Darkly::plasmaBackgroundOpacities() == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{40, 45, 44}}));
+
+        writeMetadata(QStringLiteral("dmt-panel-v10-40-45"), 40, 45);
+        setTheme(QStringLiteral("dmt-panel-v10-40-45"));
+        QVERIFY((Darkly::plasmaBackgroundOpacities() == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{40, 45, 100}}));
 
         writeMetadata(QStringLiteral("dmt-panel-v7-30-60"), 30, 60);
         setTheme(QStringLiteral("dmt-panel-v7-30-60"));
@@ -188,24 +234,99 @@ private Q_SLOTS:
     {
         writeMetadata(QStringLiteral("dmt-panel-v9-40-45-44"), 40, 45, 44);
         setTheme(QStringLiteral("dmt-panel-v9-40-45-44"));
-        QVERIFY(Darkly::applyPlasmaBackgroundOpacities({40, 45}));
-        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v10-40-45"));
+        // Changing a value preserves the experimental controls value.
+        QVERIFY(Darkly::applyPlasmaBackgroundOpacities({40, 50, 44}));
+        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v11-40-50-44"));
         QVERIFY(QFile::exists(themeDir(QStringLiteral("dmt-panel-v9-40-45-44")) + QStringLiteral("/metadata.json")));
 
-        // Palette refresh leaves legacy variants untouched.
+        // Palette refresh leaves experimental variants untouched.
         setTheme(QStringLiteral("dmt-panel-v9-40-45-44"));
         Darkly::refreshPlasmaPanelStyle();
         QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v9-40-45-44"));
+    }
+
+    void testV10MigrationPrunesOnlyGenerated()
+    {
+        writeMetadata(QStringLiteral("dmt-panel-v10-40-45"), 40, 45);
+        setTheme(QStringLiteral("dmt-panel-v10-40-45"));
+        QVERIFY(Darkly::applyPlasmaBackgroundOpacities({40, 45}));
+        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v11-40-45-100"));
+        QVERIFY(!QFile::exists(themeDir(QStringLiteral("dmt-panel-v10-40-45"))));
+
+        // A v10 directory whose metadata disagrees with its name is not
+        // provably generated and must survive an apply from the base theme.
+        writeMetadata(QStringLiteral("dmt-panel-v10-10-20"), 10, 21);
+        setTheme(QStringLiteral("dmt"));
+        QVERIFY(Darkly::applyPlasmaBackgroundOpacities({40, 45}));
+        QVERIFY(QFile::exists(themeDir(QStringLiteral("dmt-panel-v10-10-20")) + QStringLiteral("/metadata.json")));
+    }
+
+    void testControlsOnlyScalesBackgrounds()
+    {
+        QVERIFY(Darkly::applyPlasmaBackgroundOpacities({90, 100, 45}));
+        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v11-90-100-45"));
+        QVERIFY((Darkly::plasmaBackgroundOpacities() == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{90, 100, 45}}));
+        // Panel and popup defaults: assets stay byte-identical.
+        QCOMPARE(readFile(themeDir(QStringLiteral("dmt-panel-v11-90-100-45")) + QStringLiteral("/widgets/panel-background.svg")), m_basePanel.toLocal8Bit());
+        QCOMPARE(readFile(themeDir(QStringLiteral("dmt-panel-v11-90-100-45")) + QStringLiteral("/dialogs/background.svg")), m_basePopup.toLocal8Bit());
+        const auto button = readFile(themeDir(QStringLiteral("dmt-panel-v11-90-100-45")) + QStringLiteral("/widgets/button.svg"));
+        QCOMPARE(countOccurrences(button, "opacity:0.423;fill:currentColor"), 9);
+        QCOMPARE(countOccurrences(button, "opacity:0.94;fill:currentColor"), 0);
+        const auto lineedit = readFile(themeDir(QStringLiteral("dmt-panel-v11-90-100-45")) + QStringLiteral("/widgets/lineedit.svg"));
+        QCOMPARE(countOccurrences(lineedit, "opacity:0.414;fill:currentColor"), 9);
+        const auto switchSvg = readFile(themeDir(QStringLiteral("dmt-panel-v11-90-100-45")) + QStringLiteral("/widgets/switch.svg"));
+        // Only the inactive ViewBackground track fades; active Highlight and
+        // the handle keep their original fill-opacity.
+        QCOMPARE(countOccurrences(switchSvg, "fill-opacity:0.45;"), 8);
+        QCOMPARE(countOccurrences(switchSvg, "fill-opacity:1;"), 4);
+        const auto slider = readFile(themeDir(QStringLiteral("dmt-panel-v11-90-100-45")) + QStringLiteral("/widgets/slider.svg"));
+        // Only the groove ends and the inactive rail center fade; Highlight,
+        // thumb, hover and the highlighted rail center stay.
+        QCOMPARE(countOccurrences(slider, "fill-opacity:0.45;"), 3);
+        QCOMPARE(countOccurrences(slider, "fill-opacity:1;"), 7);
+    }
+
+    void testControlsZeroKeepsStateIndicators()
+    {
+        QVERIFY(Darkly::applyPlasmaBackgroundOpacities({90, 100, 0}));
+        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v11-90-100-0"));
+        const auto button = readFile(themeDir(QStringLiteral("dmt-panel-v11-90-100-0")) + QStringLiteral("/widgets/button.svg"));
+        QCOMPARE(countOccurrences(button, "opacity:0;fill:currentColor"), 9);
+        const auto switchSvg = readFile(themeDir(QStringLiteral("dmt-panel-v11-90-100-0")) + QStringLiteral("/widgets/switch.svg"));
+        QCOMPARE(countOccurrences(switchSvg, "fill-opacity:0;"), 8);
+        QCOMPARE(countOccurrences(switchSvg, "fill-opacity:1;"), 4);
+        const auto slider = readFile(themeDir(QStringLiteral("dmt-panel-v11-90-100-0")) + QStringLiteral("/widgets/slider.svg"));
+        QCOMPARE(countOccurrences(slider, "fill-opacity:0;"), 3);
+        QCOMPARE(countOccurrences(slider, "fill-opacity:1;"), 7);
+    }
+
+    void testControlsDefaultLeavesAssetsUnchanged()
+    {
+        QVERIFY(Darkly::applyPlasmaBackgroundOpacities({40, 100}));
+        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v11-40-100-100"));
+        QCOMPARE(readFile(themeDir(QStringLiteral("dmt-panel-v11-40-100-100")) + QStringLiteral("/widgets/button.svg")), m_baseButton.toLocal8Bit());
+        QCOMPARE(readFile(themeDir(QStringLiteral("dmt-panel-v11-40-100-100")) + QStringLiteral("/widgets/lineedit.svg")), m_baseLineedit.toLocal8Bit());
+        QCOMPARE(readFile(themeDir(QStringLiteral("dmt-panel-v11-40-100-100")) + QStringLiteral("/widgets/switch.svg")), m_baseSwitch.toLocal8Bit());
+        QCOMPARE(readFile(themeDir(QStringLiteral("dmt-panel-v11-40-100-100")) + QStringLiteral("/widgets/slider.svg")), m_baseSlider.toLocal8Bit());
     }
 
     void testRefreshCurrentVariant()
     {
         QVERIFY(Darkly::applyPlasmaBackgroundOpacities({40, 45}));
         Darkly::refreshPlasmaPanelStyle();
-        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v10-40-45"));
+        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v11-40-45-100"));
         setTheme(QStringLiteral("dmt"));
         Darkly::refreshPlasmaPanelStyle();
         QCOMPARE(currentTheme(), QStringLiteral("dmt"));
+    }
+
+    void testRefreshMigratesV10()
+    {
+        writeMetadata(QStringLiteral("dmt-panel-v10-40-45"), 40, 45);
+        setTheme(QStringLiteral("dmt-panel-v10-40-45"));
+        Darkly::refreshPlasmaPanelStyle();
+        QCOMPARE(currentTheme(), QStringLiteral("dmt-panel-v11-40-45-100"));
+        QVERIFY(!QFile::exists(themeDir(QStringLiteral("dmt-panel-v10-40-45"))));
     }
 };
 

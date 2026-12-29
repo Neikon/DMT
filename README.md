@@ -85,7 +85,7 @@ Reopen the app after changing the opacity.
 
 ## Plasma panel opacity
 
-With **DMT** selected in **Plasma Style**, open **DMT Settings → Transparency → Plasma** and adjust **Panel background** (default 90%) and **Popup background** (default 100%) from 0% to 100%. Click **Apply** to update all Plasma panels. The popup background is shared by panel popups and the Kickoff launcher. The sliders change the background fills. KWin's active blur effect controls the blur behind them. DMT replaces the current custom opacity variant each time you apply a different value. The defaults 90%/100% restore the original DMT Plasma style and remove the custom variant.
+With **DMT** selected in **Plasma Style**, open **DMT Settings → Transparency → Plasma** and adjust **Panel background** (default 90%), **Popup background** (default 100%) and **Control backgrounds** (default 100%) from 0% to 100%. Click **Apply** to update all Plasma panels. The popup background is shared by panel popups and the Kickoff launcher. Control backgrounds cover buttons, fields, switches and sliders without changing the popup background; switch and slider state indicators stay visible when control backgrounds are transparent. The sliders change the background fills. KWin's active blur effect controls the blur behind them. DMT replaces the current custom opacity variant each time you apply a different value. The defaults 90%/100%/100% restore the original DMT Plasma style and remove the custom variant.
 
 Plasma may take a moment to redraw the panel after applying a change. If it still shows the old opacity, right-click the panel, enter **Edit Mode**, then exit. Signing out and back in also refreshes the panel.
 
