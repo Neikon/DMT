@@ -473,7 +473,7 @@ bool changeMode(const QString &mode, KConfig &state)
         if (isMaterialScheme(current) && saved.readEntry("Recorded", false))
             restoreAccent(general, saved);
         general.writeEntry("accentColorFromWallpaper", true, KConfig::Notify);
-    } else if (!fixedFromPastel && saved.readEntry("Recorded", false) && !staleLegacyFallback) {
+    } else if (!pastel && !fixedFromPastel && saved.readEntry("Recorded", false) && !staleLegacyFallback) {
         // Pastel keeps its own accent until Plasma confirms the Fixed scheme.
         restoreAccent(general, saved);
     }
