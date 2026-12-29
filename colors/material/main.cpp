@@ -486,14 +486,15 @@ bool recoverPendingAccent(KConfig &state)
     state.reparseConfiguration();
     auto saved = state.group("AccentBeforeMaterial");
     auto pending = state.group("AccentBeforePaletteTransition");
+    bool interruptedFirstMaterial = false;
     if (pending.readEntry("PendingPaletteTransition", false)) {
         const QString schemeNow = general.readEntry("ColorScheme", QString{});
         const QString firstDynamicFrom = pending.readEntry("FirstDynamicFrom", QString{});
         const bool toMaterial = pending.readEntry("ToMaterial", false);
         // Keep the existing Material recovery even if Plasma left DMT before
         // applying Material. A newer accent is handled as an abandoned entry.
-        const bool recoverTemporaryMaterial = toMaterial && !isPastelScheme(schemeNow) && hasTemporaryAccent(general);
-        if (!firstDynamicFrom.isEmpty() && !recoverTemporaryMaterial) {
+        interruptedFirstMaterial = !firstDynamicFrom.isEmpty() && toMaterial && hasTemporaryAccent(general);
+        if (!firstDynamicFrom.isEmpty() && !interruptedFirstMaterial) {
             const bool enteredMode = toMaterial ? hasTemporaryAccent(general) : general.readEntry("accentColorFromWallpaper", false);
             const bool wroteAccent = enteredMode && (toMaterial || sameAccentKey(general, pending, "AccentColor"));
             if (schemeNow == firstDynamicFrom && wroteAccent) {
@@ -512,7 +513,7 @@ bool recoverPendingAccent(KConfig &state)
                 qWarning("Cannot clear the pending DMT palette entry snapshot");
             return true;
         }
-        if (isPastelScheme(schemeNow) && saved.readEntry("Recorded", false)) {
+        if (!interruptedFirstMaterial && isPastelScheme(schemeNow) && saved.readEntry("Recorded", false)) {
             // Only undo our interrupted write. Keep any later user edit.
             const bool wroteAccent = toMaterial ? hasTemporaryAccent(general) : sameAccentKeys(general, saved);
             if (wroteAccent) {
@@ -531,10 +532,13 @@ bool recoverPendingAccent(KConfig &state)
                 qWarning("Cannot clear the pending DMT palette transition snapshot");
             return true;
         }
-        // Fixed was already applied (or the baseline is gone): stale.
-        pending.deleteGroup();
-        if (!state.sync())
-            qWarning("Cannot clear the pending DMT palette transition snapshot");
+        // A still-owned first Material attempt uses the normal recovery
+        // below and keeps its snapshot until that recovery succeeds.
+        if (!interruptedFirstMaterial) {
+            pending.deleteGroup();
+            if (!state.sync())
+                qWarning("Cannot clear the pending DMT palette transition snapshot");
+        }
     }
     if (!saved.readEntry("Recorded", false))
         return true;
@@ -550,7 +554,7 @@ bool recoverPendingAccent(KConfig &state)
             return false;
         if (hasTemporaryAccent(general)) {
             restoreAccent(general, saved);
-            if (isPastelScheme(general.readEntry("ColorScheme", QString{})))
+            if (!interruptedFirstMaterial && isPastelScheme(general.readEntry("ColorScheme", QString{})))
                 general.writeEntry("accentColorFromWallpaper", true, KConfig::Notify);
             if (!globals.sync()) {
                 qWarning("Cannot restore the previous Plasma accent settings");
@@ -566,7 +570,10 @@ bool recoverPendingAccent(KConfig &state)
         }
     }
 
-    if (isPastelScheme(general.readEntry("ColorScheme", QString{})) && !saved.readEntry("LegacyPastelFallback", false))
+    if (interruptedFirstMaterial)
+        pending.deleteGroup();
+    if (!interruptedFirstMaterial && isPastelScheme(general.readEntry("ColorScheme", QString{}))
+        && !saved.readEntry("LegacyPastelFallback", false))
         saved.writeEntry("MaterialOwnsAccent", false);
     else
         saved.deleteGroup();
@@ -582,8 +589,11 @@ bool isManagedPastel(KConfig &state)
     if (!isPastelScheme(activeScheme()))
         return false;
     state.reparseConfiguration();
-    auto saved = state.group("AccentBeforeMaterial");
-    return saved.readEntry("Recorded", false) && !saved.readEntry("LegacyPastelFallback", false);
+    const auto saved = state.group("AccentBeforeMaterial");
+    const auto pending = state.group("AccentBeforePaletteTransition");
+    const bool provisionalMaterial = pending.readEntry("PendingPaletteTransition", false)
+        && pending.readEntry("ToMaterial", false) && !pending.readEntry("FirstDynamicFrom", QString{}).isEmpty();
+    return saved.readEntry("Recorded", false) && !saved.readEntry("LegacyPastelFallback", false) && !provisionalMaterial;
 }
 
 bool watchPalette(KConfig &state, QCoreApplication &app)
