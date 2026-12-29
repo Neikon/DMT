@@ -5,6 +5,10 @@
 #include <KConfigGroup>
 #include <QFile>
 #include <QFileInfo>
+#include <QCoreApplication>
+#include <QFontDatabase>
+#include <QFontMetrics>
+#include <QGuiApplication>
 #include <QLockFile>
 #include <QSaveFile>
 #include <QStandardPaths>
@@ -29,6 +33,32 @@ struct Stylesheet {
     QByteArray original;
     QByteArray updated;
 };
+
+int decorationSmallSpacing()
+{
+    // Match KDecoration3::DecorationSettings: the title font's 'M' height,
+    // rounded up to even, quartered with a minimum of 2. QFontDatabase needs
+    // a GUI application, so headless callers (QCoreApplication) use the minimum.
+    // QGuiApplication::instance() is inherited and non-null for a QCoreApplication.
+    if (!qobject_cast<QGuiApplication *>(QCoreApplication::instance()))
+        return 2;
+    int gridUnit = QFontMetrics(QFontDatabase::systemFont(QFontDatabase::TitleFont)).boundingRect(QLatin1Char('M')).height();
+    if (gridUnit % 2 != 0)
+        gridUnit++;
+    return std::max(2, gridUnit / 4);
+}
+
+QByteArray windowCornerRadius()
+{
+    // Same selection as Darkly::Decoration::setScaledCornerRadius: the
+    // Windeco override when set, otherwise the Common fallback. Logical
+    // pixels only; the decoration snaps the scaled value, GTK scales CSS.
+    const KConfig config(QStringLiteral("dmtrc"), KConfig::NoGlobals);
+    const int other = config.group(QStringLiteral("Windeco")).readEntry(QStringLiteral("OtherCornerRadius"), -1);
+    const int effective = other < 0 ? std::clamp(config.group(QStringLiteral("Common")).readEntry(QStringLiteral("CornerRadius"), 8), 1, 8)
+                                   : std::clamp(other, 0, 8);
+    return QByteArray::number(effective * decorationSmallSpacing()) + "px";
+}
 
 bool writeStylesheet(const QString &path, const QByteArray &contents)
 {
@@ -106,7 +136,9 @@ bool prepareStylesheet(int version, bool enabled, const GtkSurfaceOpacity &opaci
             QFile gtk4(QStringLiteral(":/dmt/gtk/gtk4.css"));
             if (!gtk4.open(QIODevice::ReadOnly))
                 return false;
-            style.updated += '\n' + controlColors(gtk4.readAll().trimmed(), opacity);
+            auto gtk4Style = controlColors(gtk4.readAll().trimmed(), opacity);
+            gtk4Style.replace("@DMT_WINDOW_CORNER_RADIUS@", windowCornerRadius());
+            style.updated += '\n' + gtk4Style;
         }
         style.updated += endMarker;
     }
