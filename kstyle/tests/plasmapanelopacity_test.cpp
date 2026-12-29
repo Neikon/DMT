@@ -202,9 +202,13 @@ private Q_SLOTS:
 
     void testDefaultsRestoreBase()
     {
+        QVERIFY(Darkly::applyPlasmaBackgroundOpacities({40, 45, 50}));
+        verifyHashedVariant(QStringLiteral("40-45-50"));
+        QVERIFY(QFile::exists(variantDir()));
         QVERIFY(Darkly::applyPlasmaBackgroundOpacities({}));
         QCOMPARE(currentTheme(), QStringLiteral("dmt"));
-        QVERIFY(!QFile::exists(themeDir(QStringLiteral("dmt-panel-v11-90-100-100"))));
+        const QDir root = QFileInfo(themeDir(QStringLiteral("dmt"))).dir();
+        QCOMPARE(root.entryList(QDir::Dirs | QDir::NoDotAndDotDot), QStringList{QStringLiteral("dmt")});
         QVERIFY((Darkly::plasmaBackgroundOpacities() == std::optional<Darkly::PlasmaBackgroundOpacities>{Darkly::PlasmaBackgroundOpacities{}}));
     }
 
