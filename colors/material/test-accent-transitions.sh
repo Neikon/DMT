@@ -46,7 +46,7 @@ cat > "$ROOT/bin/plasma-apply-colorscheme" <<'STUB'
 printf '%s\n' "$*" >> "$DMT_STUB_LOG"
 if [ "${DMT_STUB_KILL_PARENT:-0}" = 1 ]; then
     case "${1:-}:$(tr '\000' ' ' < "/proc/$PPID/cmdline")" in
-        DMTDark:*dmt-material-colors*--select*fixed*|DMTDarkMaterial:*dmt-material-colors*--select*material*)
+        DMTDark:*dmt-material-colors*--select*fixed*|DMTDarkMaterial:*dmt-material-colors*--select*material*|DMTDarkPastel:*dmt-material-colors*--select*pastel*)
             kill -9 "$PPID" ;;
         *) exit 1 ;;
     esac
@@ -101,7 +101,7 @@ wallpaper_flag() { value "$GLOBALS" accentColorFromWallpaper; }
 recorded() { has_key "$STATE" Recorded && [ "$(value "$STATE" Recorded)" = true ] && echo true || echo false; }
 saved_accent() { value "$STATE" AccentColor; }
 saved_wallpaper() { value "$STATE" accentColorFromWallpaper; }
-pending() { has_key "$STATE" PendingPastelExit && [ "$(value "$STATE" PendingPastelExit)" = true ] && echo true || echo false; }
+pending() { has_key "$STATE" PendingPastelTransition && [ "$(value "$STATE" PendingPastelTransition)" = true ] && echo true || echo false; }
 
 reset() {
     rm -f "$GLOBALS" "$STATE" "$DMT_STUB_LOG" \
@@ -129,10 +129,10 @@ seed_record() { # accent(-=absent) wallpaper(-=absent)
 
 seed_pending() { # accent(-=absent) wallpaper(-=absent); appends after seed_record
     {
-        printf '[AccentBeforePastelExit]\n'
+        printf '[AccentBeforePastelTransition]\n'
         [ "$1" != - ] && printf 'AccentColor=%s\n' "$1"
         [ "$2" != - ] && printf 'accentColorFromWallpaper=%s\n' "$2"
-        printf 'PendingPastelExit=true\n'
+        printf 'PendingPastelTransition=true\n'
     } >> "$STATE"
 }
 
@@ -265,7 +265,7 @@ DMT_STUB_FAIL=1 "$BIN" --select pastel || true
 expect "$(scheme)" DMTDark "failed apply keeps scheme"
 expect "$(wallpaper_flag)" false "failed apply rolls back wallpaper flag"
 expect "$(accent)" "$ORIGINAL" "failed apply rolls back accent"
-expect "$(recorded)" true "failed apply keeps baseline"
+expect "$(recorded)" false "failed entry retires the provisional baseline"
 select_mode pastel
 expect "$(scheme)" DMTDarkPastel "retry applies pastel"
 
@@ -386,5 +386,35 @@ for flag in true false; do
     expect "$(accent)" "$ORIGINAL" "Fixed restores the original baseline after recovery"
     expect "$(wallpaper_flag)" false "Fixed restores the original mode after recovery"
 done
+
+# A first Pastel entry killed before changing scheme must not turn a
+# provisional baseline into the source for a later successful transition.
+for recovery in watch retry; do
+    seed_globals DMTDark "$ORIGINAL" false
+    if DMT_STUB_KILL_PARENT=1 "$BIN" --select pastel; then
+        fail "interrupted Pastel entry reported success"
+    fi
+    expect "$(scheme)" DMTDark "interrupted entry keeps Fixed scheme"
+    expect "$(pending)" true "interrupted entry keeps snapshot"
+    if [ "$recovery" = watch ]; then
+        run_watch
+        expect "$(wallpaper_flag)" false "watcher rolls back interrupted entry"
+        expect "$(recorded)" false "watcher retires provisional record"
+    fi
+    select_mode pastel
+    select_mode fixed
+    expect "$(accent)" "$ORIGINAL" "Fixed restores accent after entry retry"
+    expect "$(wallpaper_flag)" false "Fixed restores original mode after entry retry"
+done
+
+# An externally selected Pastel after a failed first DMT entry has no DMT
+# baseline. Choosing Fixed later must leave the external accent alone.
+seed_globals DMTDark "$ORIGINAL" false
+if DMT_STUB_FAIL=1 "$BIN" --select pastel; then
+    fail "failed first Pastel entry reported success"
+fi
+sed -i 's/^ColorScheme=.*/ColorScheme=DMTDarkPastel/; s/^AccentColor=.*/AccentColor=50,60,70/' "$GLOBALS"
+select_mode fixed
+expect "$(accent)" 50,60,70 "Fixed keeps external accent after failed first entry"
 
 echo "accent-transitions: all scenarios passed"

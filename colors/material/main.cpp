@@ -310,16 +310,15 @@ bool hasTemporaryAccent(const KConfigGroup &general)
         && general.readEntry("AccentColor", QList<int>{}) == QList<int>{0, 0, 0, 0};
 }
 
-// Both accent keys, presence included, as written by restoreAccent.
+bool sameAccentKey(const KConfigGroup &general, const KConfigGroup &saved, const char *key)
+{
+    return general.hasKey(key) == saved.hasKey(key)
+        && general.readEntry(key, QString{}) == saved.readEntry(key, QString{});
+}
+
 bool sameAccentKeys(const KConfigGroup &general, const KConfigGroup &saved)
 {
-    for (const auto &key : {"AccentColor", "accentColorFromWallpaper"}) {
-        if (general.hasKey(key) != saved.hasKey(key))
-            return false;
-        if (general.hasKey(key) && general.readEntry(key, QString{}) != saved.readEntry(key, QString{}))
-            return false;
-    }
-    return true;
+    return sameAccentKey(general, saved, "AccentColor") && sameAccentKey(general, saved, "accentColorFromWallpaper");
 }
 
 bool changeMode(const QString &mode, KConfig &state)
@@ -353,7 +352,7 @@ bool changeMode(const QString &mode, KConfig &state)
     // baseline for both Pastel and Material 3, so existing Material
     // records are reused as-is.
     auto saved = state.group("AccentBeforeMaterial");
-    auto pending = state.group("AccentBeforePastelExit");
+    auto pending = state.group("AccentBeforePastelTransition");
     const bool wasDynamic = isDynamicScheme(current);
     // Existing records without an ownership flag were created for Material.
     const bool materialOwnedAccent = wasDynamic && saved.readEntry("Recorded", false)
@@ -382,16 +381,19 @@ bool changeMode(const QString &mode, KConfig &state)
     } else if (material && saved.readEntry("Recorded", false)) {
         saved.writeEntry("MaterialOwnsAccent", true);
     }
-    // Snapshot the actual Pastel values before a helper can be interrupted.
+    // Snapshot the current values before entering or leaving Pastel.
     // The pre-dynamic baseline remains reserved for a completed Fixed exit.
     const bool managedPastelExit = isPastelScheme(current)
         && (material || (!pastel && saved.readEntry("Recorded", false) && !staleLegacyFallback));
-    if (managedPastelExit) {
+    const bool firstPastelEntry = pastel && !wasDynamic;
+    if (managedPastelExit || firstPastelEntry) {
         pending.deleteGroup();
         for (auto entry = previous.cbegin(); entry != previous.cend(); ++entry)
             pending.writeEntry(entry.key().constData(), entry.value());
-        pending.writeEntry("PendingPastelExit", true);
+        pending.writeEntry("PendingPastelTransition", true);
         pending.writeEntry("ToMaterial", material);
+        if (firstPastelEntry)
+            pending.writeEntry("FirstPastelFrom", current);
     }
     if (!state.sync()) {
         qWarning("Cannot save the previous Plasma accent settings");
@@ -419,10 +421,12 @@ bool changeMode(const QString &mode, KConfig &state)
                 general.deleteEntry(key, KConfig::Notify);
         }
         const bool rolledBack = globals.sync();
-        if (rolledBack && managedPastelExit) {
+        if (rolledBack && (managedPastelExit || firstPastelEntry)) {
             pending.deleteGroup();
+            if (firstPastelEntry)
+                saved.deleteGroup();
             if (!state.sync())
-                qWarning("Cannot clear the pending Pastel exit snapshot");
+                qWarning("Cannot clear the pending Pastel transition snapshot");
         }
         if (rolledBack && material && saved.readEntry("Recorded", false)) {
             if (legacyPastelToMaterial)
@@ -462,9 +466,26 @@ bool recoverPendingAccent(KConfig &state)
 
     state.reparseConfiguration();
     auto saved = state.group("AccentBeforeMaterial");
-    auto pending = state.group("AccentBeforePastelExit");
-    if (pending.readEntry("PendingPastelExit", false)) {
+    auto pending = state.group("AccentBeforePastelTransition");
+    if (pending.readEntry("PendingPastelTransition", false)) {
         const QString schemeNow = general.readEntry("ColorScheme", QString{});
+        const QString firstPastelFrom = pending.readEntry("FirstPastelFrom", QString{});
+        if (!firstPastelFrom.isEmpty()) {
+            if (schemeNow == firstPastelFrom) {
+                if (general.readEntry("accentColorFromWallpaper", false) && sameAccentKey(general, pending, "AccentColor")) {
+                    restoreAccent(general, pending);
+                    if (!globals.sync()) {
+                        qWarning("Cannot restore the accent after an interrupted Pastel entry");
+                        return true;
+                    }
+                }
+                saved.deleteGroup();
+            }
+            pending.deleteGroup();
+            if (!state.sync())
+                qWarning("Cannot clear the pending Pastel entry snapshot");
+            return true;
+        }
         if (isPastelScheme(schemeNow) && saved.readEntry("Recorded", false)) {
             // Only undo our interrupted write. Keep any later user edit.
             const bool toMaterial = pending.readEntry("ToMaterial", false);
@@ -472,7 +493,7 @@ bool recoverPendingAccent(KConfig &state)
             if (wroteAccent) {
                 restoreAccent(general, pending);
                 if (!globals.sync()) {
-                    qWarning("Cannot restore the pending Pastel exit snapshot");
+                    qWarning("Cannot restore the pending Pastel transition snapshot");
                     return true; // Keep the snapshot for the next startup.
                 }
             }
@@ -482,13 +503,13 @@ bool recoverPendingAccent(KConfig &state)
             else
                 saved.writeEntry("MaterialOwnsAccent", false);
             if (!state.sync())
-                qWarning("Cannot clear the pending Pastel exit snapshot");
+                qWarning("Cannot clear the pending Pastel transition snapshot");
             return true;
         }
         // Fixed was already applied (or the baseline is gone): stale.
         pending.deleteGroup();
         if (!state.sync())
-            qWarning("Cannot clear the pending Pastel exit snapshot");
+            qWarning("Cannot clear the pending Pastel transition snapshot");
     }
     if (!saved.readEntry("Recorded", false))
         return true;
@@ -832,9 +853,9 @@ int main(int argc, char **argv)
             return 1;
         }
         state.reparseConfiguration();
-        if (isPastelScheme(activeScheme()) && state.group("AccentBeforePastelExit").readEntry("PendingPastelExit", false)) {
+        if (!isMaterialScheme(activeScheme()) && state.group("AccentBeforePastelTransition").readEntry("PendingPastelTransition", false)) {
             recoverPendingAccent(state);
-            if (state.group("AccentBeforePastelExit").readEntry("PendingPastelExit", false))
+            if (state.group("AccentBeforePastelTransition").readEntry("PendingPastelTransition", false))
                 return 1;
         }
         if (!changeMode(args.last(), state))
