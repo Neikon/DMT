@@ -76,11 +76,16 @@ target_link_libraries(darkly${QT_MAJOR_VERSION}
     Qt${QT_MAJOR_VERSION}::Quick
 )
 
-if( DARKLY_HAVE_QTQUICK )
+if(QT_MAJOR_VERSION EQUAL 6)
     target_link_libraries(darkly${QT_MAJOR_VERSION}
         PRIVATE
-            Qt${QT_MAJOR_VERSION}::QuickWidgets
-            KF${QT_MAJOR_VERSION}::CoreAddons
+            Qt6::QuickWidgets
+    )
+elseif(DARKLY_HAVE_QTQUICK)
+    target_link_libraries(darkly${QT_MAJOR_VERSION}
+        PRIVATE
+            Qt5::QuickWidgets
+            KF5::CoreAddons
     )
 endif()
 
@@ -101,10 +106,7 @@ if(QT_MAJOR_VERSION STREQUAL "5")
         target_link_libraries(darkly${QT_MAJOR_VERSION} PRIVATE KF5::Kirigami2)
     endif()
 else()
-    target_link_libraries(darkly${QT_MAJOR_VERSION} PRIVATE KF6::ColorScheme)
-    if(DARKLY_HAVE_QTQUICK)
-        target_link_libraries(darkly${QT_MAJOR_VERSION} PRIVATE KF6::KirigamiPlatform)
-    endif()
+    target_link_libraries(darkly${QT_MAJOR_VERSION} PRIVATE KF6::ColorScheme KF6::KirigamiPlatform)
 endif()
 
 ################# link internal library #################
