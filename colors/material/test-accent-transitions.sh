@@ -368,8 +368,8 @@ seed_globals DMTDark "$ORIGINAL" false
 select_mode pastel
 DMT_STUB_KILL_PARENT=1 "$BIN" --select fixed || true
 expect "$(scheme)" DMTDarkPastel "killed fixed exit keeps Pastel scheme"
-expect "$(accent)" "$ORIGINAL" "killed fixed exit wrote baseline accent"
-expect "$(wallpaper_flag)" false "killed fixed exit wrote baseline flag"
+expect "$(accent)" "$ORIGINAL" "killed fixed exit keeps Pastel accent"
+expect "$(wallpaper_flag)" true "killed fixed exit keeps Pastel flag"
 expect "$(pending)" true "killed fixed exit keeps pending snapshot"
 expect "$(recorded)" true "killed fixed exit keeps baseline"
 start_watch
@@ -597,6 +597,31 @@ for newest in no yes; do
     fi
     expect "$(pending)" false "external scheme retires interrupted Fixed snapshot"
     expect "$(recorded)" false "external scheme retires pre-dynamic baseline"
+done
+
+# If Plasma applied Fixed before interruption, finish restoring the original
+# accent only while Fixed is still current. A later external scheme wins.
+for successor in fixed external; do
+    seed_globals DMTDark "$ORIGINAL" false
+    select_mode pastel
+    sed -i 's/^AccentColor=.*/AccentColor=29,53,79/' "$GLOBALS"
+    if DMT_STUB_KILL_PARENT=2 "$BIN" --select fixed; then
+        fail "interrupted applied Fixed exit reported success"
+    fi
+    expect "$(scheme)" DMTDark "helper applied Fixed before interruption"
+    expect "$(pending)" true "applied Fixed exit keeps pending snapshot"
+    if [ "$successor" = external ]; then
+        sed -i 's/^ColorScheme=.*/ColorScheme=BreezeDark/; s/^AccentColor=.*/AccentColor=50,60,70/; s/^accentColorFromWallpaper=.*/accentColorFromWallpaper=false/' "$GLOBALS"
+    fi
+    run_watch
+    if [ "$successor" = external ]; then
+        expect "$(accent)" 50,60,70 "external scheme keeps its own accent"
+    else
+        expect "$(accent)" "$ORIGINAL" "watcher finishes confirmed Fixed accent"
+    fi
+    expect "$(wallpaper_flag)" false "watcher preserves Fixed or selected external mode"
+    expect "$(pending)" false "watcher retires confirmed Fixed snapshot"
+    expect "$(recorded)" false "watcher retires completed Pastel baseline"
 done
 
 echo "accent-transitions: all scenarios passed"
