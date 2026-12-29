@@ -32,21 +32,72 @@ entries=(
     plasma/look-and-feel/io.github.Neikon.DMT.light
 )
 
-if [[ ${1:-} == --uninstall ]]; then
-    for entry in "${entries[@]}"; do
-        if [[ $(readlink -- "$data/$entry") == "$prefix/share/$entry" ]]; then
-            rm -- "$data/$entry"
+# Shared destination lists: every exposed link is preflighted and created
+# from these, so install, reinstall and uninstall agree on the targets.
+link_src=()
+link_dst=()
+link_root=()
+for entry in "${entries[@]}"; do
+    link_src+=("$prefix/share/$entry")
+    link_dst+=("$data/$entry")
+    link_root+=("$data")
+done
+for helper in dmt-settings6 dmt-material-colors; do
+    link_src+=("$prefix/bin/$helper")
+    link_dst+=("$HOME/.local/bin/$helper")
+    link_root+=("$HOME/.local/bin")
+done
+link_src+=("$prefix/etc/xdg/autostart/dmt-material-colors.desktop")
+link_dst+=("$config/autostart/dmt-material-colors.desktop")
+link_root+=("$config")
+
+# Refuse to write through conflicting parents inside the registration root.
+preflight_parent() {
+    local destination=$1 root parent
+    root=$(dirname -- "$2/.dmt-root")
+    parent=$(dirname -- "$destination")
+    while [[ ! -d "$parent" || "$parent" == "$root" || "$parent" == "${root%/}"/* ]]; do
+        if [[ -L "$parent" || ( -e "$parent" && ! -d "$parent" ) ]]; then
+            printf 'DMT destination parent is already in use: %s\n' "$parent" >&2
+            return 1
         fi
+        [[ "$parent" == / || "$parent" == . ]] && break
+        parent=$(dirname -- "$parent")
     done
-    for helper in dmt-settings6 dmt-material-colors; do
-        if [[ $(readlink -- "$HOME/.local/bin/$helper") == "$prefix/bin/$helper" ]]; then
-            rm -- "$HOME/.local/bin/$helper"
-        fi
-    done
-    autostart="$config/autostart/dmt-material-colors.desktop"
-    if [[ $(readlink -- "$autostart") == "$prefix/etc/xdg/autostart/dmt-material-colors.desktop" ]]; then
-        rm -- "$autostart"
+}
+
+preflight_destination() {
+    local source=$1 destination=$2 root=$3
+    preflight_parent "$destination" "$root" || return 1
+    if [[ -L "$destination" && $(readlink -- "$destination") == "$source" ]]; then
+        return 0
     fi
+    if [[ -L "$destination" || -e "$destination" ]]; then
+        printf 'DMT destination is already in use: %s\n' "$destination" >&2
+        return 1
+    fi
+}
+
+link_entry() {
+    local source=$1 destination=$2
+    if [[ $(readlink -- "$destination") == "$source" || ! -e "$source" ]]; then
+        return
+    fi
+    if [[ -L "$destination" || -e "$destination" ]]; then
+        printf 'DMT destination is already in use: %s\n' "$destination" >&2
+        return 1
+    fi
+    mkdir -p -- "$(dirname -- "$destination")"
+    # --no-target-directory: never nest a link inside an existing directory.
+    ln -s --no-target-directory -- "$source" "$destination"
+}
+
+if [[ ${1:-} == --uninstall ]]; then
+    for i in "${!link_dst[@]}"; do
+        if [[ $(readlink -- "${link_dst[$i]}") == "${link_src[$i]}" ]]; then
+            rm -- "${link_dst[$i]}"
+        fi
+    done
     if [[ -f "$hook" ]] && [[ $(head -n 1 -- "$hook") == '# Installed by DMT' ]]; then
         rm -- "$hook"
     fi
@@ -64,19 +115,15 @@ if [[ -L "$prefix" || ( -e "$prefix" && ! -f "$prefix/.dmt-install" ) ]]; then
     printf 'DMT installation path is already in use: %s\n' "$prefix" >&2
     exit 1
 fi
-if [[ -e "$hook" && $(head -n 1 -- "$hook") != '# Installed by DMT' ]]; then
+if [[ -L "$hook" || ( -e "$hook" && ! -f "$hook" ) || ( -f "$hook" && $(head -n 1 -- "$hook") != '# Installed by DMT' ) ]]; then
     printf 'DMT environment hook is already in use: %s\n' "$hook" >&2
     exit 1
 fi
 
-link_entry() {
-    local source=$1 destination=$2
-    if [[ $(readlink -- "$destination") == "$source" || ! -e "$source" ]]; then
-        return
-    fi
-    mkdir -p -- "$(dirname -- "$destination")"
-    ln -s -- "$source" "$destination"
-}
+preflight_parent "$hook" "$config" || exit 1
+for i in "${!link_dst[@]}"; do
+    preflight_destination "${link_src[$i]}" "${link_dst[$i]}" "${link_root[$i]}" || exit 1
+done
 
 cmake -S "$src" -B "$build" -DCMAKE_BUILD_TYPE=Release \
     -DBUILD_QT5=OFF -DBUILD_QT6=ON -DWITH_DECORATIONS=ON \
@@ -87,13 +134,9 @@ mkdir -p -- "$prefix"
 touch -- "$prefix/.dmt-install"
 cmake --install "$build"
 
-for entry in "${entries[@]}"; do
-    link_entry "$prefix/share/$entry" "$data/$entry"
+for i in "${!link_dst[@]}"; do
+    link_entry "${link_src[$i]}" "${link_dst[$i]}"
 done
-for helper in dmt-settings6 dmt-material-colors; do
-    link_entry "$prefix/bin/$helper" "$HOME/.local/bin/$helper"
-done
-link_entry "$prefix/etc/xdg/autostart/dmt-material-colors.desktop" "$config/autostart/dmt-material-colors.desktop"
 mkdir -p -- "$(dirname -- "$hook")"
 cat > "$hook" <<'ENV'
 # Installed by DMT
