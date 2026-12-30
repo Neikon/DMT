@@ -6,7 +6,6 @@ on:
     paths-ignore:
       - '*.md'
       - '**/*.md'
-      - 'docs/**'
 
 permissions:
   contents: read
@@ -52,10 +51,51 @@ jobs:
           echo "No merged PR for $GITHUB_SHA. Skipping package publication."
           echo "merged=false" >> "$GITHUB_OUTPUT"
 
-  package:
-    name: Build ${{ matrix.target }}
+  changes:
+    name: Detect changed paths
     needs: merged-pr
     if: needs.merged-pr.outputs.merged == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      needs_build: ${{ steps.detect.outputs.needs_build }}
+      web_only: ${{ steps.detect.outputs.web_only }}
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Classify changed files
+        id: detect
+        run: |
+          set -euo pipefail
+          if ! changed=$(git diff --name-only 'HEAD^' HEAD); then
+            echo "No parent commit; assuming a build is needed."
+            echo "needs_build=true" >> "$GITHUB_OUTPUT"
+            echo "web_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Changed files:"
+          printf '%s\n' "$changed"
+          needs_build=false
+          web_only=true
+          while IFS= read -r file; do
+            [[ -n "$file" ]] || continue
+            case "$file" in
+              flatpak/prepare-pages.py|docs/screenshots/*) ;;
+              docs/*|*.md) web_only=false ;;
+              *) needs_build=true; web_only=false ;;
+            esac
+          done <<< "$changed"
+          # Docs-only changes also skip packaging, but still refresh Pages.
+          echo "needs_build=$needs_build" >> "$GITHUB_OUTPUT"
+          echo "web_only=$web_only" >> "$GITHUB_OUTPUT"
+
+  package:
+    name: Build ${{ matrix.target }}
+    needs: [merged-pr, changes]
+    if: needs.merged-pr.outputs.merged == 'true' && needs.changes.outputs.needs_build == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -111,8 +151,8 @@ jobs:
 
   copr:
     name: Submit to COPR (Fedora 45)
-    needs: merged-pr
-    if: needs.merged-pr.outputs.merged == 'true'
+    needs: [merged-pr, changes]
+    if: needs.merged-pr.outputs.merged == 'true' && needs.changes.outputs.needs_build == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -168,7 +208,26 @@ jobs:
           # Build the commit merged into the trusted base repository.
           ref: ${{ github.sha }}
           persist-credentials: false
+      # Web-only changes (prepare-pages.py, docs/screenshots) reuse the
+      # previously built, signed repo and bundles: the cache key covers
+      # every tracked file except those web-only paths.
+      - name: Compute Flatpak build cache key
+        id: cache-key
+        run: |
+          set -euo pipefail
+          key=$(git ls-files | grep -vE '^(flatpak/prepare-pages\.py|docs/screenshots/)' \
+            | xargs -r sha256sum | sha256sum | cut -d' ' -f1)
+          echo "key=flatpak-build-$key" >> "$GITHUB_OUTPUT"
+      - name: Restore Flatpak build cache
+        id: restore
+        uses: actions/cache@v4
+        with:
+          path: |
+            flatpak-repo
+            dist
+          key: ${{ steps.cache-key.outputs.key }}
       - name: Install Flatpak and KDE SDKs
+        if: steps.restore.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends flatpak
@@ -213,6 +272,7 @@ jobs:
             echo "public_key_base64=${public_key_base64}"
           } >> "${GITHUB_OUTPUT}"
       - name: Build style extension into shared repo
+        if: steps.restore.outputs.cache-hit != 'true'
         env:
           FLATPAK_GPG_SIGN: ${{ steps.signing.outputs.signing_key_id }}
         run: |
@@ -253,6 +313,14 @@ jobs:
           name: dmt-flatpak-style
           path: dist/*.flatpak
           if-no-files-found: error
+      - name: Save Flatpak build cache
+        if: steps.restore.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            flatpak-repo
+            dist
+          key: ${{ steps.cache-key.outputs.key }}
 
   deploy-pages:
     name: Deploy Flatpak Pages
@@ -271,7 +339,8 @@ jobs:
 
   release:
     name: Publish GitHub release
-    needs: [package, flatpak-style]
+    needs: [package, flatpak-style, changes]
+    if: needs.changes.outputs.needs_build == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
