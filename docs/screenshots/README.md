@@ -29,7 +29,7 @@ extension built from the same revision, with read-only `kdeglobals` /
 | `kirigami-dark-flatpak.png` | Kirigami via style extension | Dark | Flatpak |
 | `gtk-dark-flatpak.png` | GTK 4 with read-only CSS grants | Dark | Flatpak |
 | `adwaita-dark-flatpak.png` | libadwaita with read-only CSS grants | Dark | Flatpak |
-| `panel-light.png` | Plasma panel, light palette | Light | Native |
+| `panel-light-native.png` | Plasma panel, light palette | Light | Native |
 
 Regenerate following `docs/wayland-testing.md` (build the RPM and galleries
 from the target revision, run the smoke checks, then capture with Spectacle).
