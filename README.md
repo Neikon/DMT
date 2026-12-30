@@ -115,18 +115,26 @@ Check which runtime your app uses. Replace `APP_ID` with its Flatpak ID.
 flatpak info --show-runtime APP_ID
 ```
 
-For `org.kde.Platform/x86_64/6.11`, download the 6.11 bundle from
+Install from the signed [GitHub Pages repo](https://neikon.github.io/DMT/)
+so `flatpak update` keeps it current. Add the remote once, then install the
+branch matching your app's runtime:
+
+```sh
+flatpak remote-add --if-not-exists --from dmt \
+  https://neikon.github.io/DMT/dmt.flatpakrepo
+flatpak install --user dmt org.kde.KStyle.DMT//6.11
+```
+
+Use `//6.10` for apps on `org.kde.Platform//6.10`. A 6.11 build does not load
+in a 6.10 app and vice versa; there is no build for KDE 6.9 or Qt 5, whose
+Flathub KDE runtimes are end-of-life. Apps built on a custom Qt or a non-KDE
+runtime do not use this extension. As a fallback, download the bundle from
 [GitHub Releases](https://github.com/Neikon/DMT/releases) and check it against
-`SHA256SUMS` in the same release. Install it for your user:
+`SHA256SUMS` in the same release:
 
 ```sh
 flatpak install --user --bundle org.kde.KStyle.DMT-6.11-x86_64.flatpak
 ```
-
-Use `6.10` in the file name for apps on `org.kde.Platform//6.10`. A 6.11 bundle
-does not load in a 6.10 app and vice versa; there is no
-bundle for KDE 6.9 or Qt 5, whose Flathub KDE runtimes are end-of-life. Apps
-built on a custom Qt or a non-KDE runtime do not use this extension.
 
 Then select DMT for one launch. The `--env` selects the plugin; the
 read-only `dmtrc` grant is what lets it read your host settings:
