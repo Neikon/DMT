@@ -108,12 +108,23 @@ TABS_JS = """
 const tabs = [...document.querySelectorAll('.tab')];
 if (tabs.length) {
   const select = (tab) => {
-    tabs.forEach((t) => t.setAttribute('aria-selected', t === tab ? 'true' : 'false'));
     tabs.forEach((t) => {
+      t.setAttribute('aria-selected', t === tab ? 'true' : 'false');
+      t.tabIndex = t === tab ? 0 : -1;
       document.getElementById(t.getAttribute('aria-controls')).hidden = t !== tab;
     });
   };
-  tabs.forEach((t) => t.addEventListener('click', () => select(t)));
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => select(t));
+    t.addEventListener('keydown', (e) => {
+      let j = null;
+      if (e.key === 'ArrowRight') j = (i + 1) % tabs.length;
+      if (e.key === 'ArrowLeft') j = (i - 1 + tabs.length) % tabs.length;
+      if (e.key === 'Home') j = 0;
+      if (e.key === 'End') j = tabs.length - 1;
+      if (j !== null) { e.preventDefault(); select(tabs[j]); tabs[j].focus(); }
+    });
+  });
   select(tabs[0]);
 }
 """
