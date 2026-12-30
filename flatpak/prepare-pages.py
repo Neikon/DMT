@@ -31,26 +31,102 @@ code{font-family:"JetBrains Mono",monospace;font-size:.92rem}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:24px}
 .card{background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:18px}
 .card h2{margin-top:0}
-.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:24px}
-.shots figure{margin:0;background:var(--panel);border:1px solid var(--border);border-radius:18px;overflow:hidden}
-.shots img{display:block;width:100%;height:auto}
-.shots figcaption{padding:12px 16px;color:var(--muted)}
-.shots figcaption strong{color:var(--text)}
 .lead{max-width:65ch;font-size:1.05rem}
 .block{margin-top:44px}
 .block h2{font-size:1.5rem;color:var(--text);margin:0 0 12px;text-wrap:balance}
 .block p{max-width:70ch}
+.tabs{position:sticky;top:12px;z-index:2;display:flex;gap:8px;flex-wrap:wrap;
+margin-top:32px;background:rgba(20,22,31,.92);border:1px solid var(--border);
+border-radius:999px;padding:6px;backdrop-filter:blur(8px)}
+.tab{appearance:none;border:0;background:transparent;color:var(--muted);
+font:inherit;font-weight:600;padding:10px 18px;border-radius:999px;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--panel);color:var(--text);
+box-shadow:0 4px 16px rgba(0,0,0,.35)}
+.panel[hidden]{display:none}
+.viewer{margin-top:24px}
+.stage{appearance:none;border:1px solid var(--border);border-radius:18px;
+overflow:hidden;padding:0;background:#0d0f16;cursor:zoom-in;width:100%}
+.stage img{display:block;width:100%;height:auto;max-height:68vh;object-fit:contain}
+.viewer-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+.viewer-bar .count{color:var(--muted);font-variant-numeric:tabular-nums}
+.viewer-bar .caption{color:var(--text);font-weight:600}
+.navbtn{appearance:none;border:1px solid var(--border);background:var(--panel);
+color:var(--text);font:inherit;font-weight:600;padding:8px 14px;border-radius:999px;cursor:pointer}
+.strip{display:flex;gap:10px;overflow-x:auto;padding:12px 2px 4px;scrollbar-width:thin}
+.thumb{flex:0 0 128px;padding:0;border:2px solid transparent;border-radius:12px;
+overflow:hidden;background:var(--panel);cursor:pointer}
+.thumb img{display:block;width:100%;height:80px;object-fit:cover}
+.thumb[aria-current="true"]{border-color:var(--accent)}
+dialog{border:1px solid var(--border);border-radius:18px;background:var(--panel);
+color:var(--text);padding:16px;max-width:min(1200px,94vw)}
+dialog::backdrop{background:rgba(0,0,0,.7)}
+dialog img{max-width:100%;max-height:82vh;display:block;margin:0 auto 12px}
+dialog form{text-align:center}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 ::selection{background:rgba(255,184,107,.35)}
 """
 
 
-def page(title: str, body: str) -> str:
+VIEWER_JS = """
+const thumbs = [...document.querySelectorAll('.thumb')];
+const stageImg = document.getElementById('stageImg');
+const stageCaption = document.getElementById('stageCaption');
+const count = document.getElementById('count');
+const lightbox = document.getElementById('lightbox');
+const lightboxImg = document.getElementById('lightboxImg');
+if (thumbs.length && stageImg) {
+  let current = 0;
+  const show = (i) => {
+    current = (i + thumbs.length) % thumbs.length;
+    const img = thumbs[current].querySelector('img');
+    stageImg.src = img.getAttribute('src');
+    stageImg.alt = thumbs[current].dataset.caption;
+    stageCaption.textContent = thumbs[current].dataset.caption;
+    count.textContent = `${current + 1} / ${thumbs.length}`;
+    thumbs.forEach((t, j) => t.setAttribute('aria-current', j === current ? 'true' : 'false'));
+    thumbs[current].scrollIntoView({block: 'nearest', inline: 'nearest'});
+  };
+  thumbs.forEach((t, i) => t.addEventListener('click', () => show(i)));
+  document.getElementById('prevBtn').addEventListener('click', () => show(current - 1));
+  document.getElementById('nextBtn').addEventListener('click', () => show(current + 1));
+  document.getElementById('stageBtn').addEventListener('click', () => {
+    lightboxImg.src = stageImg.src;
+    lightboxImg.alt = stageImg.alt;
+    lightbox.showModal();
+  });
+  lightbox.addEventListener('click', (e) => { if (e.target === lightbox) lightbox.close(); });
+  document.addEventListener('keydown', (e) => {
+    if (!document.activeElement.closest('.viewer') && !lightbox.open) return;
+    if (e.key === 'ArrowLeft') show(current - 1);
+    if (e.key === 'ArrowRight') show(current + 1);
+    if (lightbox.open) { lightboxImg.src = stageImg.src; lightboxImg.alt = stageImg.alt; }
+  });
+}
+"""
+
+TABS_JS = """
+const tabs = [...document.querySelectorAll('.tab')];
+if (tabs.length) {
+  const select = (tab) => {
+    tabs.forEach((t) => t.setAttribute('aria-selected', t === tab ? 'true' : 'false'));
+    tabs.forEach((t) => {
+      document.getElementById(t.getAttribute('aria-controls')).hidden = t !== tab;
+    });
+  };
+  tabs.forEach((t) => t.addEventListener('click', () => select(t)));
+  select(tabs[0]);
+}
+"""
+
+
+def page(title: str, body: str, script: str = "") -> str:
     return (
         "<!DOCTYPE html>\n<html lang=\"es\">\n<head>\n<meta charset=\"utf-8\">\n"
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
         f"<title>{html.escape(title)}</title>\n<style>{CSS}</style>\n</head>\n"
-        f"<body>\n<main><section class=\"hero\">\n{body}\n</section></main>\n</body>\n</html>\n"
+        f"<body>\n<main><section class=\"hero\">\n{body}\n</section></main>\n"
+        + (f"<script>{script}</script>\n" if script else "")
+        + "</body>\n</html>\n"
     )
 
 
@@ -160,15 +236,34 @@ def main() -> None:
               "widgets": "Qt Widgets", "quick": "Qt Quick",
               "kirigami": "Kirigami", "panel": "Plasma panel",
               "veil": "Options popup (Frost/Veil)"}
-    figures = ""
-    for shot in shots:
+    def caption_of(shot) -> str:
         parts = shot.stem.split("-")
-        caption = f"{labels.get(parts[0], parts[0].title())} · {parts[-2].title()} · {parts[-1].title()}"
-        figures += (f'<figure><img src="screenshots/{esc(shot.name)}" '
-                    f'alt="{esc(caption)}" loading="lazy">'
-                    f"<figcaption><strong>{esc(caption)}</strong></figcaption></figure>\n")
-    shots_grid = f'<div class="shots">{figures}</div>' if figures else \
-        "<p>Aún no hay capturas publicadas.</p>"
+        return f"{labels.get(parts[0], parts[0].title())} · {parts[-2].title()} · {parts[-1].title()}"
+    if shots:
+        thumbs = "".join(
+            f'<button type="button" class="thumb" data-caption="{esc(caption_of(s))}" '
+            f'aria-label="{esc(caption_of(s))}"><img src="screenshots/{esc(s.name)}" '
+            f'alt="" loading="lazy"></button>'
+            for s in shots)
+        first = shots[0]
+        viewer_html = f"""
+<div class="viewer">
+  <button type="button" class="stage" id="stageBtn" aria-label="Ampliar captura">
+    <img id="stageImg" src="screenshots/{esc(first.name)}" alt="{esc(caption_of(first))}">
+  </button>
+  <div class="viewer-bar">
+    <button type="button" class="navbtn" id="prevBtn">← Anterior</button>
+    <span class="count" id="count">1 / {len(shots)}</span>
+    <button type="button" class="navbtn" id="nextBtn">Siguiente →</button>
+    <span class="caption" id="stageCaption">{esc(caption_of(first))}</span>
+  </div>
+  <div class="strip">{thumbs}</div>
+</div>
+<dialog id="lightbox"><img id="lightboxImg" alt="">
+<form method="dialog"><button class="navbtn">Cerrar</button></form></dialog>
+"""
+    else:
+        viewer_html = "<p>Aún no hay capturas publicadas.</p>"
 
     index_body = f"""
 <h1>DMT</h1>
@@ -178,19 +273,27 @@ ventana y el panel de Plasma. DMT Dark y DMT Light con colores derivados del
 fondo de pantalla, GTK 4 y libadwaita opcionales, y el efecto Veil alrededor
 de diálogos y popups.</p>
 <p>{version_line}</p>
-<p><a href="#galeria">Ver la galería</a> · <a href="#flatpak">Extensión Flatpak</a> ·
-<a href="{esc(args.homepage_url)}">Código en GitHub</a></p>
+<p><a href="{esc(args.homepage_url)}">Código en GitHub</a></p>
 
-<div class="block" id="galeria">
+<div class="tabs" role="tablist" aria-label="Secciones">
+  <button type="button" class="tab" role="tab" aria-selected="true" aria-controls="galeria">Galería</button>
+  <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="flatpak">Flatpak</button>
+  <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="paquetes">Paquetes</button>
+</div>
+
+<div class="panel" id="galeria">
+  <div class="block">
   <h2>Galería de capturas</h2>
   <p>Capturas representativas de DMT en la VM de verificación (Plasma Wayland),
   nativas y Flatpak, en oscuro y claro. Fuente y metadatos en
-  <code>docs/screenshots/</code> del repo.</p>
-  {shots_grid}
+  <code>docs/screenshots/</code> del repo. Clic en una captura para ampliarla.</p>
+  {viewer_html}
   <p><a href="gallery.html">Abrir la galería completa</a></p>
+  </div>
 </div>
 
-<div class="block" id="flatpak">
+<div class="panel" id="flatpak">
+  <div class="block">
   <h2>Extensión Flatpak</h2>
   <p>Extensión de estilo <code>{esc(args.app_id)}</code> para KDE Plasma 6
   (Qt 6, x86_64): instala <code>dmt6.so</code> en el punto de extensión
@@ -228,9 +331,11 @@ de diálogos y popups.</p>
       </ul>
     </div>
   </div>
+  </div>
 </div>
 
-<div class="block" id="paquetes">
+<div class="panel" id="paquetes">
+  <div class="block">
   <h2>Instalación por paquetes</h2>
   <p>Descarga el RPM de Fedora 45 (x86_64) o el DEB de Debian 13 (amd64) desde
   <a href="{esc(args.homepage_url)}/releases">GitHub Releases</a> (prerreleases
@@ -250,18 +355,21 @@ de diálogos y popups.</p>
       <p>Y reinicia en el nuevo despliegue.</p>
     </div>
   </div>
+  </div>
 </div>
 """
-    (out / "index.html").write_text(page("DMT", index_body), encoding="utf-8")
+    (out / "index.html").write_text(
+        page("DMT", index_body, script=TABS_JS + VIEWER_JS), encoding="utf-8")
 
     gallery_body = f"""
 <h1>DMT · Galería de capturas</h1>
 <p>Capturas representativas de DMT en la VM de verificación (Plasma Wayland).
 Fuente y metadatos en <code>docs/screenshots/</code> del repo.</p>
-{shots_grid}
+{viewer_html}
 <p><a href="./">← Volver a la presentación</a></p>
 """
-    (out / "gallery.html").write_text(page("DMT · Galería", gallery_body), encoding="utf-8")
+    (out / "gallery.html").write_text(
+        page("DMT · Galería", gallery_body, script=VIEWER_JS), encoding="utf-8")
 
     repo_body = f"""
 <h1>repo/</h1>
