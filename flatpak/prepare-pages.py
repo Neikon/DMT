@@ -242,9 +242,10 @@ def main() -> None:
     if shots:
         thumbs = "".join(
             f'<button type="button" class="thumb" data-caption="{esc(caption_of(s))}" '
-            f'aria-label="{esc(caption_of(s))}"><img src="screenshots/{esc(s.name)}" '
-            f'alt="" loading="lazy"></button>'
-            for s in shots)
+            f'aria-label="{esc(caption_of(s))}"'
+            f'{" aria-current=\"true\"" if i == 0 else ""}>'
+            f'<img src="screenshots/{esc(s.name)}" alt="" loading="lazy"></button>'
+            for i, s in enumerate(shots))
         first = shots[0]
         viewer_html = f"""
 <div class="viewer">
