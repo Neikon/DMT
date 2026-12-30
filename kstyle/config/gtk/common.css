@@ -112,3 +112,9 @@ menu, popover.background, tooltip.background {
   background-color: @dmt_popup_bg;
   color: @tooltip_text_breeze;
 }
+
+/* Stock themes draw a 1px border on .sidebar panes (e.g. Lutris); keep them borderless. */
+.sidebar:not(separator) {
+  border-left: none;
+  border-right: none;
+}

@@ -8,8 +8,10 @@
 @define-color headerbar_backdrop_color @dmt_header_backdrop;
 @define-color sidebar_bg_color @dmt_view_bg;
 @define-color sidebar_fg_color @theme_text_color_breeze;
+@define-color sidebar_border_color transparent;
 @define-color secondary_sidebar_bg_color @dmt_window_bg;
 @define-color secondary_sidebar_fg_color @theme_fg_color_breeze;
+@define-color secondary_sidebar_border_color transparent;
 @define-color card_bg_color @dmt_card_bg;
 @define-color card_fg_color @theme_button_foreground_normal_breeze;
 @define-color dialog_bg_color @dmt_window_bg;
@@ -31,9 +33,11 @@
   --sidebar-bg-color: @sidebar_bg_color;
   --sidebar-fg-color: @sidebar_fg_color;
   --sidebar-backdrop-color: @sidebar_bg_color;
+  --sidebar-border-color: transparent;
   --secondary-sidebar-bg-color: @secondary_sidebar_bg_color;
   --secondary-sidebar-fg-color: @secondary_sidebar_fg_color;
   --secondary-sidebar-backdrop-color: @secondary_sidebar_bg_color;
+  --secondary-sidebar-border-color: transparent;
   --card-bg-color: @card_bg_color;
   --card-fg-color: @card_fg_color;
   --dialog-bg-color: @dialog_bg_color;

@@ -36,6 +36,7 @@ private Q_SLOTS:
     void init();
 
     void testCardAlphaGenerated();
+    void testSidebarBorderRemoved();
     void testLegacyConfigDefaultsToOpaque();
     void testDisableRestoresPrefix();
     void testControlAlphasOnRefresh();
@@ -137,6 +138,20 @@ void GtkCardOpacityTest::testCardAlphaGenerated()
 
     QVERIFY(Darkly::applyGtkPalette(true, {48, 45, 45, 100}));
     QVERIFY(readGtkCss(4).contains(QStringLiteral("dmt_card_bg alpha(@theme_button_background_normal_breeze, 1)")));
+}
+
+void GtkCardOpacityTest::testSidebarBorderRemoved()
+{
+    QVERIFY(Darkly::applyGtkPalette(true, {}));
+    // libadwaita .sidebar-pane border (Flatseal NavigationSplitView) via variable, GTK 4 only.
+    const QString gtk4 = readGtkCss(4);
+    QVERIFY(gtk4.contains(QStringLiteral("@define-color sidebar_border_color transparent;")));
+    QVERIFY(gtk4.contains(QStringLiteral("--sidebar-border-color: transparent;")));
+    QVERIFY(gtk4.contains(QStringLiteral("--secondary-sidebar-border-color: transparent;")));
+    // Stock .sidebar pane border (Lutris), shared by GTK 3 and GTK 4.
+    const QString sidebarRule = QStringLiteral(".sidebar:not(separator) {\n  border-left: none;\n  border-right: none;\n}");
+    QVERIFY(gtk4.contains(sidebarRule));
+    QVERIFY(readGtkCss(3).contains(sidebarRule));
 }
 
 void GtkCardOpacityTest::testLegacyConfigDefaultsToOpaque()
