@@ -61,7 +61,7 @@ set_target_properties(darkly${QT_MAJOR_VERSION} PROPERTIES OUTPUT_NAME dmt${QT_M
 
 ################# find Qt modules #################
 if(QT_MAJOR_VERSION EQUAL 6)
-    find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Quick QuickWidgets)
+    find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Quick QuickWidgets QuickControls2)
 else()
     find_package(Qt5 REQUIRED COMPONENTS Core Gui Widgets Quick QuickWidgets)
 endif()
@@ -80,6 +80,7 @@ if(QT_MAJOR_VERSION EQUAL 6)
     target_link_libraries(darkly${QT_MAJOR_VERSION}
         PRIVATE
             Qt6::QuickWidgets
+            Qt6::QuickControls2
     )
 elseif(DARKLY_HAVE_QTQUICK)
     target_link_libraries(darkly${QT_MAJOR_VERSION}

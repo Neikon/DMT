@@ -22,6 +22,10 @@
 #include "darklystyle.h"
 
 #include <QApplication>
+#include <QCoreApplication>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+#include <QQuickStyle>
+#endif
 
 namespace Darkly
 {
@@ -30,6 +34,18 @@ namespace Darkly
 QStyle *StylePlugin::create(const QString &key)
 {
     if (key.compare(QStringLiteral("DMT"), Qt::CaseInsensitive) == 0) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        // Qt derives the Quick Controls style name from the QStyle name, so a
+        // DMT Widgets app with no explicit Quick style resolves to the
+        // nonexistent "DMT" Quick style and fails to load QtQuick.Controls.
+        // Only fix that broken derivation: an explicit
+        // QT_QUICK_CONTROLS_STYLE (honoured here) or a platform theme that
+        // already picked a Quick style (e.g. KDE's org.kde.desktop) is left alone.
+        if (QQuickStyle::name().compare(QStringLiteral("DMT"), Qt::CaseInsensitive) == 0) {
+            const QString explicitStyle = qEnvironmentVariable("QT_QUICK_CONTROLS_STYLE");
+            QQuickStyle::setStyle(explicitStyle.isEmpty() ? QStringLiteral("org.neikon.dmt") : explicitStyle);
+        }
+#endif
         return new Style;
     }
     return nullptr;
