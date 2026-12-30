@@ -44,7 +44,7 @@ flatpak build --filesystem="$source_dir:ro" --filesystem="$work" "$build_dir" \
 cmake -S "$1" -B "$2/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX=/usr/share/runtime/lib/plugins/DMT \
     -DQT_PLUGINS_DIR=/usr/share/runtime/lib/plugins/DMT \
-    -DBUILD_QT5=OFF -DBUILD_QT6=ON -DWITH_DECORATIONS=OFF \
+    -DBUILD_QT6=ON -DWITH_DECORATIONS=OFF \
     -DFOR_FLATPAK=ON -DBUILD_TESTING=OFF
 cmake --build "$2/build" --target darkly6 --parallel "$3"
 install -Dm755 "$2/build/bin/dmt6.so" \

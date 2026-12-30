@@ -34,9 +34,6 @@ stdenv.mkDerivation (finalAttrs: {
       kiconthemes
       kwindowsystem
     ]
-    ++ lib.optionals (qtMajorVersion == "5") [
-      kirigami2
-    ]
     ++ lib.optionals (qtMajorVersion == "6") [
       kcolorscheme
       kdecoration
@@ -49,10 +46,7 @@ stdenv.mkDerivation (finalAttrs: {
     qtPackages.extra-cmake-modules
   ];
 
-  cmakeFlags = map (v: lib.cmakeBool "BUILD_QT${v}" (v == qtMajorVersion)) [
-    "5"
-    "6"
-  ];
+  cmakeFlags = [ (lib.cmakeBool "BUILD_QT6" true) ];
 
   outputs = [
     "out"

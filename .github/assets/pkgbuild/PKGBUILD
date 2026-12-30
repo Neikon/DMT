@@ -1,7 +1,7 @@
 # Maintainer: DeltaCopy <7x0bb03yq@mozmail.com>
 # Description: Builds Darkly from https://github.com/Bali10050/Darkly
 # Used inside Github Action workflow archlinux-ci
-# This package relies on Qt6 and KF6 build dependencies (Qt5 and KF5 dependencies are now dropped)
+# This package relies on Qt6 and KF6 build dependencies only.
 
 # basic info
 dev="Bali10050"
@@ -44,16 +44,6 @@ depends_kf6=(
     'frameworkintegration'
 )
 
-# KF5/QT5 for backward compatibility
-depends_kf5=(
-    'kcmutils5'
-    'frameworkintegration5'
-    'kconfigwidgets5'
-    'kiconthemes5'
-    'kirigami2'
-    'kwindowsystem5'
-)
-
 depends=("${depends_kf6[@]}")
 
 conflicts=(
@@ -79,7 +69,7 @@ build() (
         -S "$pkgname.git"
         -DBUILD_TESTING=OFF
         -DBUILD_QT6=ON
-        -DBUILD_QT5=OFF
+       
         -Wno-author
     )
 

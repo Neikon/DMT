@@ -347,12 +347,7 @@ bool WindowManager::mousePressEvent(QObject *object, QEvent *event)
     if (auto item = qobject_cast<QQuickItem *>(object)) {
         _quickTarget = item;
         _dragPoint = mouseEvent->pos();
-        _globalDragPoint =
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-            mouseEvent->globalPosition().toPoint();
-#else
-            mouseEvent->globalPos();
-#endif
+        _globalDragPoint = mouseEvent->globalPosition().toPoint();
 
         if (_dragTimer.isActive()) {
             _dragTimer.stop();
@@ -387,12 +382,7 @@ bool WindowManager::mousePressEvent(QObject *object, QEvent *event)
     // save target and drag point
     _target = widget;
     _dragPoint = position;
-    _globalDragPoint =
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        mouseEvent->globalPosition().toPoint();
-#else
-        mouseEvent->globalPos();
-#endif
+    _globalDragPoint = mouseEvent->globalPosition().toPoint();
     _dragAboutToStart = true;
 
     // send a move event to the current child with same position
@@ -405,9 +395,7 @@ bool WindowManager::mousePressEvent(QObject *object, QEvent *event)
     }
     QMouseEvent localMouseEvent(QEvent::MouseMove,
                                 localPoint,
-#if QT_VERSION >= QT_VERSION_CHECK(6, 4, 0)
                                 QCursor::pos(),
-#endif
                                 Qt::NoButton,
                                 Qt::LeftButton,
                                 Qt::NoModifier);
@@ -433,12 +421,7 @@ bool WindowManager::mouseMoveEvent(QObject *object, QEvent *event)
         return false;
     }
 
-    auto eventPos =
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        mouseEvent->globalPosition().toPoint();
-#else
-        mouseEvent->globalPos();
-#endif
+    auto eventPos = mouseEvent->globalPosition().toPoint();
 
     if (!_dragInProgress) {
         if (_dragAboutToStart) {
