@@ -66,6 +66,8 @@ QT_QPA_PLATFORM=offscreen ctest --test-dir redhat-linux-build/colors/material --
 %{_bindir}/dmt-settings6
 %{_bindir}/dmt-material-colors
 %{_datadir}/applications/io.github.Neikon.DMT.Settings.desktop
+%{_datadir}/applications/dmtstyleconfig.desktop
+%{_datadir}/applications/kcm_dmtdecoration.desktop
 %{_datadir}/color-schemes/*.colors
 %{_datadir}/kstyle/themes/dmt.themerc
 %{_datadir}/kwin/effects/dmtmotion
@@ -74,15 +76,18 @@ QT_QPA_PLATFORM=offscreen ctest --test-dir redhat-linux-build/colors/material --
 %{_datadir}/plasma/look-and-feel/io.github.Neikon.DMT.light
 %{_datadir}/icons/dmt
 %{_datadir}/icons/hicolor/scalable/apps/dmt-settings.svgz
-%{_datadir}/xdg/autostart/dmt-material-colors.desktop
+%{_sysconfdir}/xdg/autostart/dmt-material-colors.desktop
 %{_libdir}/qt6/plugins/styles/dmt6.so
 %{_libdir}/qt6/plugins/kstyle_config/
 %{_libdir}/qt6/plugins/org.kde.kdecoration3/org.kde.dmt.so
 %{_libdir}/qt6/plugins/org.kde.kdecoration3.kcm/
 %{_libdir}/qt6/plugins/kf6/kirigami/platform/org.neikon.dmt.so
-%{_datadir}/qml/org/neikon/dmt/
+%{_libdir}/qt6/qml/org/neikon/dmt/
+%{_libdir}/qt6/qml/org/kde/kirigami/styles/org.neikon.dmt/
+%{_libdir}/cmake/Darkly/
 %{_datadir}/locale/*/LC_MESSAGES/darkly_style_config.mo
-%{_datadir}/cmake/Darkly/
+%{_datadir}/locale/*/LC_MESSAGES/darkly_kwin_deco.mo
+%{_datadir}/licenses/%{name}/material-color-utilities.LICENSE
 
 %changelog
 * Wed Dec 30 2026 Neikon <1765319+Neikon@users.noreply.github.com> - 0.6.2-1
