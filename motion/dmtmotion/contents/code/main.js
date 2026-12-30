@@ -78,7 +78,7 @@ function isAppPopup(window) {
     return (window.popupWindow || window.popupMenu || window.dropdownMenu || window.tooltip || window.comboBox)
         && !window.outline && !window.onScreenDisplay && !window.appletPopup
         && !window.desktopWindow && !window.dock && !window.splash && !window.lockScreen
-        && !/^(plasmashell|kscreenlocker|ksmserver|ksplash)/i.test(window.windowClass);
+        && !/^(plasmashell|kscreenlocker|ksmserver|ksplash)/i.test(window.windowClass || "");
 }
 
 function added(window) {
@@ -175,7 +175,7 @@ function isVeilSurface(window) {
         && !isHelpPopup(window)
         && (window.modal || window.dialog || window.popupWindow || window.popupMenu || window.dropdownMenu
             || window.comboBox || window.tooltip || window.appletPopup
-            || /(^|[ .])krunner([ .]|$)/i.test(window.windowClass));
+            || /(^|[ .])krunner([ .]|$)/i.test(window.windowClass || ""));
 }
 
 function isVisible(window) {
@@ -245,7 +245,7 @@ function veilAnchor(surface, windows) {
     if (!inherited && cursor && popupOrigin(surface)) {
         anchor = decorationTooltipAnchor(surface, windows, cursor);
         const owner = anchor ? null : windows.slice().reverse().find((window) =>
-            (parent ? window === parent : window.windowClass.split(" ", 1)[0] === surface.windowClass.split(" ", 1)[0])
+            (parent ? window === parent : (window.windowClass || "").split(" ", 1)[0] === (surface.windowClass || "").split(" ", 1)[0])
                 && containsPoint(window.geometry, cursor));
         if (owner?.dock) {
             // Plasma publishes the task button rectangle on the task's application window.
