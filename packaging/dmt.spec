@@ -7,7 +7,7 @@
 %global _hardened_build 1
 
 Name:           dmt
-Version:        0.6.2
+Version:        0.1.0
 Release:        1%{?dist}
 Summary:        Darkly Material Tokamak theme for KDE Plasma 6
 License:        GPL-2.0-or-later
@@ -90,5 +90,6 @@ QT_QPA_PLATFORM=offscreen ctest --test-dir redhat-linux-build/colors/material --
 %{_datadir}/licenses/%{name}/material-color-utilities.LICENSE
 
 %changelog
-* Wed Dec 30 2026 Neikon <1765319+Neikon@users.noreply.github.com> - 0.6.2-1
+* Wed Dec 30 2026 Neikon <1765319+Neikon@users.noreply.github.com> - 0.1.0-1
+- Restart versioning as the DMT fork (previously 0.6.2).
 - Initial COPR package.
