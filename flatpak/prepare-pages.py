@@ -36,6 +36,12 @@ code{font-family:"JetBrains Mono",monospace;font-size:.92rem}
 .shots img{display:block;width:100%;height:auto}
 .shots figcaption{padding:12px 16px;color:var(--muted)}
 .shots figcaption strong{color:var(--text)}
+.lead{max-width:65ch;font-size:1.05rem}
+.block{margin-top:44px}
+.block h2{font-size:1.5rem;color:var(--text);margin:0 0 12px;text-wrap:balance}
+.block p{max-width:70ch}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+::selection{background:rgba(255,184,107,.35)}
 """
 
 
@@ -90,6 +96,7 @@ def main() -> None:
     p.add_argument("--runtime-repo-url", default="https://flathub.org/repo/flathub.flatpakrepo")
     p.add_argument("--gpg-key-base64", required=True)
     p.add_argument("--commit", default="")
+    p.add_argument("--version", default="")
     p.add_argument("--branches", default="6.10,6.11",
                    help="ramas KDE publicadas, separadas por comas")
     p.add_argument("--screenshots-dir", default="docs/screenshots",
@@ -124,9 +131,12 @@ def main() -> None:
         refs.append((branch, name))
     (out / ".nojekyll").write_text("", encoding="utf-8")
 
-    version_line = ""
+    version_bits = []
+    if args.version:
+        version_bits.append(f"Versión <code>{esc(args.version)}</code>")
     if args.commit:
-        version_line = f"Última publicación: commit <code>{esc(args.commit[:12])}</code>"
+        version_bits.append(f"Última publicación: commit <code>{esc(args.commit[:12])}</code>")
+    version_line = " · ".join(version_bits)
     installs = "".join(
         f"<pre><code>{esc(f'flatpak install {args.remote_name} {args.app_id}//{b}')}</code></pre>"
         for b in branches)
@@ -137,52 +147,9 @@ def main() -> None:
     ref_items = "".join(
         f'<li><a href="{esc(name)}">{esc(name)}</a></li>' for _, name in refs)
 
-    index_body = f"""
-<h1>DMT · Extensión Flatpak</h1>
-<p>Extensión de estilo <code>{esc(args.app_id)}</code> para KDE Plasma 6
-(Qt 6, x86_64): instala <code>dmt6.so</code> en el punto de extensión
-<code>org.kde.KStyle</code> del runtime <code>org.kde.Platform</code>.
-Solo es el plugin Qt; no instala decoraciones ni ajustes.</p>
-<p>{version_line}</p>
-<div class="grid">
-  <div class="card">
-    <h2>1 · Añade el repositorio</h2>
-    <pre><code>{esc(remote_add)}</code></pre>
-    <p>El remote va firmado con GPG; no necesitas banderas especiales.</p>
-  </div>
-  <div class="card">
-    <h2>2 · Instala la rama de tu app</h2>
-    {installs}
-    <p>Usa la rama que coincida con el runtime de la app
-    (<code>flatpak info --show-runtime APP_ID</code>). Para actualizar:
-    <code>flatpak update {esc(args.app_id)}</code></p>
-  </div>
-</div>
-<div class="grid">
-  <div class="card">
-    <h2>Archivos</h2>
-    <ul>
-      <li><a href="{esc(flatpakrepo_name)}">{esc(flatpakrepo_name)}</a></li>
-      {ref_items}
-      {bundle_items}
-      <li><a href="repo/">Repositorio OSTree en repo/</a></li>
-    </ul>
-  </div>
-  <div class="card">
-    <h2>Notas</h2>
-    <ul>
-      <li>El runtime y el SDK (<code>org.kde.Platform</code>) se resuelven desde Flathub.</li>
-      <li>Código y pipeline: <a href="{esc(args.homepage_url)}">github.com/Neikon/DMT</a></li>
-      <li><a href="gallery.html">Galería de capturas</a></li>
-    </ul>
-  </div>
-</div>
-"""
-    (out / "index.html").write_text(page("DMT · Flatpak", index_body), encoding="utf-8")
-
-    # Gallery: publish the representative screenshots from docs/screenshots.
-    # Filenames follow <toolkit>-<light|dark>-<native|flatpak>.png; the
-    # caption is derived from that convention (see docs/screenshots/README.md).
+    # Gallery first: publish the representative screenshots from
+    # docs/screenshots. Filenames follow <toolkit>-<light|dark>-<native|flatpak>.png;
+    # captions derive from that convention (see docs/screenshots/README.md).
     shots_dir = Path(args.screenshots_dir)
     shots = sorted(shots_dir.glob("*.png")) if shots_dir.is_dir() else []
     if shots:
@@ -200,12 +167,98 @@ Solo es el plugin Qt; no instala decoraciones ni ajustes.</p>
         figures += (f'<figure><img src="screenshots/{esc(shot.name)}" '
                     f'alt="{esc(caption)}" loading="lazy">'
                     f"<figcaption><strong>{esc(caption)}</strong></figcaption></figure>\n")
+    shots_grid = f'<div class="shots">{figures}</div>' if figures else \
+        "<p>Aún no hay capturas publicadas.</p>"
+
+    index_body = f"""
+<h1>DMT</h1>
+<p class="lead">Tema para KDE Plasma 6, fork mantenido de Darkly: superficies
+inspiradas en Tokamak y paletas Material 3 para controles Qt, decoraciones de
+ventana y el panel de Plasma. DMT Dark y DMT Light con colores derivados del
+fondo de pantalla, GTK 4 y libadwaita opcionales, y el efecto Veil alrededor
+de diálogos y popups.</p>
+<p>{version_line}</p>
+<p><a href="#galeria">Ver la galería</a> · <a href="#flatpak">Extensión Flatpak</a> ·
+<a href="{esc(args.homepage_url)}">Código en GitHub</a></p>
+
+<div class="block" id="galeria">
+  <h2>Galería de capturas</h2>
+  <p>Capturas representativas de DMT en la VM de verificación (Plasma Wayland),
+  nativas y Flatpak, en oscuro y claro. Fuente y metadatos en
+  <code>docs/screenshots/</code> del repo.</p>
+  {shots_grid}
+  <p><a href="gallery.html">Abrir la galería completa</a></p>
+</div>
+
+<div class="block" id="flatpak">
+  <h2>Extensión Flatpak</h2>
+  <p>Extensión de estilo <code>{esc(args.app_id)}</code> para KDE Plasma 6
+  (Qt 6, x86_64): instala <code>dmt6.so</code> en el punto de extensión
+  <code>org.kde.KStyle</code> del runtime <code>org.kde.Platform</code>.
+  Solo es el plugin Qt; no instala decoraciones ni ajustes.</p>
+  <div class="grid">
+    <div class="card">
+      <h2>1 · Añade el repositorio</h2>
+      <pre><code>{esc(remote_add)}</code></pre>
+      <p>El remote va firmado con GPG; no necesitas banderas especiales.</p>
+    </div>
+    <div class="card">
+      <h2>2 · Instala la rama de tu app</h2>
+      {installs}
+      <p>Usa la rama que coincida con el runtime de la app
+      (<code>flatpak info --show-runtime APP_ID</code>). Para actualizar:
+      <code>flatpak update {esc(args.app_id)}</code></p>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h2>Archivos</h2>
+      <ul>
+        <li><a href="{esc(flatpakrepo_name)}">{esc(flatpakrepo_name)}</a></li>
+        {ref_items}
+        {bundle_items}
+        <li><a href="repo/">Repositorio OSTree en repo/</a></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Notas</h2>
+      <ul>
+        <li>El runtime y el SDK (<code>org.kde.Platform</code>) se resuelven desde Flathub.</li>
+        <li>Código y pipeline: <a href="{esc(args.homepage_url)}">github.com/Neikon/DMT</a></li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="block" id="paquetes">
+  <h2>Instalación por paquetes</h2>
+  <p>Descarga el RPM de Fedora 45 (x86_64) o el DEB de Debian 13 (amd64) desde
+  <a href="{esc(args.homepage_url)}/releases">GitHub Releases</a> (prerreleases
+  de desarrollo) y después activa el tema global en Ajustes del Sistema.</p>
+  <div class="grid">
+    <div class="card">
+      <h2>Fedora</h2>
+      <pre><code>sudo dnf install ./dmt-*.rpm</code></pre>
+    </div>
+    <div class="card">
+      <h2>Debian</h2>
+      <pre><code>sudo apt install ./dmt_*.deb</code></pre>
+    </div>
+    <div class="card">
+      <h2>Bazzite</h2>
+      <pre><code>sudo rpm-ostree install ./dmt-*.rpm</code></pre>
+      <p>Y reinicia en el nuevo despliegue.</p>
+    </div>
+  </div>
+</div>
+"""
+    (out / "index.html").write_text(page("DMT", index_body), encoding="utf-8")
+
     gallery_body = f"""
 <h1>DMT · Galería de capturas</h1>
 <p>Capturas representativas de DMT en la VM de verificación (Plasma Wayland).
 Fuente y metadatos en <code>docs/screenshots/</code> del repo.</p>
-{("<div class='shots'>" + figures + "</div>") if figures else
- "<p>Aún no hay capturas publicadas.</p>"}
+{shots_grid}
 <p><a href="./">← Volver a la presentación</a></p>
 """
     (out / "gallery.html").write_text(page("DMT · Galería", gallery_body), encoding="utf-8")
