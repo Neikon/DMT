@@ -240,3 +240,12 @@ if [ "$adaptive" = 'b true' ]; then
 fi
 systemctl --user stop dmt-ydotool-check && rm -f -- "$YDOTOOL_SOCKET"
 ```
+
+## Pitfalls from live VM checks
+
+- **Discover `eventN` every run.** The `ydotoold virtual device` handler changes between daemon starts (observed `event6` → `event5`). Always read it from `/proc/bus/input/devices` after starting the daemon; never reuse a previous session's value.
+- **Verify captures changed.** Compare `md5sum` of each capture against the previous one before claiming an interaction worked; identical hashes mean the desktop did not change.
+- **Preserve evidence before deleting `scratch`.** Copy captures and logs to a SHA-named evidence directory outside `$scratch` before `git worktree remove` / `rm -rf "$scratch"`; the scratch directory is ephemeral.
+- **Kill test processes by PID, not `pkill -f`.** `pkill -f` matches its own remote `bash -c` line when the pattern appears in the command, killing the cleanup itself. Use `pgrep -x <name>` (exact name) or list PIDs and `kill` them individually. Note `pgrep -x` cannot match process names longer than 15 characters (for example `dmt-gallery-widgets`); use `pgrep -f` or `ps` for those.
+- **Do not rely on Alt+Tab / Meta+Tab or `wmctrl` to activate windows.** Key-switching via `ydotool key` and `wmctrl` (native Wayland windows are not in the X window list) did not raise windows in this setup. Open the target window **after** the background windows so it starts on top, or record the interaction as blocked.
+- **Check daemon state at the start.** `dmt-ydotool-check` may still be running from a previous session (`systemd-run` reports “already loaded”); check `systemctl --user is-active dmt-ydotool-check` before starting it, and stop it at the end of every run.
