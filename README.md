@@ -341,6 +341,10 @@ The full Tokamak behavior also involves application and compositor changes. DMT 
 
 The Fedora 45 and Debian 13 package jobs build DMT and run its tests. The DMT Dark and DMT Light global themes were loaded in a Bazzite 45 VM with Plasma 6.8.4 on Wayland. The Qt tests cover application-style rendering and configuration, including the Qt Quick tool-button regression fix. DMT Motion was also exercised in the VM with animations temporarily enabled for its software renderer.
 
+## Test galleries
+
+The programs in [`tools/gallery/`](tools/gallery/README.md) are test-only fixtures, not user-facing DMT apps. They exercise GTK 4, Qt Widgets, Qt Quick, and Kirigami controls so visual behavior can be checked against the current DMT revision. They are built separately from the DMT theme and are not shipped in the RPM, DEB, or Flatpak style extension packages. Run them as part of the test battery in the Bazzite VM, following [DMT visual and Flatpak testing](docs/wayland-testing.md).
+
 ## Branches and upstream
 
 - [`DMT-main`](https://github.com/Neikon/DMT/tree/DMT-main) is the default branch and the target for DMT contributions and package builds.

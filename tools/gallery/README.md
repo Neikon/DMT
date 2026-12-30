@@ -2,6 +2,8 @@
 
 The three gallery programs cover five toolkit variants. Each window uses the toolkit's own controls and your session's theme and palette. The sample workspace does not write settings or project files.
 
+**Test-only:** these galleries are fixtures for visual verification, not user-facing DMT apps. They are built separately from the DMT theme and are not shipped in the RPM, DEB, or Flatpak style extension packages. Run them as part of the test battery in the Bazzite VM (see [DMT visual and Flatpak testing](../../docs/wayland-testing.md)), not as a shipped feature.
+
 | Gallery | Command | What it exercises |
 | --- | --- | --- |
 | GTK 4 | `dmt-gallery-gtk` | GTK header bar, notebook, fields and popover menu |
