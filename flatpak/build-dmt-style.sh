@@ -2,12 +2,15 @@
 set -euo pipefail
 
 # Build one installable KDE style extension bundle for DMT.
-# Usage: build-dmt-style.sh KDE_BRANCH OUTPUT_DIRECTORY
+# Usage: build-dmt-style.sh KDE_BRANCH OUTPUT_DIRECTORY [REPO_DIRECTORY]
 # KDE_BRANCH is 6.10 or 6.11. The bundle installs dmt6.so into the
 # org.kde.KStyle extension point, together with the optional Quick style.
 # KDE apps using the matching runtime can load DMT without bundling it.
 # Requires flatpak and the matching org.kde.Sdk / org.kde.Platform.
-branch=${1:?Usage: build-dmt-style.sh KDE_BRANCH OUTPUT_DIRECTORY}
+# With REPO_DIRECTORY, export into that persistent repo instead of a
+# throwaway one (the Pages repo holds both branches); sign the bundle
+# when FLATPAK_GPG_SIGN names a GPG key id.
+branch=${1:?Usage: build-dmt-style.sh KDE_BRANCH OUTPUT_DIRECTORY [REPO_DIRECTORY]}
 case "$branch" in
     6.10|6.11) ;;
     *) printf 'Unsupported KDE branch: %s (expected 6.10 or 6.11)\n' "$branch" >&2; exit 2 ;;
@@ -24,7 +27,12 @@ mkdir -p "$output"
 work=$(mktemp -d "$output/.build.XXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 build_dir="$work/org.kde.KStyle.DMT"
-repo="$work/repo"
+if [[ -n "${3:-}" ]]; then
+    repo=$(realpath -m -- "$3")
+    mkdir -p "$repo"
+else
+    repo="$work/repo"
+fi
 
 flatpak build-init --type=extension "$build_dir" org.kde.KStyle.DMT \
     org.kde.Sdk org.kde.Platform "$branch"
@@ -61,7 +69,11 @@ for file in "$source_dir/kstyle/quick/org/neikon/dmt/"{qmldir,*.qml,*.qsb}; do
 done
 
 flatpak build-export --runtime "$repo" "$build_dir" "$branch"
-flatpak build-bundle --runtime "$repo" \
+bundle_args=()
+if [[ -n "${FLATPAK_GPG_SIGN:-}" ]]; then
+    bundle_args+=(--gpg-sign "$FLATPAK_GPG_SIGN")
+fi
+flatpak build-bundle --runtime "$repo" "${bundle_args[@]}" \
     "$output/org.kde.KStyle.DMT-$branch-x86_64.flatpak" \
     org.kde.KStyle.DMT "$branch"
 test -f "$output/org.kde.KStyle.DMT-$branch-x86_64.flatpak"
