@@ -50,6 +50,26 @@ distrobox enter dmt-debian13 -- "$scratch/source/ci/build-package.sh" deb \
     "$scratch/build-deb" "$scratch/packages" || exit 1
 ```
 
+### Reload a KWin script effect
+
+KWin 6.8 has no `loadScript` D-Bus method, and `reconfigure` does not re-run a script effect. To test a changed effect script (for example `motion/dmtmotion/contents/code/main.js`), replace the compositor after installing the new file:
+
+```bash
+effect="$HOME/.local/share/kwin/effects/dmtmotion/contents/code/main.js"
+cp "$effect" "$scratch/main.js.orig"   # back up the installed version first
+cp "$scratch/source/motion/dmtmotion/contents/code/main.js" "$effect"
+diff -q "$scratch/source/motion/dmtmotion/contents/code/main.js" "$effect" || exit 1
+
+export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+old=$(pgrep -x kwin_wayland | head -1)
+( busctl --user call org.kde.KWin /KWin org.kde.KWin replace >/dev/null 2>&1 & )
+for ((i = 0; i < 30; i++)); do sleep 1; pid=$(pgrep -x kwin_wayland | head -1); [[ -n "$pid" && "$pid" != "$old" ]] && break; done
+test -S "$XDG_RUNTIME_DIR/wayland-1" || exit 1
+```
+
+Restore the backup only if the PR has not merged yet; after a merge, leave the VM on the merged revision (see [github-workflow.md](github-workflow.md#vm-gui-checks)).
+
 ### Install the galleries and select the test plugin
 
 Build and install the [native galleries](../tools/gallery/README.md#run-locally) from `$scratch/source`. The smoke script uses `$HOME/.local/opt/dmt-gallery/bin` by default. Set `DMT_GALLERY_BIN_DIR` if you installed them elsewhere.
