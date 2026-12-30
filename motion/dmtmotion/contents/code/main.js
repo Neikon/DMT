@@ -339,17 +339,19 @@ function updateVeil(closing) {
         ? null
         : windows.slice().reverse().find((window) => isVeilSurface(window) || window.normalWindow);
     // Keep Veil centered on the menu when one of its rows opens a tooltip or submenu.
+    let surfaceIndex = windows.indexOf(surface);
     while (surface && !surface.modal && isVeilSurface(surface)) {
         const parent = surface.transientFor();
         const parentIndex = windows.indexOf(parent);
-        if (parentIndex < 0 || parentIndex >= windows.indexOf(surface) || !isVeilSurface(parent))
+        if (parentIndex < 0 || parentIndex >= surfaceIndex || !isVeilSurface(parent))
             break;
         surface = parent;
+        surfaceIndex = parentIndex;
     }
     const targets = new Set();
 
     if (surface && isVeilSurface(surface)) {
-        const behind = windows.slice(0, windows.indexOf(surface));
+        const behind = windows.slice(0, surfaceIndex);
         const owners = surface.modal ? surface.mainWindows() : null;
         const anchor = veilAnchor(surface, behind);
         for (const window of behind) {
