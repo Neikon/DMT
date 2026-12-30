@@ -70,12 +70,7 @@ void DialData::hoverMoveEvent(QObject *object, QEvent *event)
     QHoverEvent *hoverEvent = static_cast<QHoverEvent *>(event);
 
     // store position
-    _position =
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        hoverEvent->position().toPoint();
-#else
-        hoverEvent->pos();
-#endif
+    _position = hoverEvent->position().toPoint();
 
     // trigger animation if position match handle rect
     updateState(_handleRect.contains(_position));

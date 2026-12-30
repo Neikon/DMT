@@ -130,7 +130,7 @@ for i in "${!link_dst[@]}"; do
 done
 
 cmake -S "$src" -B "$build" -DCMAKE_BUILD_TYPE=Release \
-    -DBUILD_QT5=OFF -DBUILD_QT6=ON -DWITH_DECORATIONS=ON \
+    -DBUILD_QT6=ON -DWITH_DECORATIONS=ON \
     -DCMAKE_INSTALL_PREFIX="$prefix" -DKDE_INSTALL_QTPLUGINDIR=lib/qt6/plugins \
     -DKDE_INSTALL_AUTOSTARTDIR=etc/xdg/autostart
 cmake --build "$build" --parallel "${DMT_BUILD_JOBS:-2}"

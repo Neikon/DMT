@@ -45,7 +45,6 @@ RDEPEND="${DEPEND}
 
 src_configure() {
 	local mycmakeargs=(
-		-DBUILD_QT5=OFF
 		-DBUILD_QT6=ON
 		-DBUILD_TESTING=OFF
 		-DWITH_DECORATIONS=$(usex decorations)

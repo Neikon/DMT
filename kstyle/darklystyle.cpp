@@ -227,11 +227,7 @@ Style::Style()
                  QStringLiteral("reparseConfiguration"),
                  this,
                  SLOT(configurationChanged()));
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     this->addEventFilter(qApp);
-#else
-    connect(qApp, &QApplication::paletteChanged, this, &Style::configurationChanged);
-#endif
     // call the slot directly; this initial call will set up things that also
     // need to be reset when the system palette changes
     loadConfiguration();
@@ -244,7 +240,6 @@ Style::~Style()
     delete _helper;
 }
 
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 namespace {
 template<typename Tag, typename Tag::type M>
 struct Rob {
@@ -258,7 +253,6 @@ struct QStyle_setName {
 
 template struct Rob<QStyle_setName, &QStyle::setName>;
 }
-#endif
 
 void Style::updateDolphinSelectionStyle()
 {
@@ -269,10 +263,8 @@ void Style::updateDolphinSelectionStyle()
         ? QStringLiteral("breeze")
         : QStringLiteral("dmt");
     setObjectName(name);
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     auto setNameFunc = get(QStyle_setName());
     (this->*setNameFunc)(name);
-#endif
 }
 
 bool Style::isDolphinCurrentFocus(const QStyleOption *option) const
@@ -1239,11 +1231,6 @@ void Style::polishWindow(QWidget *widget)
             _blurHelper->unregisterWidget(widget);
         }
 
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-        // paint opaque backgrounds in event filter. This is installed on the application with Qt6
-        if (widget->palette().color(QPalette::Window).alpha() < 255)
-            addEventFilter(widget);
-#endif
         return;
     }
 
@@ -2594,11 +2581,9 @@ bool Style::eventFilter(QObject *object, QEvent *event)
     } else if (auto commandLinkButton = qobject_cast<QCommandLinkButton *>(object)) {
         return eventFilterCommandLinkButton(commandLinkButton, event);
     }
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     else if (object == qApp && event->type() == QEvent::ApplicationPaletteChange) {
         configurationChanged();
     }
-#endif
     // cast to QWidget
     if (object->isWidgetType()) {
         QWidget *widget = static_cast<QWidget *>(object);
@@ -2842,9 +2827,7 @@ bool Style::eventFilterScrollArea(QWidget *widget, QEvent *event)
             // copy event, send and return
             QMouseEvent copy(mouseEvent->type(),
                              position,
-#if QT_VERSION >= QT_VERSION_CHECK(6, 4, 0)
                              QCursor::pos(),
-#endif
                              mouseEvent->button(),
                              mouseEvent->buttons(),
                              mouseEvent->modifiers());
@@ -7804,11 +7787,7 @@ bool Style::drawRubberBandControl(const QStyleOption *option, QPainter *painter,
     const auto &palette(option->palette);
     auto color = palette.color(QPalette::Highlight);
 
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     QPen pen = KColorUtils::lighten(palette.color(QPalette::Accent));
-#else
-    QPen pen = KColorUtils::lighten(palette.color(QPalette::Highlight));
-#endif
 
     if (!StyleConfigData::roundedRubberBandFrame()) {
         QPen pen = KColorUtils::mix(color, palette.color(QPalette::Active, QPalette::WindowText));

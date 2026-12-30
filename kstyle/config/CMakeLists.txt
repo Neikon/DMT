@@ -22,9 +22,7 @@ qt6_add_resources(dmtstyleconfig "dmt_gtk_palette"
 
 target_link_libraries(dmtstyleconfig Qt6::Core Qt6::Gui Qt6::Widgets Qt6::DBus)
 target_link_libraries(dmtstyleconfig KF6::CoreAddons KF6::ConfigCore KF6::ConfigWidgets KF6::I18n)
-if(QT_MAJOR_VERSION STREQUAL "6")
-    target_link_libraries(dmtstyleconfig KF6::KCMUtils)
-endif()
+target_link_libraries(dmtstyleconfig KF6::KCMUtils)
 kcmutils_generate_desktop_file(dmtstyleconfig)
 
 set(darkly_settings_SOURCES main.cpp)
@@ -32,7 +30,7 @@ add_executable(darkly-settings ${darkly_settings_SOURCES} )
 target_link_libraries(darkly-settings Qt6::Core Qt6::Gui Qt6::Widgets )
 target_link_libraries(darkly-settings KF6::I18n KF6::KCMUtils KF6::CoreAddons)
 
-set_target_properties(darkly-settings PROPERTIES OUTPUT_NAME dmt-settings${QT_MAJOR_VERSION})
+set_target_properties(darkly-settings PROPERTIES OUTPUT_NAME dmt-settings6)
 
 install(TARGETS darkly-settings ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 install(FILES io.github.Neikon.DMT.Settings.desktop DESTINATION ${KDE_INSTALL_APPDIR})
