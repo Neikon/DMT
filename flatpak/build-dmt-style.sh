@@ -68,11 +68,13 @@ for file in "$source_dir/kstyle/quick/org/neikon/dmt/"{qmldir,*.qml,*.qsb}; do
     cmp "$file" "$build_dir/files/qml/org/neikon/dmt/${file##*/}"
 done
 
-flatpak build-export --runtime "$repo" "$build_dir" "$branch"
+export_args=()
 bundle_args=()
 if [[ -n "${FLATPAK_GPG_SIGN:-}" ]]; then
+    export_args+=(--gpg-sign "$FLATPAK_GPG_SIGN")
     bundle_args+=(--gpg-sign "$FLATPAK_GPG_SIGN")
 fi
+flatpak build-export --runtime "$repo" "${export_args[@]}" "$build_dir" "$branch"
 flatpak build-bundle --runtime "$repo" "${bundle_args[@]}" \
     "$output/org.kde.KStyle.DMT-$branch-x86_64.flatpak" \
     org.kde.KStyle.DMT "$branch"
