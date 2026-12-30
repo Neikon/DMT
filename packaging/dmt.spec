@@ -58,8 +58,8 @@ window decorations, and the Plasma panel.
 install -Dm 0644 COPYING %{buildroot}%{_datadir}/licenses/%{name}/COPYING
 
 %check
-QT_QPA_PLATFORM=offscreen ctest --test-dir kstyle6 --output-on-failure --no-tests=error
-QT_QPA_PLATFORM=offscreen ctest --test-dir colors/material --output-on-failure --no-tests=error
+QT_QPA_PLATFORM=offscreen ctest --test-dir redhat-linux-build/kstyle6 --output-on-failure --no-tests=error
+QT_QPA_PLATFORM=offscreen ctest --test-dir redhat-linux-build/colors/material --output-on-failure --no-tests=error
 
 %files
 %license %{_datadir}/licenses/%{name}/COPYING
