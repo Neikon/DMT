@@ -1,0 +1,52 @@
+name: PR checks
+
+on:
+  pull_request:
+    branches: [DMT-main]
+    paths-ignore:
+      - '*.md'
+      - '**/*.md'
+      - 'docs/**'
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    name: Script and JS tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+      - name: Syntax-check all shell scripts
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            bash -n "$file"
+          done < <(find . -name '*.sh' -not -path './.git/*' -print0)
+      - name: Run real-code tests and benchmark
+        run: bash tests/run.sh
+
+  build-and-test:
+    name: Build and CTest (Fedora 45)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container: registry.fedoraproject.org/fedora:45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install Fedora dependencies
+        run: |
+          dnf -y install git cmake ninja-build gcc-c++ gettext rpm-build extra-cmake-modules \
+            qt6-qtbase-devel qt6-qtdeclarative-devel kdecoration-devel \
+            kf6-kcoreaddons-devel kf6-kcolorscheme-devel kf6-kconfig-devel kf6-kguiaddons-devel \
+            kf6-ki18n-devel kf6-kiconthemes-devel kf6-kwindowsystem-devel kf6-kcmutils-devel \
+            kf6-kirigami-devel kf6-frameworkintegration-devel
+      - uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+      - name: Build, run CTest suites and package (discarded)
+        run: ci/build-package.sh rpm build dist
