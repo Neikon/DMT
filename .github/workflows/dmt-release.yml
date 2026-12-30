@@ -158,7 +158,12 @@ jobs:
           if [ -n "${FLATPAK_GPG_PASSPHRASE:-}" ]; then
             printf 'allow-preset-passphrase\n' >> "${HOME}/.gnupg/gpg-agent.conf"
             keygrip="$(gpg --batch --with-colons --list-secret-keys "${signing_key_id}" | awk -F: '/^grp:/{print $10; exit}')"
-            preset_bin="$(command -v gpg-preset-passphrase || ls /usr/lib/*/gpg-preset-passphrase /usr/libexec/gpg-preset-passphrase 2>/dev/null | head -1)"
+            preset_bin=""
+            for candidate in "$(command -v gpg-preset-passphrase 2>/dev/null || true)" \
+                /usr/lib/gnupg/gpg-preset-passphrase /usr/libexec/gpg-preset-passphrase; do
+              if [[ -n "$candidate" && -x "$candidate" ]]; then preset_bin="$candidate"; break; fi
+            done
+            [[ -n "$preset_bin" ]] || { echo "gpg-preset-passphrase not found" >&2; exit 1; }
             gpg-connect-agent reloadagent /bye >/dev/null 2>&1 || true
             printf '%s' "${FLATPAK_GPG_PASSPHRASE}" | "${preset_bin}" --preset "${keygrip}"
           fi
