@@ -6,6 +6,8 @@ Start confirmed bugs and substantial proposals in an issue. Search for an existi
 
 Use issue comments to resolve choices that affect scope, implementation, or testing. Keep a short summary of the accepted scope, reasoning and acceptance criteria in the issue description or link to a decision comment. A straightforward fix can go from reproduction and checklist directly to a PR.
 
+Before implementing an issue, verify its scope against the code instead of trusting the cited line or symbol: search the whole repo for every occurrence of the symbol or pattern, and confirm how many sites are actually affected. If the issue is incomplete, correct or extend it in a comment before opening the PR, and list every site the PR touches. (For example, issue #104 cited only one unguarded `windowClass` read, but there were four.)
+
 ## Pull requests
 
 Use a short-lived branch from `DMT-main` and link the issue in the PR description. Use `Closes #N` when the PR resolves the issue in full, or `Refs #N` for partial work. Keep the patch focused on the agreed scope.
