@@ -109,6 +109,46 @@ jobs:
           path: dist/*.${{ matrix.format }}
           if-no-files-found: error
 
+  copr:
+    name: Submit to COPR (Fedora 45)
+    needs: merged-pr
+    if: needs.merged-pr.outputs.merged == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check spec version matches VERSION
+        run: |
+          set -euo pipefail
+          version=$(<VERSION)
+          grep -q "^Version:[[:space:]]*$version\$" packaging/dmt.spec || {
+            echo "packaging/dmt.spec Version does not match VERSION ($version)"; exit 1; }
+      - name: Submit build to COPR
+        env:
+          COPR_API_TOKEN: ${{ secrets.COPR_API_TOKEN }}
+          COPR_USERNAME: ${{ vars.COPR_USERNAME }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${COPR_API_TOKEN:-}" ]]; then
+            echo "COPR_API_TOKEN not set; skipping COPR submission (release RPM remains the fallback)."
+            exit 0
+          fi
+          pip install --user copr-cli
+          version=$(<VERSION)
+          mkdir -p copr-sources
+          git archive --prefix="dmt-$version/" "$GITHUB_SHA" | gzip > "copr-sources/dmt-$version.tar.gz"
+          mkdir -p ~/.config
+          printf '[user]\nurl = https://copr.fedorainfracloud.org\nusername = %s\ntoken = %s\n' "${COPR_USERNAME:-Neikon}" "$COPR_API_TOKEN" > ~/.config/copr
+          copr-build "${COPR_USERNAME:-Neikon}/dmt" \
+            --spec packaging/dmt.spec \
+            --sources "copr-sources/dmt-$version.tar.gz" \
+            --chroot fedora-45-x86_64
+
   flatpak-style:
     name: Build and sign Flatpak style repo
     needs: merged-pr

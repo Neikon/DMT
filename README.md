@@ -14,6 +14,18 @@ Download the RPM for Fedora 45 (x86_64) or the DEB for Debian 13 (amd64) from [G
 - Debian desktop. Run `sudo apt install ./dmt_*.deb`.
 - Bazzite. Run `sudo rpm-ostree install ./dmt-*.rpm` in the Bazzite session and reboot into the new deployment.
 
+### Fedora via COPR
+
+On Fedora 45, DMT is also published to the `Neikon/dmt` COPR project, so `dnf` can install and upgrade it:
+
+```bash
+sudo dnf copr enable Neikon/dmt
+sudo dnf install dmt
+sudo dnf upgrade dmt
+```
+
+The COPR build uses [`packaging/dmt.spec`](packaging/dmt.spec) and runs the same CTest suites as CI. The GitHub release RPM remains published as a fallback (and for direct `rpm-ostree` installs). On Bazzite, installing from an enabled COPR repo with `rpm-ostree` has not been verified yet; use the direct `rpm-ostree install ./dmt-*.rpm` flow above until it is.
+
 If you already installed DMT from source, [uninstall that copy](#restore-and-uninstall) first so Plasma loads the packaged plugins.
 
 ## Build from source
