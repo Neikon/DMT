@@ -240,7 +240,8 @@ jobs:
             --remote-name "${REMOTE_NAME}" \
             --gpg-key-base64 "${FLATPAK_GPG_PUBLIC_KEY_BASE64}" \
             --commit "${GITHUB_SHA}" \
-            --branches 6.10,6.11
+            --branches 6.10,6.11 \
+            --screenshots-dir docs/screenshots
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
