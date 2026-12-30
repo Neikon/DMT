@@ -80,8 +80,12 @@ preflight_destination() {
 
 link_entry() {
     local source=$1 destination=$2
-    if [[ $(readlink -- "$destination") == "$source" || ! -e "$source" ]]; then
-        return
+    if [[ $(readlink -- "$destination") == "$source" ]]; then
+        return 0
+    fi
+    if [[ ! -e "$source" ]]; then
+        printf 'DMT source is missing: %s\n' "$source" >&2
+        return 1
     fi
     if [[ -L "$destination" || -e "$destination" ]]; then
         printf 'DMT destination is already in use: %s\n' "$destination" >&2
@@ -135,7 +139,7 @@ touch -- "$prefix/.dmt-install"
 cmake --install "$build"
 
 for i in "${!link_dst[@]}"; do
-    link_entry "${link_src[$i]}" "${link_dst[$i]}"
+    link_entry "${link_src[$i]}" "${link_dst[$i]}" || exit 1
 done
 mkdir -p -- "$(dirname -- "$hook")"
 cat > "$hook" <<'ENV'
