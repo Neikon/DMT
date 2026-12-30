@@ -6,6 +6,8 @@ Start confirmed bugs and substantial proposals in an issue. Search for an existi
 
 Use issue comments to resolve choices that affect scope, implementation, or testing. Keep a short summary of the accepted scope, reasoning and acceptance criteria in the issue description or link to a decision comment. A straightforward fix can go from reproduction and checklist directly to a PR.
 
+Before implementing an issue, verify its scope against the code instead of trusting the cited line or symbol: search the whole repo for every occurrence of the symbol or pattern, and confirm how many sites are actually affected. If the issue is incomplete, correct or extend it in a comment before opening the PR, and list every site the PR touches. (For example, issue #104 cited only one unguarded `windowClass` read, but there were four.)
+
 ## Pull requests
 
 Use a short-lived branch from `DMT-main` and link the issue in the PR description. Use `Closes #N` when the PR resolves the issue in full, or `Refs #N` for partial work. Keep the patch focused on the agreed scope.
@@ -30,6 +32,7 @@ This DMT rule takes precedence over the `implementa` defaults for DMT work.
 - Check the result using the most direct evidence available. For settings, prefer exercising the real dialog in an isolated profile and checking the saved settings or generated files. Use desktop input when the interaction itself matters.
 - If a GUI action fails, check focus and pointer position and make one calibrated retry. If it still fails, switch to a different verification method. After five minutes without new evidence on that interaction, report the exact blocker and continue with independent checks.
 - Return the tested SHA, successful checks, blocked checks and evidence paths. Close only test windows and processes started for the check and restore any virtual input settings.
+- After a merge, leave the VM on the merged revision: pull `DMT-main` and reinstall the tested component (for example, copy the effect script again or rerun the installer) instead of restoring the pre-PR backup. If the VM is intentionally left on an older revision, record that explicitly in the PR or issue comment.
 - Codex reuses relevant evidence for the reviewed revision and stops a delegated check that duplicates an already verified result. An acceptance check still blocked goes back to Codex for another method or an explicit limitation before merge.
 
 ## Agent attribution

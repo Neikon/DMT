@@ -50,6 +50,26 @@ distrobox enter dmt-debian13 -- "$scratch/source/ci/build-package.sh" deb \
     "$scratch/build-deb" "$scratch/packages" || exit 1
 ```
 
+### Reload a KWin script effect
+
+KWin 6.8 has no `loadScript` D-Bus method, and `reconfigure` does not re-run a script effect. To test a changed effect script (for example `motion/dmtmotion/contents/code/main.js`), replace the compositor after installing the new file:
+
+```bash
+effect="$HOME/.local/share/kwin/effects/dmtmotion/contents/code/main.js"
+cp "$effect" "$scratch/main.js.orig"   # back up the installed version first
+cp "$scratch/source/motion/dmtmotion/contents/code/main.js" "$effect"
+diff -q "$scratch/source/motion/dmtmotion/contents/code/main.js" "$effect" || exit 1
+
+export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+old=$(pgrep -x kwin_wayland | head -1)
+( busctl --user call org.kde.KWin /KWin org.kde.KWin replace >/dev/null 2>&1 & )
+for ((i = 0; i < 30; i++)); do sleep 1; pid=$(pgrep -x kwin_wayland | head -1); [[ -n "$pid" && "$pid" != "$old" ]] && break; done
+test -S "$XDG_RUNTIME_DIR/wayland-1" || exit 1
+```
+
+Restore the backup only if the PR has not merged yet; after a merge, leave the VM on the merged revision (see [github-workflow.md](github-workflow.md#vm-gui-checks)).
+
 ### Install the galleries and select the test plugin
 
 Build and install the [native galleries](../tools/gallery/README.md#run-locally) from `$scratch/source`. The smoke script uses `$HOME/.local/opt/dmt-gallery/bin` by default. Set `DMT_GALLERY_BIN_DIR` if you installed them elsewhere.
@@ -220,3 +240,12 @@ if [ "$adaptive" = 'b true' ]; then
 fi
 systemctl --user stop dmt-ydotool-check && rm -f -- "$YDOTOOL_SOCKET"
 ```
+
+## Pitfalls from live VM checks
+
+- **Discover `eventN` every run.** The `ydotoold virtual device` handler changes between daemon starts (observed `event6` → `event5`). Always read it from `/proc/bus/input/devices` after starting the daemon; never reuse a previous session's value.
+- **Verify captures changed.** Compare `md5sum` of each capture against the previous one before claiming an interaction worked; identical hashes mean the desktop did not change.
+- **Preserve evidence before deleting `scratch`.** Copy captures and logs to a SHA-named evidence directory outside `$scratch` before `git worktree remove` / `rm -rf "$scratch"`; the scratch directory is ephemeral.
+- **Kill test processes by PID, not `pkill -f`.** `pkill -f` matches its own remote `bash -c` line when the pattern appears in the command, killing the cleanup itself. Use `pgrep -x <name>` (exact name) or list PIDs and `kill` them individually. Note `pgrep -x` cannot match process names longer than 15 characters (for example `dmt-gallery-widgets`); use `pgrep -f` or `ps` for those.
+- **Do not rely on Alt+Tab / Meta+Tab or `wmctrl` to activate windows.** Key-switching via `ydotool key` and `wmctrl` (native Wayland windows are not in the X window list) did not raise windows in this setup. Open the target window **after** the background windows so it starts on top, or record the interaction as blocked.
+- **Check daemon state at the start.** `dmt-ydotool-check` may still be running from a previous session (`systemd-run` reports “already loaded”); check `systemctl --user is-active dmt-ydotool-check` before starting it, and stop it at the end of every run.

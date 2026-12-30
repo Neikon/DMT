@@ -330,6 +330,21 @@ function applyVeil(window, parameters) {
     }
 }
 
+// Keep Veil centered on the menu when one of its rows opens a tooltip or submenu.
+// Pure helper, extracted so tests/ can exercise the real code without KWin.
+function climbToMenu(windows, surface, isVeil) {
+    let surfaceIndex = windows.indexOf(surface);
+    while (surface && !surface.modal && isVeil(surface)) {
+        const parent = surface.transientFor();
+        const parentIndex = windows.indexOf(parent);
+        if (parentIndex < 0 || parentIndex >= surfaceIndex || !isVeil(parent))
+            break;
+        surface = parent;
+        surfaceIndex = parentIndex;
+    }
+    return { surface, surfaceIndex };
+}
+
 function updateVeil(closing) {
     if (!veilShader || !veilEnabled)
         return;
@@ -338,16 +353,9 @@ function updateVeil(closing) {
     let surface = effects.hasActiveFullScreenEffect
         ? null
         : windows.slice().reverse().find((window) => isVeilSurface(window) || window.normalWindow);
-    // Keep Veil centered on the menu when one of its rows opens a tooltip or submenu.
-    let surfaceIndex = windows.indexOf(surface);
-    while (surface && !surface.modal && isVeilSurface(surface)) {
-        const parent = surface.transientFor();
-        const parentIndex = windows.indexOf(parent);
-        if (parentIndex < 0 || parentIndex >= surfaceIndex || !isVeilSurface(parent))
-            break;
-        surface = parent;
-        surfaceIndex = parentIndex;
-    }
+    const climbed = climbToMenu(windows, surface, isVeilSurface);
+    surface = climbed.surface;
+    const surfaceIndex = climbed.surfaceIndex;
     const targets = new Set();
 
     if (surface && isVeilSurface(surface)) {
