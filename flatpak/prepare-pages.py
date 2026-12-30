@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import html
+import shutil
 from pathlib import Path
 
 CSS = """
@@ -30,6 +31,11 @@ code{font-family:"JetBrains Mono",monospace;font-size:.92rem}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:24px}
 .card{background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:18px}
 .card h2{margin-top:0}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:24px}
+.shots figure{margin:0;background:var(--panel);border:1px solid var(--border);border-radius:18px;overflow:hidden}
+.shots img{display:block;width:100%;height:auto}
+.shots figcaption{padding:12px 16px;color:var(--muted)}
+.shots figcaption strong{color:var(--text)}
 """
 
 
@@ -86,6 +92,8 @@ def main() -> None:
     p.add_argument("--commit", default="")
     p.add_argument("--branches", default="6.10,6.11",
                    help="ramas KDE publicadas, separadas por comas")
+    p.add_argument("--screenshots-dir", default="docs/screenshots",
+                   help="capturas a publicar en la galería (PNG)")
     args = p.parse_args()
     esc = html.escape
     branches = [b.strip() for b in args.branches.split(",") if b.strip()]
@@ -165,11 +173,42 @@ Solo es el plugin Qt; no instala decoraciones ni ajustes.</p>
     <ul>
       <li>El runtime y el SDK (<code>org.kde.Platform</code>) se resuelven desde Flathub.</li>
       <li>Código y pipeline: <a href="{esc(args.homepage_url)}">github.com/Neikon/DMT</a></li>
+      <li><a href="gallery.html">Galería de capturas</a></li>
     </ul>
   </div>
 </div>
 """
     (out / "index.html").write_text(page("DMT · Flatpak", index_body), encoding="utf-8")
+
+    # Gallery: publish the representative screenshots from docs/screenshots.
+    # Filenames follow <toolkit>-<light|dark>-<native|flatpak>.png; the
+    # caption is derived from that convention (see docs/screenshots/README.md).
+    shots_dir = Path(args.screenshots_dir)
+    shots = sorted(shots_dir.glob("*.png")) if shots_dir.is_dir() else []
+    if shots:
+        (out / "screenshots").mkdir(exist_ok=True)
+        for shot in shots:
+            shutil.copy2(shot, out / "screenshots" / shot.name)
+    labels = {"gtk": "GTK 4", "adwaita": "GTK 4 + libadwaita",
+              "widgets": "Qt Widgets", "quick": "Qt Quick",
+              "kirigami": "Kirigami", "panel": "Plasma panel",
+              "veil": "Options popup (Frost/Veil)"}
+    figures = ""
+    for shot in shots:
+        parts = shot.stem.split("-")
+        caption = f"{labels.get(parts[0], parts[0].title())} · {parts[-2].title()} · {parts[-1].title()}"
+        figures += (f'<figure><img src="screenshots/{esc(shot.name)}" '
+                    f'alt="{esc(caption)}" loading="lazy">'
+                    f"<figcaption><strong>{esc(caption)}</strong></figcaption></figure>\n")
+    gallery_body = f"""
+<h1>DMT · Galería de capturas</h1>
+<p>Capturas representativas de DMT en la VM de verificación (Plasma Wayland).
+Fuente y metadatos en <code>docs/screenshots/</code> del repo.</p>
+{("<div class='shots'>" + figures + "</div>") if figures else
+ "<p>Aún no hay capturas publicadas.</p>"}
+<p><a href="./">← Volver a la presentación</a></p>
+"""
+    (out / "gallery.html").write_text(page("DMT · Galería", gallery_body), encoding="utf-8")
 
     repo_body = f"""
 <h1>repo/</h1>
