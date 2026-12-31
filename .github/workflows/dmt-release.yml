@@ -183,6 +183,8 @@ jobs:
           fi
           user="${COPR_USERNAME:-neikon}"
           version=$(<VERSION)
+          # Container runs as root on the runner-owned checkout.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           mkdir -p rpmbuild/{BUILD,RPMS,SRPMS,SOURCES,SPECS}
           git archive --prefix="dmt-$version/" "$GITHUB_SHA" | gzip > "rpmbuild/SOURCES/dmt-$version.tar.gz"
           cp packaging/dmt.spec rpmbuild/SPECS/dmt.spec
