@@ -154,10 +154,13 @@ jobs:
     needs: [merged-pr, changes]
     if: needs.merged-pr.outputs.merged == 'true' && needs.changes.outputs.needs_build == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    container: fedora:45
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
+      - name: Install git, copr-cli and rpm-build
+        run: dnf install -y git copr-cli rpm-build
       - uses: actions/checkout@v6.0.2
         with:
           ref: ${{ github.sha }}
@@ -178,16 +181,17 @@ jobs:
             echo "COPR_API_TOKEN not set; skipping COPR submission (release RPM remains the fallback)."
             exit 0
           fi
-          pip install --user copr-cli
+          user="${COPR_USERNAME:-neikon}"
           version=$(<VERSION)
-          mkdir -p copr-sources
-          git archive --prefix="dmt-$version/" "$GITHUB_SHA" | gzip > "copr-sources/dmt-$version.tar.gz"
+          mkdir -p rpmbuild/{BUILD,RPMS,SRPMS,SOURCES,SPECS}
+          git archive --prefix="dmt-$version/" "$GITHUB_SHA" | gzip > "rpmbuild/SOURCES/dmt-$version.tar.gz"
+          cp packaging/dmt.spec rpmbuild/SPECS/dmt.spec
+          rpmbuild -bs --define "_topdir $GITHUB_WORKSPACE/rpmbuild" rpmbuild/SPECS/dmt.spec
+          srpm=$(ls rpmbuild/SRPMS/*.src.rpm)
           mkdir -p ~/.config
-          printf '[user]\nurl = https://copr.fedorainfracloud.org\nusername = %s\ntoken = %s\n' "${COPR_USERNAME:-Neikon}" "$COPR_API_TOKEN" > ~/.config/copr
-          copr-build "${COPR_USERNAME:-Neikon}/dmt" \
-            --spec packaging/dmt.spec \
-            --sources "copr-sources/dmt-$version.tar.gz" \
-            --chroot fedora-45-x86_64
+          printf '[copr-cli]\nusername = %s\nlogin = %s\ntoken = %s\ncopr_url = https://copr.fedorainfracloud.org\n' \
+            "$user" "$user" "$COPR_API_TOKEN" > ~/.config/copr
+          copr-cli build "$user/dmt" "$srpm" -r fedora-45-x86_64
 
   flatpak-style:
     name: Build and sign Flatpak style repo
