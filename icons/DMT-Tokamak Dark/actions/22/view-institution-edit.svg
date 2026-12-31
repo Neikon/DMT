@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22">
+ <defs>
+  <style id="current-color-scheme" type="text/css">.ColorScheme-Text { color:#fcfcfc; } .ColorScheme-Highlight { color:#3daee9; }</style>
+ </defs>
+ <path class="ColorScheme-Text" d="M3.7 8.5L11 3.6L18.3 8.5H3.7Z" fill="currentColor" opacity="0.1"/>
+ <path class="ColorScheme-Text" d="M3.421 8.085L10.721 3.185C10.801 3.131 10.897 3.1 11 3.1C11.276 3.1 11.5 3.324 11.5 3.6C11.5 3.876 11.276 4.1 11 4.1C10.758 4.1 10.557 3.929 10.51 3.701L11.279 3.185L18.579 8.085C18.712 8.175 18.8 8.327 18.8 8.5C18.8 8.776 18.576 9 18.3 9H3.7C3.424 9 3.2 8.776 3.2 8.5C3.2 8.327 3.288 8.175 3.421 8.085ZM3.7 8H18.3V8.5L18.021 8.915L10.721 4.015L11 3.6L11.279 4.015L3.979 8.915L3.7 8.5V8Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M3 19H9.108L9.045 18.797L9.015 18.499L9.066 18H3V19Z" fill="currentColor" fill-rule="evenodd"/>
+ <path class="ColorScheme-Text" d="M4 9H5V18H4V9Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M8 9H9V18H8V9Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M13 10.907L14 9.907V9H13V10.907Z" fill="currentColor" fill-rule="evenodd"/>
+ <path class="ColorScheme-Text" d="M17 9.907L18 10.907V9H17V9.907Z" fill="currentColor" fill-rule="evenodd"/>
+ <path class="ColorScheme-Highlight" d="M10.011 18.397L10.811 14.597C10.831 14.5 10.879 14.414 10.946 14.346L15.146 10.146C15.237 10.056 15.362 10 15.5 10C15.776 10 16 10.224 16 10.5C16 10.776 15.776 11 15.5 11C15.362 11 15.237 10.944 15.146 10.854L15.854 10.146L18.854 13.146C18.944 13.237 19 13.362 19 13.5C19 13.638 18.944 13.763 18.854 13.854L14.654 18.054C14.586 18.121 14.5 18.169 14.403 18.189L10.603 18.989C10.57 18.996 10.535 19 10.5 19C10.224 19 10 18.776 10 18.5C10 18.465 10.004 18.43 10.011 18.397ZM10.397 18.011L14.197 17.211L14.3 17.7L13.946 17.346L18.146 13.146L18.5 13.5L18.146 13.854L15.146 10.854L15.5 10.5L15.854 10.854L11.654 15.054L11.3 14.7L11.789 14.803L10.989 18.603L10.5 18.5L10.397 18.011Z" fill="currentColor"/>
+ <path class="ColorScheme-Highlight" d="M10.5 18.5L10.98 16.5L12.5 18.02L10.5 18.5Z" fill="currentColor"/>
+</svg>

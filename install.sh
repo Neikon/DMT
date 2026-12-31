@@ -17,7 +17,8 @@ entries=(
     color-schemes/DMTLight.colors
     color-schemes/DMTDarkPastel.colors
     color-schemes/DMTLightPastel.colors
-    icons/dmt
+    "icons/DMT-Tokamak Light"
+    "icons/DMT-Tokamak Dark"
     icons/hicolor/scalable/apps/dmt-settings.svgz
     kstyle/themes/dmt.themerc
     kwin/effects/dmtmotion
@@ -27,6 +28,7 @@ entries=(
     locale/ko/LC_MESSAGES/darkly_style_config.mo
     locale/zh_CN/LC_MESSAGES/darkly_style_config.mo
     locale/zh_TW/LC_MESSAGES/darkly_style_config.mo
+    dmt/variants
     plasma/desktoptheme/dmt
     plasma/look-and-feel/io.github.Neikon.DMT.dark
     plasma/look-and-feel/io.github.Neikon.DMT.light

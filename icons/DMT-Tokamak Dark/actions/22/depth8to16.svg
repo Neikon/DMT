@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22">
+ <defs>
+  <style id="current-color-scheme" type="text/css">.ColorScheme-Text { color:#fcfcfc; } .ColorScheme-Highlight { color:#3daee9; }</style>
+ </defs>
+ <path class="ColorScheme-Text" d="M4 3H5V4H4V3Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M5 3H6V4H5V3Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M3 4H4V5H3V4Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M6 4H7V5H6V4Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M3 5H4V6H3V5Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M6 5H7V6H6V5Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M4 6H5V7H4V6Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M5 6H6V7H5V6Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M3 7H4V8H3V7Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M6 7H7V8H6V7Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M3 8H4V9H3V8Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M6 8H7V9H6V8Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M4 9H5V10H4V9Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M5 9H6V10H5V9Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M13 12H14V13H13V12Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M12 13H13V14H12V13Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M13 13H14V14H13V13Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M13 14H14V15H13V14Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M13 15H14V16H13V15Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M13 16H14V17H13V16Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M13 17H14V18H13V17Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M13 18H14V19H13V18Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M16 12H17V13H16V12Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M17 12H18V13H17V12Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M18 12H19V13H18V12Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M15 13H16V14H15V13Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M15 14H16V15H15V14Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M15 15H16V16H15V15Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M16 15H17V16H16V15Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M17 15H18V16H17V15Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M15 16H16V17H15V16Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M18 16H19V17H18V16Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M15 17H16V18H15V17Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M18 17H19V18H18V17Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M16 18H17V19H16V18Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M17 18H18V19H17V18Z" fill="currentColor"/>
+ <path class="ColorScheme-Highlight" d="M8.5 5H14C14.26 5 14.555 5.063 14.779 5.157C15.004 5.253 15.245 5.417 15.414 5.586C15.583 5.755 15.747 5.996 15.843 6.221C15.937 6.445 16 6.74 16 7V9.5C16 9.776 15.776 10 15.5 10C15.224 10 15 9.776 15 9.5V7C15 6.845 14.979 6.746 14.922 6.611C14.865 6.477 14.809 6.395 14.707 6.293C14.605 6.191 14.523 6.135 14.389 6.078C14.254 6.021 14.155 6 14 6H8.5C8.224 6 8 5.776 8 5.5C8 5.224 8.224 5 8.5 5Z" fill="currentColor"/>
+ <path class="ColorScheme-Highlight" d="M13.854 7.146L15.854 9.146L15.5 9.5L15.146 9.146L17.146 7.146C17.342 6.951 17.658 6.951 17.854 7.146C18.049 7.342 18.049 7.658 17.854 7.854L15.854 9.854C15.763 9.944 15.638 10 15.5 10C15.362 10 15.237 9.944 15.146 9.854L13.146 7.854C12.951 7.658 12.951 7.342 13.146 7.146C13.342 6.951 13.658 6.951 13.854 7.146Z" fill="currentColor"/>
+</svg>

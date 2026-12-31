@@ -24,6 +24,8 @@
 #include "plasmapanelopacity.h"
 #include "ui_darklystyleconfig.h"
 
+class QComboBox;
+
 namespace Darkly
 {
 
@@ -43,12 +45,20 @@ public:
 private:
     void savePaletteMode();
     void saveGtkPalette();
+    void applyPreset(int index);
+    void applyPresetExtras(const QString &preset, const QString &mode, int paletteMode);
+    void applyModeChange();
+    bool applySchemeForMode(const QString &mode, int paletteMode);
     GtkSurfaceOpacity gtkOpacityControls() const;
     void setGtkOpacityControls(const GtkSurfaceOpacity &opacity);
     int m_savedPaletteMode = 0;
     PlasmaBackgroundOpacities m_savedPlasmaOpacities;
     bool m_savedGtkPaletteEnabled = false;
     bool m_savedVeilEnabled = true;
+    QComboBox *_preset = nullptr;
+    QComboBox *_mode = nullptr;
+    bool m_loadingPreset = false;
+    bool m_loading = false;
     std::list<QString> _shadowSizes = {"None", "Small", "Medium", "Large", "VeryLarge"};
 
 Q_SIGNALS:

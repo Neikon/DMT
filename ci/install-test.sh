@@ -33,7 +33,8 @@ if [[ ${1:-} == --install ]]; then
         share/color-schemes/DMTLight.colors \
         share/color-schemes/DMTDarkPastel.colors \
         share/color-schemes/DMTLightPastel.colors \
-        share/icons/dmt \
+        "share/icons/DMT-Tokamak Light" \
+        "share/icons/DMT-Tokamak Dark" \
         share/icons/hicolor/scalable/apps/dmt-settings.svgz \
         share/kstyle/themes/dmt.themerc \
         share/kwin/effects/dmtmotion \
@@ -43,6 +44,7 @@ if [[ ${1:-} == --install ]]; then
         share/locale/ko/LC_MESSAGES/darkly_style_config.mo \
         share/locale/zh_CN/LC_MESSAGES/darkly_style_config.mo \
         share/locale/zh_TW/LC_MESSAGES/darkly_style_config.mo \
+        share/dmt/variants \
         share/plasma/desktoptheme/dmt \
         share/plasma/look-and-feel/io.github.Neikon.DMT.dark \
         share/plasma/look-and-feel/io.github.Neikon.DMT.light \
@@ -82,6 +84,7 @@ expect_failure() {
 setup_home normal
 run_install qt6
 [[ -L "$data/plasma/desktoptheme/dmt" ]] || fail 'normal: desktoptheme link missing'
+[[ -L "$data/dmt/variants" ]] || fail 'normal: variants link missing'
 [[ $(readlink -- "$data/plasma/desktoptheme/dmt") == "$prefix/share/plasma/desktoptheme/dmt" ]] || fail 'normal: desktoptheme link target wrong'
 [[ -L "$home/.local/bin/dmt-settings6" ]] || fail 'normal: helper link missing'
 [[ -L "$config/autostart/dmt-material-colors.desktop" ]] || fail 'normal: autostart link missing'

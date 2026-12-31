@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22">
+ <defs>
+  <style id="current-color-scheme" type="text/css">.ColorScheme-Text { color:#232629; } .ColorScheme-NeutralText { color:#f67400; }</style>
+ </defs>
+ <path class="ColorScheme-Text" d="M3.854 4.146L9.854 10.146C9.944 10.237 10 10.362 10 10.5C10 10.638 9.944 10.763 9.854 10.854L3.854 16.854C3.658 17.049 3.342 17.049 3.146 16.854C2.951 16.658 2.951 16.342 3.146 16.146L9.146 10.146L9.5 10.5L9.146 10.854L3.146 4.854C2.951 4.658 2.951 4.342 3.146 4.146C3.342 3.951 3.658 3.951 3.854 4.146Z" fill="currentColor"/>
+ <path class="ColorScheme-NeutralText" d="M14.947 7.276L18.947 15.276C18.981 15.344 19 15.42 19 15.5C19 15.776 18.776 16 18.5 16H10.5C10.224 16 10 15.776 10 15.5C10 15.42 10.019 15.344 10.053 15.276L14.053 7.276C14.135 7.112 14.304 7 14.5 7C14.776 7 15 7.224 15 7.5C15 7.746 14.823 7.95 14.59 7.992L14.947 7.276ZM14.947 7.724L10.947 15.724L10.5 15.5V15H18.5V15.5L18.053 15.724L14.053 7.724L14.5 7.5L14.947 7.724Z" fill="currentColor"/>
+ <path class="ColorScheme-NeutralText" d="M14 11H15V13H14V11Z" fill="currentColor"/>
+ <path class="ColorScheme-NeutralText" d="M14 14H15V15H14V14Z" fill="currentColor"/>
+</svg>

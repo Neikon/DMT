@@ -2,11 +2,10 @@
 widgetStyle=DMT
 
 [kdeglobals][General]
-ColorScheme=DMT@variant@
-accentColorFromWallpaper=true
+ColorScheme=@scheme@
 
 [kdeglobals][Icons]
-Theme=dmt
+Theme=@iconTheme@
 
 [plasmarc][Theme]
 name=dmt

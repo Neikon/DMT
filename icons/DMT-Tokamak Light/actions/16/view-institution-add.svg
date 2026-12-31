@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+ <defs>
+  <style id="current-color-scheme" type="text/css">.ColorScheme-Text { color:#232629; } .ColorScheme-Highlight { color:#3daee9; }</style>
+ </defs>
+ <path class="ColorScheme-Text" d="M2.7 6.5L8 2.6L13.3 6.5H2.7Z" fill="currentColor" opacity="0.1"/>
+ <path class="ColorScheme-Text" d="M8 2.1L7.919 2.107L7.841 2.126L7.769 2.156L7.704 2.197L2.404 6.097L2.32 6.175L2.256 6.271L2.214 6.38L2.204 6.439L2.2 6.5L2.21 6.601L2.239 6.695L2.285 6.78L2.346 6.854L2.42 6.915L2.505 6.961L2.599 6.99L2.7 7H6.085L6.137 6.874L6.187 6.775L6.243 6.68L6.307 6.591L6.377 6.506L6.479 6.401L6.65 6.264L6.743 6.205L6.84 6.152L6.942 6.107L7.047 6.07L7.156 6.04L7.268 6.018L7.383 6.005L7.5 6H4.223L8 3.221L11.777 6H11.608L11.635 6.02H11.98V7H13.3L13.401 6.99L13.495 6.961L13.58 6.915L13.654 6.854L13.715 6.78L13.761 6.695L13.79 6.601L13.8 6.5L13.796 6.439L13.786 6.38L13.744 6.271L13.68 6.175L13.596 6.097L8.296 2.197L8.195 2.139L8.101 2.11L8 2.1ZM7.707 3.005Z" fill="currentColor" fill-rule="evenodd"/>
+ <path class="ColorScheme-Text" d="M2 14H9.02V13H2V14Z" fill="currentColor" fill-rule="evenodd"/>
+ <path class="ColorScheme-Text" d="M3 7H4V13H3V7Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M6 7.5L6.008 7.344L6.024 7.23L6.049 7.119L6.085 7H6V7.5ZM7 13V12.9H6V13H7Z" fill="currentColor" fill-rule="evenodd"/>
+ <path class="ColorScheme-Highlight" d="M7.5 10H13.5H14V11H13.5H7.5H7V10H7.5ZM11 7.5V13.5V14H10V13.5V7.5V7H11V7.5Z" fill="currentColor"/>
+</svg>

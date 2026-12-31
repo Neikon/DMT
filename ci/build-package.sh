@@ -56,6 +56,7 @@ for file in /styles/dmt6.so /org.kde.kdecoration3/org.kde.dmt.so \
     /color-schemes/DMTDark.colors /color-schemes/DMTLight.colors \
     /color-schemes/DMTDarkPastel.colors /color-schemes/DMTLightPastel.colors \
     /plasma/look-and-feel/io.github.Neikon.DMT.dark/metadata.json \
+    /dmt/variants/panel-layout /dmt/variants/dmtrc-frosty \
     /kwin/effects/dmtmotion/contents/config/main.xml \
     /kwin/effects/dmtmotion/contents/shaders/veil.frag; do
     grep -Fq "$file" "$build/package-files.txt"

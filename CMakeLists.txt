@@ -115,7 +115,8 @@ function(build_qt6)
 
     if(NOT FOR_FLATPAK)
         add_subdirectory(lookandfeel)
-        install(DIRECTORY icons/dmt DESTINATION "${KDE_INSTALL_DATADIR}/icons")
+        install(DIRECTORY "icons/DMT-Tokamak Light" DESTINATION "${KDE_INSTALL_DATADIR}/icons")
+        install(DIRECTORY "icons/DMT-Tokamak Dark" DESTINATION "${KDE_INSTALL_DATADIR}/icons")
         install(DIRECTORY motion/dmtmotion DESTINATION "${KDE_INSTALL_DATADIR}/kwin/effects")
     endif()
 

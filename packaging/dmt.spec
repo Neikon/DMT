@@ -74,7 +74,9 @@ QT_QPA_PLATFORM=offscreen ctest --test-dir redhat-linux-build/colors/material --
 %{_datadir}/plasma/desktoptheme/dmt
 %{_datadir}/plasma/look-and-feel/io.github.Neikon.DMT.dark
 %{_datadir}/plasma/look-and-feel/io.github.Neikon.DMT.light
-%{_datadir}/icons/dmt
+%{_datadir}/dmt/variants/
+%{_datadir}/icons/DMT-Tokamak\ Light
+%{_datadir}/icons/DMT-Tokamak\ Dark
 %{_datadir}/icons/hicolor/scalable/apps/dmt-settings.svgz
 %{_sysconfdir}/xdg/autostart/dmt-material-colors.desktop
 %{_libdir}/qt6/plugins/styles/dmt6.so

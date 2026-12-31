@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22">
+ <defs>
+  <style id="current-color-scheme" type="text/css">.ColorScheme-Text { color:#232629; } .ColorScheme-Highlight { color:#3daee9; }</style>
+ </defs>
+ <path class="ColorScheme-Highlight" d="M17 3V18H16V3H17Z" fill="currentColor"/>
+ <path class="ColorScheme-Highlight" d="M19 3V4H14V3H19Z" fill="currentColor"/>
+ <path class="ColorScheme-Highlight" d="M19 10V11H14V10H19Z" fill="currentColor"/>
+ <path class="ColorScheme-Highlight" d="M19 17V18H14V17H19Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M4.5 2.5V4.5H2.5V2.5H4.5Z" fill="currentColor" opacity="0.1"/>
+ <path class="ColorScheme-Text" d="M5 2.5V4.5C5 4.776 4.776 5 4.5 5C4.224 5 4 4.776 4 4.5C4 4.224 4.224 4 4.5 4V5H2.5C2.224 5 2 4.776 2 4.5V2.5C2 2.224 2.224 2 2.5 2H4.5C4.776 2 5 2.224 5 2.5ZM4.5 3H2.5V2.5H3V4.5H2.5V4H4.5V4.5H4V2.5H4.5V3Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M10.5 9.5V11.5H8.5V9.5H10.5Z" fill="currentColor" opacity="0.1"/>
+ <path class="ColorScheme-Text" d="M11 9.5V11.5C11 11.776 10.776 12 10.5 12C10.224 12 10 11.776 10 11.5C10 11.224 10.224 11 10.5 11V12H8.5C8.224 12 8 11.776 8 11.5V9.5C8 9.224 8.224 9 8.5 9H10.5C10.776 9 11 9.224 11 9.5ZM10.5 10H8.5V9.5H9V11.5H8.5V11H10.5V11.5H10V9.5H10.5V10Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M4.5 16.5V18.5H2.5V16.5H4.5Z" fill="currentColor" opacity="0.1"/>
+ <path class="ColorScheme-Text" d="M5 16.5V18.5C5 18.776 4.776 19 4.5 19C4.224 19 4 18.776 4 18.5C4 18.224 4.224 18 4.5 18V19H2.5C2.224 19 2 18.776 2 18.5V16.5C2 16.224 2.224 16 2.5 16H4.5C4.776 16 5 16.224 5 16.5ZM4.5 17H2.5V16.5H3V18.5H2.5V18H4.5V18.5H4V16.5H4.5V17Z" fill="currentColor"/>
+</svg>

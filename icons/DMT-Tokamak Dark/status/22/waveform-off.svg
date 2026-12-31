@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22">
+ <defs>
+  <style id="current-color-scheme" type="text/css">.ColorScheme-Text { color:#fcfcfc; }</style>
+ </defs>
+ <path class="ColorScheme-Text" d="M4 8V13H3V8H4Z" fill="currentColor" fill-rule="evenodd"/>
+ <path class="ColorScheme-Text" d="M6 6V15H5V6H6ZM5 14.879L6 13.879V15H5V14.879Z" fill="currentColor" fill-rule="evenodd"/>
+ <path class="ColorScheme-Text" d="M8 2V19H7V2H8ZM7 12.879L8 11.879V16.121L7 17.121V12.879Z" fill="currentColor" fill-rule="evenodd"/>
+ <path class="ColorScheme-Text" d="M10 5V16H9V5H10ZM9 10.879L10 9.879V14.121L9 15.121V10.879Z" fill="currentColor" fill-rule="evenodd"/>
+ <path class="ColorScheme-Text" d="M12 3V18H11V3H12ZM11 8.879L12 7.879V12.121L11 13.121V8.879Z" fill="currentColor" fill-rule="evenodd"/>
+ <path class="ColorScheme-Text" d="M14 4V17H13V4H14ZM13 6.879L14 5.879V10.121L13 11.121V6.879Z" fill="currentColor" fill-rule="evenodd"/>
+ <path class="ColorScheme-Text" d="M16 7V14H15V7H16ZM16 7V8.121L15 9.121V7" fill="currentColor" fill-rule="evenodd"/>
+ <path class="ColorScheme-Text" d="M18 9V12H17V9H18Z" fill="currentColor" fill-rule="evenodd"/>
+ <path class="ColorScheme-Text" d="M3.146 18.146L18.146 3.146C18.342 2.951 18.658 2.951 18.854 3.146C19.049 3.342 19.049 3.658 18.854 3.854L3.854 18.854C3.658 19.049 3.342 19.049 3.146 18.854C2.951 18.658 2.951 18.342 3.146 18.146Z" fill="currentColor"/>
+</svg>
