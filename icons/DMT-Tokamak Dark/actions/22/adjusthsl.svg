@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22">
+ <defs>
+  <style id="current-color-scheme" type="text/css">.ColorScheme-Text { color:#fcfcfc; } .ColorScheme-Highlight { color:#3daee9; } .ColorScheme-PositiveText { color:#27ae60; } .ColorScheme-NeutralText { color:#f67400; } .ColorScheme-NegativeText { color:#da4453; }</style>
+ </defs>
+ <path class="ColorScheme-NegativeText" d="M3 3H7V7H3V3Z" fill="currentColor"/>
+ <path class="ColorScheme-Highlight" d="M3 9H7V13H3V9Z" fill="currentColor" opacity="0.25"/>
+ <path class="ColorScheme-Text" d="M3 15H7V19H3V15Z" fill="currentColor" opacity="0.15"/>
+ <path class="ColorScheme-NeutralText" d="M7 3H11V7H7V3Z" fill="currentColor"/>
+ <path class="ColorScheme-Highlight" d="M7 9H11V13H7V9Z" fill="currentColor" opacity="0.5"/>
+ <path class="ColorScheme-Text" d="M7 15H11V19H7V15Z" fill="currentColor" opacity="0.4"/>
+ <path class="ColorScheme-PositiveText" d="M11 3H15V7H11V3Z" fill="currentColor"/>
+ <path class="ColorScheme-Highlight" d="M11 9H15V13H11V9Z" fill="currentColor" opacity="0.75"/>
+ <path class="ColorScheme-Text" d="M11 15H15V19H11V15Z" fill="currentColor" opacity="0.7"/>
+ <path class="ColorScheme-Highlight" d="M15 3H19V7H15V3Z" fill="currentColor"/>
+ <path class="ColorScheme-Highlight" d="M15 9H19V13H15V9Z" fill="currentColor"/>
+ <path class="ColorScheme-Text" d="M15 15H19V19H15V15Z" fill="currentColor"/>
+</svg>

@@ -27,7 +27,11 @@
 #include "darklystyleversion.h"
 #include <KConfig>
 #include <KConfigGroup>
+#include <QDateTime>
 #include <QDBusConnection>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QDBusMessage>
 #include <QDBusPendingCall>
 #include <QFontMetrics>
@@ -59,6 +63,34 @@ Darkly::GtkSurfaceOpacity savedGtkOpacity()
             Darkly::StyleConfigData::popupBackdropBlur()};
 }
 
+// The last preset+mode applied from DMT Settings, shown again on the next open.
+QString storedPresetName()
+{
+    const KConfig config(QStringLiteral("dmt-presetrc"), KConfig::NoGlobals);
+    return config.group(QStringLiteral("Preset")).readEntry(QStringLiteral("Name"), QString());
+}
+
+QString storedPresetMode()
+{
+    const KConfig config(QStringLiteral("dmt-presetrc"), KConfig::NoGlobals);
+    return config.group(QStringLiteral("Preset")).readEntry(QStringLiteral("Mode"), QString());
+}
+
+void storePreset(const QString &preset, const QString &mode)
+{
+    KConfig config(QStringLiteral("dmt-presetrc"), KConfig::NoGlobals);
+    auto group = config.group(QStringLiteral("Preset"));
+    if (preset.isEmpty())
+        group.deleteEntry(QStringLiteral("Name"));
+    else
+        group.writeEntry(QStringLiteral("Name"), preset);
+    if (mode.isEmpty())
+        group.deleteEntry(QStringLiteral("Mode"));
+    else
+        group.writeEntry(QStringLiteral("Mode"), mode);
+    config.sync();
+}
+
 QString dmtBaseScheme(const QString &scheme)
 {
     for (const auto &base : {QStringLiteral("DMTDark"), QStringLiteral("DMTLight")}) {
@@ -66,6 +98,203 @@ QString dmtBaseScheme(const QString &scheme)
             return base;
     }
     return {};
+}
+
+// Preset templates are installed under dmt/variants (exposed to
+// ~/.local/share/dmt/variants by install.sh, or /usr/share for packages).
+QString presetTemplatePath(const QString &name)
+{
+    const QString rel = QStringLiteral("dmt/variants/") + name;
+    const QString found = QStandardPaths::locate(QStandardPaths::GenericDataLocation, rel);
+    if (!found.isEmpty())
+        return found;
+    const QString fallback = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QLatin1Char('/') + rel;
+    return QFileInfo::exists(fallback) ? fallback : QString();
+}
+
+void backupPresetConfig(const QString &fileName)
+{
+    const QString src = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QLatin1Char('/') + fileName;
+    if (!QFileInfo::exists(src))
+        return;
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/dmt");
+    QDir().mkpath(dir);
+    const QString dst = dir + QLatin1Char('/') + fileName + QStringLiteral("-backup-")
+        + QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"));
+    QFile::remove(dst);
+    QFile::copy(src, dst);
+}
+
+// Merge [file][group]key=value sections from a preset template into the
+// matching ~/.config files. Plasma's look-and-feel engine ignores these
+// files, so presets in DMT Settings write them directly.
+bool writeTemplateSections(const QString &path, const QStringList &onlyFiles, const QMap<QString, QString> &replacements = {})
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return false;
+    struct Entry {
+        QString file;
+        QString group;
+        QString key;
+        QString value;
+    };
+    QVector<Entry> entries;
+    QString currentFile;
+    QString currentGroup;
+    const QStringList lines = QString::fromUtf8(file.readAll()).split(QLatin1Char('\n'));
+    for (const QString &rawLine : lines) {
+        const QString line = rawLine.trimmed();
+        if (line.startsWith(QLatin1Char('[')) && line.endsWith(QLatin1Char(']'))) {
+            const QString inner = line.mid(1, line.size() - 2);
+            const int sep = inner.indexOf(QStringLiteral("]["));
+            if (sep < 0) {
+                currentFile.clear();
+                currentGroup.clear();
+                continue;
+            }
+            currentFile = inner.left(sep);
+            currentGroup = inner.mid(sep + 2);
+            for (auto it = replacements.constBegin(); it != replacements.constEnd(); ++it)
+                currentGroup.replace(it.key(), it.value());
+        } else if (!currentFile.isEmpty() && line.contains(QLatin1Char('='))) {
+            const int eq = line.indexOf(QLatin1Char('='));
+            entries.push_back({currentFile, currentGroup, line.left(eq), line.mid(eq + 1)});
+        }
+    }
+
+    QMap<QString, KSharedConfigPtr> configs;
+    for (const Entry &entry : entries) {
+        if (!onlyFiles.contains(entry.file))
+            continue;
+        if (!configs.contains(entry.file)) {
+            backupPresetConfig(entry.file);
+            configs.insert(entry.file, KSharedConfig::openConfig(entry.file));
+        }
+        KConfigGroup group(configs.value(entry.file), entry.group);
+        group.writeEntry(entry.key, entry.value);
+    }
+    for (auto it = configs.constBegin(); it != configs.constEnd(); ++it)
+        it.value()->sync();
+    // The configs above are the shared cached instances; without a reparse
+    // the next load() would resurrect pre-preset values from cache and a
+    // later save() would write them back over the preset.
+    for (auto it = configs.constBegin(); it != configs.constEnd(); ++it)
+        it.value()->reparseConfiguration();
+    return !configs.isEmpty();
+}
+
+struct PanelBlock {
+    int start = -1;
+    int end = -1;
+};
+
+PanelBlock findPanelBlock(const QStringList &lines)
+{
+    PanelBlock block;
+    for (int i = 0; i < lines.size() && block.start < 0; ++i) {
+        if (lines.at(i) != QStringLiteral("plugin=org.kde.panel"))
+            continue;
+        for (int j = i; j >= 0; --j) {
+            const QString &candidate = lines.at(j);
+            if (candidate.startsWith(QStringLiteral("[Containments][")) && candidate.endsWith(QLatin1Char(']'))) {
+                block.start = j;
+                break;
+            }
+        }
+    }
+    if (block.start < 0)
+        return block;
+    const QString header = lines.at(block.start);
+    const int firstClose = header.indexOf(QLatin1Char(']'));
+    const int secondClose = header.indexOf(QLatin1Char(']'), firstClose + 1);
+    const QString prefix = header.left(secondClose + 1);
+    block.end = lines.size();
+    for (int i = block.start + 1; i < lines.size(); ++i) {
+        if (lines.at(i).startsWith(QLatin1Char('[')) && !lines.at(i).startsWith(prefix)) {
+            block.end = i;
+            break;
+        }
+    }
+    return block;
+}
+
+QString currentPanelContainmentId()
+{
+    const QString path = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+        + QStringLiteral("/plasma-org.kde.plasma.desktop-appletsrc");
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return {};
+    const QStringList lines = QString::fromUtf8(file.readAll()).split(QLatin1Char('\n'));
+    const PanelBlock block = findPanelBlock(lines);
+    if (block.start < 0)
+        return {};
+    const QString header = lines.at(block.start);
+    const int sep = header.indexOf(QStringLiteral("]["));
+    return header.mid(sep + 2, header.size() - sep - 3);
+}
+
+// Replace the panel containment with the preset panel layout, preserving the
+// user's pinned apps (launchers=). Returns true if the file changed.
+bool applyPanelLayoutTemplate()
+{
+    const QString templatePath = presetTemplatePath(QStringLiteral("panel-layout"));
+    if (templatePath.isEmpty())
+        return false;
+    QFile templateFile(templatePath);
+    if (!templateFile.open(QIODevice::ReadOnly | QIODevice::Text))
+        return false;
+    QStringList layoutLines = QString::fromUtf8(templateFile.readAll()).split(QLatin1Char('\n'));
+    while (!layoutLines.isEmpty() && layoutLines.constLast().trimmed().isEmpty())
+        layoutLines.removeLast();
+
+    const QString appletsPath = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+        + QStringLiteral("/plasma-org.kde.plasma.desktop-appletsrc");
+    QFile appletsFile(appletsPath);
+    if (!appletsFile.open(QIODevice::ReadOnly | QIODevice::Text))
+        return false;
+    const QStringList oldLines = QString::fromUtf8(appletsFile.readAll()).split(QLatin1Char('\n'));
+    const PanelBlock block = findPanelBlock(oldLines);
+    if (block.start < 0)
+        return false;
+
+    QString launchers;
+    for (const QString &line : oldLines) {
+        if (line.startsWith(QStringLiteral("launchers=")) && line.size() > 10) {
+            launchers = line.mid(10);
+            break;
+        }
+    }
+    if (launchers.isEmpty()) {
+        QStringList filtered;
+        for (const QString &line : layoutLines) {
+            if (!line.startsWith(QStringLiteral("launchers=")))
+                filtered.append(line);
+        }
+        layoutLines = filtered;
+    } else {
+        for (QString &line : layoutLines)
+            line.replace(QStringLiteral("__DMT_LAUNCHERS__"), launchers);
+    }
+
+    QStringList newLines = oldLines.mid(0, block.start);
+    newLines += layoutLines;
+    newLines += oldLines.mid(block.end);
+    while (!newLines.isEmpty() && newLines.constLast().trimmed().isEmpty())
+        newLines.removeLast();
+    QStringList oldTrimmed = oldLines;
+    while (!oldTrimmed.isEmpty() && oldTrimmed.constLast().trimmed().isEmpty())
+        oldTrimmed.removeLast();
+    if (newLines == oldTrimmed)
+        return false;
+
+    backupPresetConfig(QStringLiteral("plasma-org.kde.plasma.desktop-appletsrc"));
+    QFile out(appletsPath);
+    if (!out.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate))
+        return false;
+    out.write((newLines.join(QLatin1Char('\n')) + QLatin1Char('\n')).toUtf8());
+    return true;
 }
 }
 
@@ -79,8 +308,63 @@ StyleConfig::StyleConfig(QWidget *parent)
     setupUi(this);
     _buttonCornerRadius->setSpecialValueText(i18n("auto"));
 
+    auto *presetLabel = new QLabel(i18n("Preset:"), this);
+    _preset = new QComboBox(this);
+    _preset->setObjectName(QStringLiteral("_preset"));
+    presetLabel->setBuddy(_preset);
+    _preset->addItem(i18n("Custom"));
+    _preset->addItem(i18n("DMT"));
+    _preset->addItem(i18n("DMT Frosty"));
+    _preset->addItem(i18n("DMT Tokamak"));
+    _preset->addItem(i18n("DMT Material"));
+    _preset->setToolTip(i18n("Apply a complete DMT preset: every style option, KWin effects and the Plasma panel layout (pinned apps are kept)."));
+    auto *modeLabel = new QLabel(i18n("Mode:"), this);
+    _mode = new QComboBox(this);
+    _mode->setObjectName(QStringLiteral("_mode"));
+    modeLabel->setBuddy(_mode);
+    _mode->addItem(i18n("Dark"));
+    _mode->addItem(i18n("Light"));
+    _mode->setToolTip(i18n("Base color scheme and icon pack. Every preset can be used in either mode."));
+    auto *presetRow = new QHBoxLayout;
+    presetRow->addWidget(presetLabel);
+    presetRow->addWidget(_preset);
+    presetRow->addWidget(modeLabel);
+    presetRow->addWidget(_mode);
+    presetRow->addStretch();
+    verticalLayout_2->insertLayout(0, presetRow);
+
     // load setup from configData
     load();
+
+    {
+        static const QStringList presetNames = {QString(), QStringLiteral("dmt"), QStringLiteral("frosty"), QStringLiteral("tokamak"),
+                                                QStringLiteral("material")};
+        QString savedName = storedPresetName();
+        QString savedMode = storedPresetMode();
+        // Compatibility with presets stored by older versions, where Dark and
+        // Light were presets of their own instead of a mode.
+        if (savedName == QLatin1String("dark")) {
+            savedName = QStringLiteral("dmt");
+            savedMode = QStringLiteral("dark");
+        } else if (savedName == QLatin1String("light")) {
+            savedName = QStringLiteral("dmt");
+            savedMode = QStringLiteral("light");
+        }
+        const int savedIndex = presetNames.indexOf(savedName);
+        if (savedIndex > 0) {
+            const QSignalBlocker blocker(_preset);
+            _preset->setCurrentIndex(savedIndex);
+        }
+        // The mode follows the current base scheme unless it cannot be detected.
+        const KConfig globals(QStringLiteral("kdeglobals"), KConfig::NoGlobals);
+        const QString base = dmtBaseScheme(globals.group(QStringLiteral("General")).readEntry(QStringLiteral("ColorScheme"), QString()));
+        if (!base.isEmpty())
+            savedMode = base == QLatin1String("DMTLight") ? QStringLiteral("light") : QStringLiteral("dark");
+        if (savedMode == QLatin1String("dark") || savedMode == QLatin1String("light")) {
+            const QSignalBlocker blocker(_mode);
+            _mode->setCurrentIndex(savedMode == QLatin1String("light") ? 1 : 0);
+        }
+    }
 
     connect(_tabDrawHighlight, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_unifiedTabBarKonsole, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
@@ -198,6 +482,216 @@ StyleConfig::StyleConfig(QWidget *parent)
     connect(_documentModeTabs, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_noOutline, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_terminalInactiveTint, &KColorButton::changed, this, &StyleConfig::updateChanged);
+    connect(_preset, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &StyleConfig::applyPreset);
+    connect(_mode, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &StyleConfig::applyModeChange);
+}
+
+//__________________________________________________________________
+void StyleConfig::applyPreset(int index)
+{
+    static const QStringList variants = {QString(), QStringLiteral("dmt"), QStringLiteral("frosty"), QStringLiteral("tokamak"),
+                                         QStringLiteral("material")};
+    if (index <= 0 || index >= variants.size())
+        return;
+    const QString variant = variants.at(index);
+
+    m_loadingPreset = true;
+    if (variant == QLatin1String("dmt")) {
+        StyleConfigData::self()->setDefaults();
+        StyleConfigData::self()->save();
+        defaults();
+    } else {
+        const QString path = presetTemplatePath(QStringLiteral("dmtrc-") + variant);
+        if (path.isEmpty()) {
+            QMessageBox::warning(this, i18n("DMT Settings"), i18n("Preset template not found: %1", QStringLiteral("dmtrc-") + variant));
+            const QSignalBlocker blocker(_preset);
+            _preset->setCurrentIndex(0);
+            m_loadingPreset = false;
+            return;
+        }
+        writeTemplateSections(path, {QStringLiteral("dmtrc"), QStringLiteral("darklyrc")});
+        load();
+        // load() cannot uncheck a checked exclusive radio via setChecked(false),
+        // so select the tab-style radio the preset data asks for explicitly.
+        if (StyleConfigData::tabBarConnectedStyle())
+            _tabBarConnectedStyle->setChecked(true);
+        else if (StyleConfigData::tabBarAltStyle())
+            _tabBarAltStyle->setChecked(true);
+        else if (StyleConfigData::oldTabbar())
+            _oldTabbar->setChecked(true);
+        else
+            _defaultTabbar->setChecked(true);
+    }
+
+    const int paletteMode = variant == QLatin1String("material") ? 2
+        : (variant == QLatin1String("frosty") || variant == QLatin1String("tokamak")) ? 1
+                                                                                       : 0;
+    _paletteMode->setCurrentIndex(paletteMode);
+
+    PlasmaBackgroundOpacities panelOpacities{};
+    if (variant == QLatin1String("frosty"))
+        panelOpacities = {70, 70, 70};
+    if (_panelOpacity->isEnabled()) {
+        _panelOpacity->setValue(panelOpacities.panel);
+        _panelOpacityPercent->setValue(panelOpacities.panel);
+        _popupOpacity->setValue(panelOpacities.popup);
+        _popupOpacityPercent->setValue(panelOpacities.popup);
+        _controlsOpacity->setValue(panelOpacities.controls);
+        _controlsOpacityPercent->setValue(panelOpacities.controls);
+        if (applyPlasmaBackgroundOpacities(panelOpacities)) {
+            m_savedPlasmaOpacities = panelOpacities;
+        } else {
+            _panelOpacity->setValue(m_savedPlasmaOpacities.panel);
+            _panelOpacityPercent->setValue(m_savedPlasmaOpacities.panel);
+            _popupOpacity->setValue(m_savedPlasmaOpacities.popup);
+            _popupOpacityPercent->setValue(m_savedPlasmaOpacities.popup);
+            _controlsOpacity->setValue(m_savedPlasmaOpacities.controls);
+            _controlsOpacityPercent->setValue(m_savedPlasmaOpacities.controls);
+            QMessageBox::warning(this, i18n("DMT Settings"), i18n("Could not apply the Plasma panel, popup and control opacity."));
+        }
+    }
+
+    _veilEnabled->setChecked(false);
+    const QString mode = _mode->currentIndex() == 1 ? QStringLiteral("light") : QStringLiteral("dark");
+    applyPresetExtras(variant, mode, paletteMode);
+    updateChanged();
+    storePreset(variant, mode);
+    m_loadingPreset = false;
+}
+
+// Switch the base (Dark/Light) while keeping the active preset's flavor:
+// apply the shipped base scheme first, then let dmt-material-colors
+// generate and apply the flavor scheme for that base.
+bool StyleConfig::applySchemeForMode(const QString &mode, int paletteMode)
+{
+    const QString baseScheme = mode == QLatin1String("light") ? QStringLiteral("DMTLight") : QStringLiteral("DMTDark");
+    QProcess applyBase;
+    applyBase.start(QStringLiteral("plasma-apply-colorscheme"), {baseScheme});
+    if (!(applyBase.waitForFinished(12000) && applyBase.exitStatus() == QProcess::NormalExit && applyBase.exitCode() == 0))
+        return false;
+    if (paletteMode == 0) {
+        _paletteMode->setCurrentIndex(0);
+        m_savedPaletteMode = 0;
+        return true;
+    }
+    const QString flavor = paletteMode == 2 ? QStringLiteral("material") : QStringLiteral("pastel");
+    QProcess applyFlavor;
+    applyFlavor.start(QStringLiteral("dmt-material-colors"), {QStringLiteral("--select"), flavor});
+    if (applyFlavor.waitForFinished(12000) && applyFlavor.exitStatus() == QProcess::NormalExit && applyFlavor.exitCode() == 0) {
+        _paletteMode->setCurrentIndex(paletteMode);
+        m_savedPaletteMode = paletteMode;
+        return true;
+    }
+    return false;
+}
+
+void StyleConfig::applyModeChange()
+{
+    if (m_loadingPreset || m_loading)
+        return;
+    static const QStringList presetNames = {QString(), QStringLiteral("dmt"), QStringLiteral("frosty"), QStringLiteral("tokamak"),
+                                            QStringLiteral("material")};
+    const int presetIndex = _preset->currentIndex();
+    const QString preset = presetIndex > 0 && presetIndex < presetNames.size() ? presetNames.at(presetIndex) : QString();
+    const int flavor = preset == QLatin1String("frosty") || preset == QLatin1String("tokamak") ? 1
+        : preset == QLatin1String("material") ? 2
+                                              : _paletteMode->currentIndex();
+    const QString mode = _mode->currentIndex() == 1 ? QStringLiteral("light") : QStringLiteral("dark");
+
+    m_loadingPreset = true;
+    if (!applySchemeForMode(mode, flavor))
+        QMessageBox::warning(this, i18n("DMT Settings"), i18n("Could not apply the DMT color scheme."));
+    {
+        const QString iconTheme = mode == QLatin1String("light") ? QStringLiteral("DMT-Tokamak Light") : QStringLiteral("DMT-Tokamak Dark");
+        auto iconsConfig = KSharedConfig::openConfig(QStringLiteral("kdeglobals"));
+        KConfigGroup icons(iconsConfig, QStringLiteral("Icons"));
+        icons.writeEntry(QStringLiteral("Theme"), iconTheme, KConfig::Notify);
+        iconsConfig->sync();
+    }
+    storePreset(preset, mode);
+    updateChanged();
+    m_loadingPreset = false;
+}
+
+// Settings Plasma's Global Theme engine cannot apply (KWin effects, panel
+// view, kdeglobals extras) plus the panel layout, whose pinned apps are kept.
+void StyleConfig::applyPresetExtras(const QString &variant, const QString &mode, int paletteMode)
+{
+    const QVector<QStringList> sharedExtras = {
+        {QStringLiteral("kwinrc"), QStringLiteral("Plugins"), QStringLiteral("better_blur_dxEnabled"), QStringLiteral("true")},
+        {QStringLiteral("kwinrc"), QStringLiteral("Plugins"), QStringLiteral("blurEnabled"), QStringLiteral("false")},
+        {QStringLiteral("kwinrc"), QStringLiteral("Plugins"), QStringLiteral("dialogparentEnabled"), QStringLiteral("false")},
+        {QStringLiteral("kwinrc"), QStringLiteral("Plugins"), QStringLiteral("dmtmotionEnabled"), QStringLiteral("true")},
+        {QStringLiteral("kwinrc"), QStringLiteral("Plugins"), QStringLiteral("maximizeEnabled"), QStringLiteral("false")},
+        {QStringLiteral("kwinrc"), QStringLiteral("Plugins"), QStringLiteral("squashEnabled"), QStringLiteral("false")},
+        {QStringLiteral("kwinrc"), QStringLiteral("Effect-dmtmotion"), QStringLiteral("VeilEnabled"), QStringLiteral("false")},
+        {QStringLiteral("kwinrc"), QStringLiteral("Effect-better-blur-dx"), QStringLiteral("BlurDecorations"), QStringLiteral("true")},
+        {QStringLiteral("kwinrc"), QStringLiteral("Effect-better-blur-dx"), QStringLiteral("BlurDocks"), QStringLiteral("true")},
+        {QStringLiteral("kwinrc"), QStringLiteral("Effect-better-blur-dx"), QStringLiteral("BlurMatching"), QStringLiteral("false")},
+        {QStringLiteral("kwinrc"), QStringLiteral("Effect-better-blur-dx"), QStringLiteral("BlurMenus"), QStringLiteral("true")},
+        {QStringLiteral("kwinrc"), QStringLiteral("Effect-better-blur-dx"), QStringLiteral("BlurNonMatching"), QStringLiteral("true")},
+        {QStringLiteral("kwinrc"), QStringLiteral("Effect-better-blur-dx"), QStringLiteral("BlurStrength"), QStringLiteral("12")},
+        {QStringLiteral("kwinrc"), QStringLiteral("Effect-better-blur-dx"), QStringLiteral("CornerRadius"), QStringLiteral("12")},
+        {QStringLiteral("kwinrc"), QStringLiteral("Effect-better-blur-dx"), QStringLiteral("WindowClasses"), QString()},
+        {QStringLiteral("kwinrc"), QStringLiteral("org.kde.kdecoration2"), QStringLiteral("ButtonsOnLeft"), QStringLiteral("M")},
+        {QStringLiteral("kwinrc"), QStringLiteral("org.kde.kdecoration2"), QStringLiteral("ButtonsOnRight"), QStringLiteral("IAX")},
+        {QStringLiteral("kdeglobals"), QStringLiteral("KDE"), QStringLiteral("contrast"), QStringLiteral("7")},
+        {QStringLiteral("kdeglobals"), QStringLiteral("KDE"), QStringLiteral("frameContrast"), QStringLiteral("0.2")},
+        {QStringLiteral("kdeglobals"), QStringLiteral("KDE"), QStringLiteral("unionStyle"), QStringLiteral("tokamak")},
+        {QStringLiteral("kdeglobals"), QStringLiteral("Plugins"), QStringLiteral("dmtmotionEnabled"), QStringLiteral("true")},
+    };
+    QMap<QString, KSharedConfigPtr> configs;
+    for (const QStringList &row : sharedExtras) {
+        if (!configs.contains(row.at(0))) {
+            backupPresetConfig(row.at(0));
+            configs.insert(row.at(0), KSharedConfig::openConfig(row.at(0)));
+        }
+        KConfigGroup group(configs.value(row.at(0)), row.at(1));
+        group.writeEntry(row.at(2), row.at(3));
+    }
+    for (auto it = configs.constBegin(); it != configs.constEnd(); ++it)
+        it.value()->sync();
+
+    const QString path = presetTemplatePath(QStringLiteral("dmtrc-") + variant);
+    if (!path.isEmpty()) {
+        QMap<QString, QString> replacements;
+        const QString panelId = currentPanelContainmentId();
+        if (!panelId.isEmpty())
+            replacements.insert(QStringLiteral("Panel 656"), QStringLiteral("Panel ") + panelId);
+        writeTemplateSections(path, {QStringLiteral("plasmashellrc")}, replacements);
+    }
+
+    const bool panelChanged = applyPanelLayoutTemplate();
+
+    if (!applySchemeForMode(mode, paletteMode))
+        QMessageBox::warning(this, i18n("DMT Settings"), i18n("Could not apply the DMT color scheme."));
+
+    _veilEnabled->setChecked(false);
+    m_savedVeilEnabled = false;
+
+    {
+        const QString iconTheme = mode == QLatin1String("light") ? QStringLiteral("DMT-Tokamak Light") : QStringLiteral("DMT-Tokamak Dark");
+        auto iconsConfig = KSharedConfig::openConfig(QStringLiteral("kdeglobals"));
+        KConfigGroup icons(iconsConfig, QStringLiteral("Icons"));
+        icons.writeEntry(QStringLiteral("Theme"), iconTheme, KConfig::Notify);
+        iconsConfig->sync();
+    }
+
+    QDBusMessage reload = QDBusMessage::createSignal(QStringLiteral("/KWin"), QStringLiteral("org.kde.KWin"), QStringLiteral("reloadConfig"));
+    QDBusConnection::sessionBus().send(reload);
+    QDBusMessage reconfigure = QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"), QStringLiteral("/Effects"),
+                                                              QStringLiteral("org.kde.kwin.Effects"), QStringLiteral("reconfigureEffect"));
+    reconfigure << QStringLiteral("dmtmotion");
+    QDBusConnection::sessionBus().asyncCall(reconfigure);
+    QDBusMessage reparse = QDBusMessage::createSignal(QStringLiteral("/DMTStyle"), QStringLiteral("org.kde.DMT.Style"),
+                                                      QStringLiteral("reparseConfiguration"));
+    QDBusConnection::sessionBus().send(reparse);
+
+    if (panelChanged) {
+        // Repeated preset applications must not trip systemd's start limit.
+        QProcess::execute(QStringLiteral("systemctl"), {QStringLiteral("--user"), QStringLiteral("reset-failed"), QStringLiteral("plasma-plasmashell.service")});
+        QProcess::startDetached(QStringLiteral("systemctl"), {QStringLiteral("--user"), QStringLiteral("restart"), QStringLiteral("plasma-plasmashell.service")});
+    }
 }
 
 //__________________________________________________________________
@@ -431,6 +925,12 @@ void StyleConfig::reset()
 //__________________________________________________________________
 void StyleConfig::updateChanged()
 {
+    if (!m_loadingPreset && !m_loading && _preset && _preset->currentIndex() > 0) {
+        const QSignalBlocker blocker(_preset);
+        _preset->setCurrentIndex(0);
+        storePreset(QString(), QString());
+    }
+
     bool modified(false);
 
     // check if any value was modified
@@ -589,6 +1089,9 @@ void StyleConfig::updateChanged()
 //__________________________________________________________________
 void StyleConfig::load()
 {
+    // The KCM framework calls load() again after construction; widget
+    // signals fired below must not reset the preset selector to Custom.
+    m_loading = true;
     StyleConfigData::self()->load();
 
     m_savedGtkPaletteEnabled = gtkPaletteEnabled();
@@ -691,6 +1194,7 @@ void StyleConfig::load()
         _widgetToolBarShadow->setEnabled(false);
     }
 
+    _shadowSize->clear();
     for (QString &item : _shadowSizes) {
         if (item == "None") {
             _shadowSize->addItem(i18nc("@item:inlistbox Shadow size:", "None"), "ShadowNone");
@@ -739,6 +1243,7 @@ void StyleConfig::load()
     _versionNumber->setText(DARKLY_VERSION_STRING);
     _tabsHeight->setValue(StyleConfigData::tabsHeight());
     _terminalInactiveTint->setColor(StyleConfigData::terminalInactiveTint());
+    m_loading = false;
 }
 
 }

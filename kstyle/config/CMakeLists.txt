@@ -24,6 +24,8 @@ target_link_libraries(dmtstyleconfig Qt6::Core Qt6::Gui Qt6::Widgets Qt6::DBus)
 target_link_libraries(dmtstyleconfig KF6::CoreAddons KF6::ConfigCore KF6::ConfigWidgets KF6::I18n)
 target_link_libraries(dmtstyleconfig KF6::KCMUtils)
 kcmutils_generate_desktop_file(dmtstyleconfig)
+# kcoreaddons_add_plugin does not install the plugin metadata here.
+install(FILES dmtstyleconfig.json DESTINATION "${KDE_INSTALL_QTPLUGINDIR}/kstyle_config")
 
 set(darkly_settings_SOURCES main.cpp)
 add_executable(darkly-settings ${darkly_settings_SOURCES} )

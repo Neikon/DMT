@@ -38,3 +38,5 @@ target_link_libraries(kcm_dmtdecoration
         KF6::KCMUtils
 )
 kcmutils_generate_desktop_file(kcm_dmtdecoration)
+# kcoreaddons_add_plugin does not install the plugin metadata here.
+install(FILES kcm_dmtdecoration.json DESTINATION "${KDE_INSTALL_QTPLUGINDIR}/${KDECORATION_KCM_PLUGIN_DIR}")

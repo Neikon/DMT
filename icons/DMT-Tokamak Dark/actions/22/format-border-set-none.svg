@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22">
+ <defs>
+  <style id="current-color-scheme" type="text/css">.ColorScheme-Text { color:#fcfcfc; }</style>
+ </defs>
+ <path class="ColorScheme-Text" d="M3 3H10V10H3V3Z" fill="currentColor" opacity="0.4"/>
+ <path class="ColorScheme-Text" d="M3 11H10V18H3V11Z" fill="currentColor" opacity="0.4"/>
+ <path class="ColorScheme-Text" d="M11 3H18V10H11V3Z" fill="currentColor" opacity="0.4"/>
+ <path class="ColorScheme-Text" d="M11 11H18V18H11V11Z" fill="currentColor" opacity="0.4"/>
+</svg>

@@ -1,3 +1,5 @@
+# Only Dark and Light ship as Global Themes. Frosty, Tokamak and Material
+# are presets inside DMT Settings (their templates are installed below).
 foreach(variant IN ITEMS Dark Light)
     string(TOLOWER "${variant}" suffix)
     set(id "io.github.Neikon.DMT.${suffix}")
@@ -6,7 +8,27 @@ foreach(variant IN ITEMS Dark Light)
     if(WITH_DECORATIONS)
         set(decoration "[kwinrc][org.kde.kdecoration2]\nlibrary=org.kde.dmt\ntheme=\n")
     endif()
+    set(scheme "DMT${variant}")
+    if(variant STREQUAL "Light")
+        set(iconTheme "DMT-Tokamak Light")
+    else()
+        set(iconTheme "DMT-Tokamak Dark")
+    endif()
     configure_file(metadata.json.in "${package}/metadata.json" @ONLY)
     configure_file(defaults.in "${package}/contents/defaults" @ONLY)
+    if(WITH_DECORATIONS)
+        configure_file(layoutdefaults.in "${package}/contents/layoutdefaults" @ONLY)
+    endif()
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/preview-${suffix}.png")
+        configure_file("${CMAKE_CURRENT_SOURCE_DIR}/preview-${suffix}.png" "${package}/contents/previews/preview.png" COPYONLY)
+    endif()
     install(DIRECTORY "${package}" DESTINATION "${KDE_INSTALL_DATADIR}/plasma/look-and-feel")
+endforeach()
+
+# Preset templates read by DMT Settings (presets cannot be applied by
+# Plasma's look-and-feel engine, which ignores dmtrc/darklyrc/panel keys).
+install(FILES panel-layout DESTINATION "${KDE_INSTALL_DATADIR}/dmt/variants")
+foreach(variant IN ITEMS Frosty Tokamak Material)
+    string(TOLOWER "${variant}" suffix)
+    install(FILES "dmtrc-${suffix}" DESTINATION "${KDE_INSTALL_DATADIR}/dmt/variants")
 endforeach()

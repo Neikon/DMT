@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22">
+ <defs>
+  <style id="current-color-scheme" type="text/css">.ColorScheme-Text { color:#232629; }</style>
+ </defs>
+ <path class="ColorScheme-Text" d="M3 3H7V7H3V3Z" fill="currentColor" opacity="0.15"/>
+ <path class="ColorScheme-Text" d="M7 3H11V7H7V3Z" fill="currentColor" opacity="0.4"/>
+ <path class="ColorScheme-Text" d="M11 3H15V7H11V3Z" fill="currentColor" opacity="0.4"/>
+ <path class="ColorScheme-Text" d="M15 3H19V7H15V3Z" fill="currentColor" opacity="0.15"/>
+ <path class="ColorScheme-Text" d="M3 7H7V11H3V7Z" fill="currentColor" opacity="0.4"/>
+ <path class="ColorScheme-Text" d="M7 7H11V11H7V7Z" fill="currentColor" opacity="0.8"/>
+ <path class="ColorScheme-Text" d="M11 7H15V11H11V7Z" fill="currentColor" opacity="0.8"/>
+ <path class="ColorScheme-Text" d="M15 7H19V11H15V7Z" fill="currentColor" opacity="0.4"/>
+ <path class="ColorScheme-Text" d="M3 11H7V15H3V11Z" fill="currentColor" opacity="0.4"/>
+ <path class="ColorScheme-Text" d="M7 11H11V15H7V11Z" fill="currentColor" opacity="0.8"/>
+ <path class="ColorScheme-Text" d="M11 11H15V15H11V11Z" fill="currentColor" opacity="0.8"/>
+ <path class="ColorScheme-Text" d="M15 11H19V15H15V11Z" fill="currentColor" opacity="0.4"/>
+ <path class="ColorScheme-Text" d="M3 15H7V19H3V15Z" fill="currentColor" opacity="0.15"/>
+ <path class="ColorScheme-Text" d="M7 15H11V19H7V15Z" fill="currentColor" opacity="0.4"/>
+ <path class="ColorScheme-Text" d="M11 15H15V19H11V15Z" fill="currentColor" opacity="0.4"/>
+ <path class="ColorScheme-Text" d="M15 15H19V19H15V15Z" fill="currentColor" opacity="0.15"/>
+</svg>

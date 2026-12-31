@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22">
+ <defs>
+  <style id="current-color-scheme" type="text/css">.ColorScheme-Highlight { color:#3daee9; } .ColorScheme-NegativeText { color:#da4453; }</style>
+ </defs>
+ <path class="ColorScheme-Highlight" d="M3.5 8H11.5H12V9H11.5H3.5H3V8H3.5ZM8 4.5V12.5V13H7V12.5V4.5V4H8V4.5Z" fill="currentColor"/>
+ <path class="ColorScheme-NegativeText" d="M10.5 16H18.5H19V17H18.5H10.5H10V16H10.5Z" fill="currentColor"/>
+</svg>
