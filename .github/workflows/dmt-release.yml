@@ -225,8 +225,19 @@ jobs:
         id: cache-key
         run: |
           set -euo pipefail
-          key=$(git ls-files | grep -vE '^(flatpak/prepare-pages\.py|docs/screenshots/)' \
-            | xargs -r sha256sum | sha256sum | cut -d' ' -f1)
+          # NUL-delimited: icon pack paths contain spaces and include
+          # symlinks (some pointing at directories), which xargs/sha256sum
+          # would split or follow and fail on.
+          key=$(git ls-files -z | while IFS= read -r -d '' f; do
+            case "$f" in
+              flatpak/prepare-pages.py|docs/screenshots/*) continue ;;
+            esac
+            if [ -L "$f" ]; then
+              printf 'link %s -> %s\n' "$f" "$(readlink -- "$f")"
+            else
+              sha256sum -- "$f" || exit 1
+            fi
+          done | sha256sum | cut -d' ' -f1)
           echo "key=flatpak-build-$key" >> "$GITHUB_OUTPUT"
       - name: Restore Flatpak build cache
         id: restore
