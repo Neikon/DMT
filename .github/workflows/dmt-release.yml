@@ -175,6 +175,7 @@ jobs:
         env:
           COPR_API_TOKEN: ${{ secrets.COPR_API_TOKEN }}
           COPR_USERNAME: ${{ vars.COPR_USERNAME }}
+          COPR_LOGIN: ${{ vars.COPR_LOGIN }}
         run: |
           set -euo pipefail
           if [[ -z "${COPR_API_TOKEN:-}" ]]; then
@@ -182,6 +183,9 @@ jobs:
             exit 0
           fi
           user="${COPR_USERNAME:-neikon}"
+          # login is the credential paired with the token on copr.fedorainfracloud.org/api;
+          # it is not necessarily the project owner (username).
+          login="${COPR_LOGIN:-$user}"
           version=$(<VERSION)
           # Container runs as root on the runner-owned checkout.
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -192,7 +196,7 @@ jobs:
           srpm=$(ls rpmbuild/SRPMS/*.src.rpm)
           mkdir -p ~/.config
           printf '[copr-cli]\nusername = %s\nlogin = %s\ntoken = %s\ncopr_url = https://copr.fedorainfracloud.org\n' \
-            "$user" "$user" "$COPR_API_TOKEN" > ~/.config/copr
+            "$user" "$login" "$COPR_API_TOKEN" > ~/.config/copr
           copr-cli build "$user/dmt" "$srpm" -r fedora-45-x86_64
 
   flatpak-style:
