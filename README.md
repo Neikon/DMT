@@ -21,8 +21,11 @@ When the builds and tests pass, PRs that change more than documentation publish 
 **Fedora via COPR** (Fedora 45):
 
 ```bash
-sudo dnf copr enable Neikon/dmt
+sudo dnf copr enable neikon/dmt
 sudo dnf install dmt
+#In Bazzite
+# sudo rpm-ostree install dmt
+
 sudo dnf upgrade dmt
 ```
 
