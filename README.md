@@ -36,7 +36,6 @@ Build from source, or remove a previous source install: see the [Installation gu
 DMT publishes a shared style extension, `org.kde.KStyle.DMT`, for KDE 6.10 and 6.11 (x86_64 only). It contains only the Qt plugin (`dmt6.so`); the native style, decorations, Plasma theme and GTK colors are installed separately. Check your app's runtime, then install the matching branch:
 
 ```sh
-flatpak info --show-runtime APP_ID
 flatpak remote-add --user --if-not-exists --from dmt \
   https://neikon.github.io/DMT/dmt.flatpakrepo
 flatpak install --user dmt org.kde.KStyle.DMT//6.11
