@@ -8,6 +8,12 @@ on:
       - '**/*.md'
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Stable release tag to retry COPR for (e.g. v27.01.01.3)"
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -17,7 +23,8 @@ jobs:
     name: Confirm merged pull request
     if: >-
       (github.event_name == 'push' && github.event.deleted == false) ||
-      (github.event_name == 'release' && github.event.release.prerelease == false && github.event.release.draft == false)
+      (github.event_name == 'release' && github.event.release.prerelease == false && github.event.release.draft == false) ||
+      (github.event_name == 'workflow_dispatch' && inputs.tag != '')
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions:
@@ -27,6 +34,7 @@ jobs:
       merged: ${{ steps.stable.outputs.merged || steps.lookup.outputs.merged }}
       merged_at: ${{ steps.lookup.outputs.merged_at }}
       stable: ${{ steps.stable.outputs.stable }}
+      tagged_sha: ${{ steps.stable.outputs.tagged_sha }}
     steps:
       - name: Find the PR that merged this commit
         id: lookup
@@ -62,17 +70,17 @@ jobs:
           echo "merged=false" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v6.0.2
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Validate stable release
         id: stable
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.tag }}
         shell: bash
         run: |
           set -euo pipefail
@@ -92,28 +100,29 @@ jobs:
           tag_ref="refs/tags/$RELEASE_TAG"
           git fetch --no-tags origin "+$tag_ref:$tag_ref"
           tag_sha=$(git rev-parse --verify "$tag_ref^{commit}")
-          if [[ "$tag_sha" != "$GITHUB_SHA" ]]; then
-            echo "::error::Stable tag $RELEASE_TAG points to $tag_sha, not the event commit $GITHUB_SHA" >&2
+          TARGET_SHA=$(git rev-parse HEAD)
+          [[ "$tag_sha" == "$TARGET_SHA" ]] || {
+            echo "::error::Stable tag $RELEASE_TAG points to $tag_sha, not the checked-out commit $TARGET_SHA" >&2
             exit 1
-          fi
-          # The event commit must be the versioned stamp commit: its only
+          }
+          # The validated commit must be the versioned stamp commit: its only
           # parent is the merge commit, dmt-<parent> points at it, and only
           # VERSION and packaging/dmt.spec changed.
-          parents=($(git rev-list --parents -n 1 "$GITHUB_SHA"))
+          parents=($(git rev-list --parents -n 1 "$TARGET_SHA"))
           [[ ${#parents[@]} -eq 2 ]] || {
-            echo "::error::Stable commit $GITHUB_SHA must have exactly one parent" >&2
+            echo "::error::Stable commit $TARGET_SHA must have exactly one parent" >&2
             exit 1
           }
           parent=${parents[1]}
           git fetch --no-tags origin "+refs/tags/dmt-$parent:refs/tags/dmt-$parent" || {
-            echo "::error::No dmt-$parent tag for stable commit $GITHUB_SHA" >&2
+            echo "::error::No dmt-$parent tag for stable commit $TARGET_SHA" >&2
             exit 1
           }
-          [[ $(git rev-parse --verify "refs/tags/dmt-$parent^{commit}") == "$GITHUB_SHA" ]] || {
-            echo "::error::dmt-$parent does not point at stable commit $GITHUB_SHA" >&2
+          [[ $(git rev-parse --verify "refs/tags/dmt-$parent^{commit}") == "$TARGET_SHA" ]] || {
+            echo "::error::dmt-$parent does not point at stable commit $TARGET_SHA" >&2
             exit 1
           }
-          git diff --quiet "$parent" "$GITHUB_SHA" -- . ':(exclude)VERSION' ':(exclude)packaging/dmt.spec' || {
+          git diff --quiet "$parent" "$TARGET_SHA" -- . ':(exclude)VERSION' ':(exclude)packaging/dmt.spec' || {
             echo "::error::Stable commit changed files outside VERSION and packaging/dmt.spec." >&2
             exit 1
           }
@@ -132,17 +141,36 @@ jobs:
             [[ -n "$pr" ]] && break
           done
           [[ -n "${pr:-}" ]] || {
-            echo "::error::Parent $parent of stable commit $GITHUB_SHA is not a merged PR into DMT-main." >&2
+            echo "::error::Parent $parent of stable commit $TARGET_SHA is not a merged PR into DMT-main." >&2
             exit 1
           }
-          echo "Stable release $RELEASE_TAG for $GITHUB_SHA (parent PR #$pr)."
+          if [[ "${GITHUB_EVENT_NAME:-}" == "workflow_dispatch" ]]; then
+            # COPR retry only: the release must already be published stable
+            # with all expected assets; nothing is rebuilt or re-uploaded.
+            release_json=$(gh release view "$RELEASE_TAG" --json tagName,isDraft,isPrerelease,assets) || {
+              echo "::error::Release $RELEASE_TAG not found; cannot retry COPR." >&2
+              exit 1
+            }
+            jq -e --arg tag "$RELEASE_TAG" '
+              .tagName == $tag and .isDraft == false and .isPrerelease == false and
+              ([.assets[].name | select(endswith(".rpm"))] | length) == 1 and
+              ([.assets[].name | select(endswith(".deb"))] | length) == 1 and
+              ([.assets[].name | select(endswith(".flatpak"))] | length) == 2 and
+              ([.assets[].name | select(. == "SHA256SUMS")] | length) == 1
+            ' <<< "$release_json" >/dev/null || {
+              echo "::error::Release $RELEASE_TAG is not a published stable release with exactly 1 RPM, 1 DEB, 2 Flatpaks and SHA256SUMS." >&2
+              exit 1
+            }
+          fi
+          echo "Stable release $RELEASE_TAG for $TARGET_SHA (parent PR #$pr)."
           echo "merged=true" >> "$GITHUB_OUTPUT"
           echo "stable=true" >> "$GITHUB_OUTPUT"
+          echo "tagged_sha=$TARGET_SHA" >> "$GITHUB_OUTPUT"
 
   changes:
     name: Detect changed paths
     needs: merged-pr
-    if: needs.merged-pr.outputs.merged == 'true' && (github.event_name == 'push' || needs.merged-pr.outputs.stable == 'true')
+    if: needs.merged-pr.outputs.merged == 'true' && github.event_name != 'workflow_dispatch' && (github.event_name == 'push' || needs.merged-pr.outputs.stable == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     outputs:
@@ -227,7 +255,7 @@ jobs:
     name: Build ${{ matrix.format == 'rpm' && 'fedora45' || 'debian13' }}
     needs: [merged-pr, changes, stamp]
     if: >-
-      ${{ always() && !cancelled() &&
+      ${{ always() && !cancelled() && github.event_name != 'workflow_dispatch' &&
       needs.merged-pr.outputs.merged == 'true' &&
       needs.changes.outputs.needs_build == 'true' &&
       (github.event_name == 'release' || needs.stamp.result == 'success') }}
@@ -282,7 +310,12 @@ jobs:
   copr:
     name: Submit to COPR (Fedora 45)
     needs: [merged-pr, publish-stable]
-    if: needs.merged-pr.outputs.stable == 'true' && needs.publish-stable.result == 'success'
+    if: >-
+      ${{ always() && !cancelled() &&
+      needs.merged-pr.result == 'success' &&
+      needs.merged-pr.outputs.stable == 'true' &&
+      ((github.event_name == 'release' && needs.publish-stable.result == 'success') ||
+       (github.event_name == 'workflow_dispatch' && needs.publish-stable.result == 'skipped')) }}
     runs-on: ubuntu-24.04
     container: fedora:45
     timeout-minutes: 30
@@ -293,7 +326,7 @@ jobs:
         run: dnf install -y git copr-cli rpm-build
       - uses: actions/checkout@v6.0.2
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ needs.merged-pr.outputs.tagged_sha }}
           persist-credentials: false
       - name: Check spec version matches VERSION
         run: |
@@ -306,12 +339,17 @@ jobs:
           COPR_API_TOKEN: ${{ secrets.COPR_API_TOKEN }}
           COPR_USERNAME: ${{ vars.COPR_USERNAME }}
           COPR_LOGIN: ${{ vars.COPR_LOGIN }}
+          BUILD_SHA: ${{ needs.merged-pr.outputs.tagged_sha }}
         run: |
           set -euo pipefail
           if [[ -z "${COPR_API_TOKEN:-}" ]]; then
             echo "::error::COPR_API_TOKEN not set; cannot submit stable build to COPR." >&2
             exit 1
           fi
+          [[ -n "${BUILD_SHA:-}" ]] || {
+            echo "::error::No validated tagged commit for COPR submission." >&2
+            exit 1
+          }
           user="${COPR_USERNAME:-neikon}"
           # login is the credential paired with the token on copr.fedorainfracloud.org/api;
           # it is not necessarily the project owner (username).
@@ -320,7 +358,7 @@ jobs:
           # Container runs as root on the runner-owned checkout.
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           mkdir -p rpmbuild/{BUILD,RPMS,SRPMS,SOURCES,SPECS}
-          git archive --prefix="dmt-$version/" "$GITHUB_SHA" | gzip > "rpmbuild/SOURCES/dmt-$version.tar.gz"
+          git archive --prefix="dmt-$version/" "$BUILD_SHA" | gzip > "rpmbuild/SOURCES/dmt-$version.tar.gz"
           cp packaging/dmt.spec rpmbuild/SPECS/dmt.spec
           rpmbuild -bs --define "_topdir $GITHUB_WORKSPACE/rpmbuild" rpmbuild/SPECS/dmt.spec
           srpm=$(ls rpmbuild/SRPMS/*.src.rpm)
@@ -333,7 +371,7 @@ jobs:
     name: Build and sign Flatpak style repo
     needs: [merged-pr, changes, stamp]
     if: >-
-      ${{ always() && !cancelled() &&
+      ${{ always() && !cancelled() && github.event_name != 'workflow_dispatch' &&
       needs.merged-pr.outputs.merged == 'true' &&
       needs.changes.result == 'success' &&
       (github.event_name == 'push' || needs.merged-pr.outputs.stable == 'true') &&
@@ -581,7 +619,13 @@ jobs:
   publish-stable:
     name: Publish stable release assets
     needs: [merged-pr, package, flatpak-style]
-    if: github.event_name == 'release' && needs.merged-pr.outputs.stable == 'true'
+    if: >-
+      ${{ always() && !cancelled() &&
+      github.event_name == 'release' &&
+      needs.merged-pr.result == 'success' &&
+      needs.merged-pr.outputs.stable == 'true' &&
+      needs.package.result == 'success' &&
+      needs.flatpak-style.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
