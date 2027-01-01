@@ -21,13 +21,15 @@ When builds and tests pass, GitHub publishes the prerelease packages for the ver
 **Fedora via COPR** (Fedora 45):
 
 ```bash
-sudo dnf copr enable neikon/dmt
-sudo dnf install dmt
+sudo dnf copr enable -y neikon/dmt
+sudo dnf install -y dmt
 #In Bazzite
 # sudo rpm-ostree install dmt
 
-sudo dnf upgrade dmt
+sudo dnf upgrade -y dmt
 ```
+
+The `-y` flags accept automatically; without them, `dnf` asks `Is this ok [y/N]` the first time a COPR repo is enabled, which is expected and safe to answer `y` to.
 
 Build from source, or remove a previous source install: see the [Installation guide](docs/installation.md) for prerequisites, the source build, COPR notes and restoration.
 
