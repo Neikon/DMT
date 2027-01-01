@@ -6,6 +6,8 @@ on:
     paths-ignore:
       - '*.md'
       - '**/*.md'
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -13,16 +15,22 @@ permissions:
 jobs:
   merged-pr:
     name: Confirm merged pull request
-    if: github.event.deleted == false
+    if: >-
+      (github.event_name == 'push' && github.event.deleted == false) ||
+      (github.event_name == 'release' && github.event.release.prerelease == false && github.event.release.draft == false)
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions:
+      contents: read
       pull-requests: read
     outputs:
-      merged: ${{ steps.lookup.outputs.merged }}
+      merged: ${{ steps.stable.outputs.merged || steps.lookup.outputs.merged }}
+      merged_at: ${{ steps.lookup.outputs.merged_at }}
+      stable: ${{ steps.stable.outputs.stable }}
     steps:
       - name: Find the PR that merged this commit
         id: lookup
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -42,19 +50,99 @@ jobs:
               )][0].number // empty
             ' <<< "$prs")
             if [[ -n "$pr" ]]; then
-              echo "Merged PR #$pr for $GITHUB_SHA."
+              merged_at=$(jq -r --argjson num "$pr" '[.[][] | select(.number == $num)][0].merged_at // empty' <<< "$prs")
+              [[ -n "$merged_at" ]] || { echo "Merged PR #$pr has no merged_at; retrying."; continue; }
+              echo "Merged PR #$pr for $GITHUB_SHA at $merged_at."
               echo "merged=true" >> "$GITHUB_OUTPUT"
+              echo "merged_at=$merged_at" >> "$GITHUB_OUTPUT"
               exit 0
             fi
           done
-
           echo "No merged PR for $GITHUB_SHA. Skipping package publication."
           echo "merged=false" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v6.0.2
+        if: github.event_name == 'release'
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate stable release
+        id: stable
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! [[ "$RELEASE_TAG" =~ ^v[0-9]{2}\.[0-9]{2}\.[0-9]{2}\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Stable release tag '${RELEASE_TAG:-}' is not vYY.MM.DD.minor" >&2
+            exit 1
+          fi
+          version=$(<VERSION)
+          if [[ "$RELEASE_TAG" != "v$version" ]]; then
+            echo "::error::Stable tag $RELEASE_TAG does not match VERSION ($version)" >&2
+            exit 1
+          fi
+          [[ $(awk '$1 == "Version:" {print $2}' packaging/dmt.spec) == "$version" ]] || {
+            echo "::error::packaging/dmt.spec Version does not match VERSION ($version)" >&2
+            exit 1
+          }
+          tag_ref="refs/tags/$RELEASE_TAG"
+          git fetch --no-tags origin "+$tag_ref:$tag_ref"
+          tag_sha=$(git rev-parse --verify "$tag_ref^{commit}")
+          if [[ "$tag_sha" != "$GITHUB_SHA" ]]; then
+            echo "::error::Stable tag $RELEASE_TAG points to $tag_sha, not the event commit $GITHUB_SHA" >&2
+            exit 1
+          fi
+          # The event commit must be the versioned stamp commit: its only
+          # parent is the merge commit, dmt-<parent> points at it, and only
+          # VERSION and packaging/dmt.spec changed.
+          parents=($(git rev-list --parents -n 1 "$GITHUB_SHA"))
+          [[ ${#parents[@]} -eq 2 ]] || {
+            echo "::error::Stable commit $GITHUB_SHA must have exactly one parent" >&2
+            exit 1
+          }
+          parent=${parents[1]}
+          git fetch --no-tags origin "+refs/tags/dmt-$parent:refs/tags/dmt-$parent" || {
+            echo "::error::No dmt-$parent tag for stable commit $GITHUB_SHA" >&2
+            exit 1
+          }
+          [[ $(git rev-parse --verify "refs/tags/dmt-$parent^{commit}") == "$GITHUB_SHA" ]] || {
+            echo "::error::dmt-$parent does not point at stable commit $GITHUB_SHA" >&2
+            exit 1
+          }
+          git diff --quiet "$parent" "$GITHUB_SHA" -- . ':(exclude)VERSION' ':(exclude)packaging/dmt.spec' || {
+            echo "::error::Stable commit changed files outside VERSION and packaging/dmt.spec." >&2
+            exit 1
+          }
+          # The parent must be the exact merge commit of a merged PR into DMT-main.
+          for delay in 0 2 5; do
+            sleep "$delay"
+            prs=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$parent/pulls")
+            pr=$(jq -r --arg sha "$parent" --arg repo "$GITHUB_REPOSITORY" '
+              [.[][] | select(
+                .merged_at != null
+                and .merge_commit_sha == $sha
+                and .base.ref == "DMT-main"
+                and (.base.repo.full_name | ascii_downcase) == ($repo | ascii_downcase)
+              )][0].number // empty
+            ' <<< "$prs")
+            [[ -n "$pr" ]] && break
+          done
+          [[ -n "${pr:-}" ]] || {
+            echo "::error::Parent $parent of stable commit $GITHUB_SHA is not a merged PR into DMT-main." >&2
+            exit 1
+          }
+          echo "Stable release $RELEASE_TAG for $GITHUB_SHA (parent PR #$pr)."
+          echo "merged=true" >> "$GITHUB_OUTPUT"
+          echo "stable=true" >> "$GITHUB_OUTPUT"
 
   changes:
     name: Detect changed paths
     needs: merged-pr
-    if: needs.merged-pr.outputs.merged == 'true'
+    if: needs.merged-pr.outputs.merged == 'true' && (github.event_name == 'push' || needs.merged-pr.outputs.stable == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     outputs:
@@ -70,45 +158,86 @@ jobs:
         id: detect
         run: |
           set -euo pipefail
-          if ! changed=$(git diff --name-only 'HEAD^' HEAD); then
-            echo "No parent commit; assuming a build is needed."
+          if [[ "${GITHUB_EVENT_NAME:-}" == "release" ]]; then
+            echo "Stable release event: building all packages."
             echo "needs_build=true" >> "$GITHUB_OUTPUT"
             echo "web_only=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          echo "Changed files:"
-          printf '%s\n' "$changed"
-          needs_build=false
-          web_only=true
-          while IFS= read -r file; do
-            [[ -n "$file" ]] || continue
-            case "$file" in
-              flatpak/prepare-pages.py|docs/screenshots/*) ;;
-              docs/*|*.md) web_only=false ;;
-              *) needs_build=true; web_only=false ;;
-            esac
-          done <<< "$changed"
-          # Docs-only changes also skip packaging, but still refresh Pages.
-          echo "needs_build=$needs_build" >> "$GITHUB_OUTPUT"
-          echo "web_only=$web_only" >> "$GITHUB_OUTPUT"
+          python3 ci/merge-ordinal.py classify "$GITHUB_SHA" | tee -a "$GITHUB_OUTPUT"
+
+  stamp:
+    name: Stamp version
+    needs: [merged-pr, changes]
+    if: >-
+      github.event_name == 'push' &&
+      needs.merged-pr.outputs.merged == 'true' &&
+      needs.changes.outputs.needs_build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: dmt-stamp-${{ github.sha }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: read
+    outputs:
+      versioned_sha: ${{ steps.stamp.outputs.versioned_sha }}
+      version: ${{ steps.stamp.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: true
+      - name: Compute UTC merge ordinal
+        id: ordinal
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.sha }}
+          MERGED_AT: ${{ needs.merged-pr.outputs.merged_at }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ -n "${MERGED_AT:-}" ]] || { echo "::error::No merged_at from merged-pr gate" >&2; exit 1; }
+          for delay in 0 2 5; do
+            sleep "$delay"
+            if prs=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls?state=closed&base=DMT-main&per_page=100"); then
+              if result=$(printf '%s' "$prs" | python3 ci/merge-ordinal.py ordinal --sha "$SOURCE_SHA" --merged-at "$MERGED_AT" --repo .); then
+                printf '%s\n' "$result"
+                printf '%s\n' "$result" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+            fi
+            echo "Ordinal computation failed; retrying after API lag..."
+          done
+          echo "::error::Could not compute merge ordinal for $SOURCE_SHA" >&2
+          exit 1
+      - name: Publish versioned snapshot
+        id: stamp
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+          MERGED_AT: ${{ needs.merged-pr.outputs.merged_at }}
+          DATE: ${{ steps.ordinal.outputs.date }}
+          ORDINAL: ${{ steps.ordinal.outputs.ordinal }}
+        shell: bash
+        run: bash ci/stamp-push.sh
 
   package:
-    name: Build ${{ matrix.target }}
-    needs: [merged-pr, changes]
-    if: needs.merged-pr.outputs.merged == 'true' && needs.changes.outputs.needs_build == 'true'
+    name: Build ${{ matrix.format == 'rpm' && 'fedora45' || 'debian13' }}
+    needs: [merged-pr, changes, stamp]
+    if: >-
+      ${{ always() && !cancelled() &&
+      needs.merged-pr.outputs.merged == 'true' &&
+      needs.changes.outputs.needs_build == 'true' &&
+      (github.event_name == 'release' || needs.stamp.result == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: fedora45
-            image: registry.fedoraproject.org/fedora:45
-            format: rpm
-          - target: debian13
-            image: debian:trixie
-            format: deb
-    container: ${{ matrix.image }}
+        format: ${{ fromJSON(needs.merged-pr.outputs.stable == 'true' && '["rpm","deb"]' || '["rpm"]') }}
+    container: ${{ matrix.format == 'rpm' && 'registry.fedoraproject.org/fedora:45' || 'debian:trixie' }}
     defaults:
       run:
         shell: bash
@@ -134,25 +263,26 @@ jobs:
             libkirigami-dev libkf6style-dev
       - uses: actions/checkout@v6.0.2
         with:
-          # Build the commit merged into the trusted base repository.
-          ref: ${{ github.sha }}
+          # Build the exact versioned commit for push, the event commit for stable.
+          ref: ${{ needs.stamp.outputs.versioned_sha || github.sha }}
           persist-credentials: false
       - name: Build, test and package
         env:
           FORMAT: ${{ matrix.format }}
+          BUILD_SHA: ${{ needs.stamp.outputs.versioned_sha || github.sha }}
         run: |
-          export DMT_PACKAGE_RELEASE="$GITHUB_RUN_NUMBER.git${GITHUB_SHA:0:12}"
+          export DMT_PACKAGE_RELEASE="$GITHUB_RUN_NUMBER.git${BUILD_SHA:0:12}"
           ci/build-package.sh "$FORMAT" build dist
       - uses: actions/upload-artifact@v7.0.1
         with:
-          name: dmt-${{ matrix.target }}
+          name: dmt-${{ matrix.format == 'rpm' && 'fedora45' || 'debian13' }}
           path: dist/*.${{ matrix.format }}
           if-no-files-found: error
 
   copr:
     name: Submit to COPR (Fedora 45)
-    needs: [merged-pr, changes]
-    if: needs.merged-pr.outputs.merged == 'true' && needs.changes.outputs.needs_build == 'true'
+    needs: [merged-pr, publish-stable]
+    if: needs.merged-pr.outputs.stable == 'true' && needs.publish-stable.result == 'success'
     runs-on: ubuntu-24.04
     container: fedora:45
     timeout-minutes: 30
@@ -179,8 +309,8 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "${COPR_API_TOKEN:-}" ]]; then
-            echo "COPR_API_TOKEN not set; skipping COPR submission (release RPM remains the fallback)."
-            exit 0
+            echo "::error::COPR_API_TOKEN not set; cannot submit stable build to COPR." >&2
+            exit 1
           fi
           user="${COPR_USERNAME:-neikon}"
           # login is the credential paired with the token on copr.fedorainfracloud.org/api;
@@ -201,11 +331,17 @@ jobs:
 
   flatpak-style:
     name: Build and sign Flatpak style repo
-    needs: merged-pr
-    if: needs.merged-pr.outputs.merged == 'true'
+    needs: [merged-pr, changes, stamp]
+    if: >-
+      ${{ always() && !cancelled() &&
+      needs.merged-pr.outputs.merged == 'true' &&
+      needs.changes.result == 'success' &&
+      (github.event_name == 'push' || needs.merged-pr.outputs.stable == 'true') &&
+      (needs.stamp.result == 'success' || needs.stamp.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
+      contents: read
       pages: write
       id-token: write
     env:
@@ -215,8 +351,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6.0.2
         with:
-          # Build the commit merged into the trusted base repository.
-          ref: ${{ github.sha }}
+          # Versioned commit for package-worthy pushes; original/event SHA otherwise.
+          ref: ${{ needs.stamp.outputs.versioned_sha || github.sha }}
           persist-credentials: false
       # Web-only changes (prepare-pages.py, docs/screenshots) reuse the
       # previously built, signed repo and bundles: the cache key covers
@@ -305,8 +441,10 @@ jobs:
             --generate-static-deltas flatpak-repo
           test -s flatpak-repo/summary
       - name: Prepare GitHub Pages artifact
+        if: github.event_name == 'push'
         env:
           FLATPAK_GPG_PUBLIC_KEY_BASE64: ${{ steps.signing.outputs.public_key_base64 }}
+          BUILD_SHA: ${{ needs.stamp.outputs.versioned_sha || github.sha }}
         run: |
           set -euo pipefail
           rm -rf "${PAGES_ARTIFACT_DIR}"
@@ -320,11 +458,12 @@ jobs:
             --homepage-url "https://github.com/${GITHUB_REPOSITORY}" \
             --remote-name "${REMOTE_NAME}" \
             --gpg-key-base64 "${FLATPAK_GPG_PUBLIC_KEY_BASE64}" \
-            --commit "${GITHUB_SHA}" \
+            --commit "${BUILD_SHA}" \
             --version "$(<VERSION)" \
             --branches 6.10,6.11 \
             --screenshots-dir docs/screenshots
       - name: Upload GitHub Pages artifact
+        if: github.event_name == 'push'
         uses: actions/upload-pages-artifact@v5
         with:
           path: ${{ env.PAGES_ARTIFACT_DIR }}
@@ -346,6 +485,7 @@ jobs:
   deploy-pages:
     name: Deploy Flatpak Pages
     needs: flatpak-style
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     permissions:
       pages: write
@@ -358,10 +498,17 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v5
 
-  release:
-    name: Publish GitHub release
-    needs: [package, flatpak-style, changes]
-    if: needs.changes.outputs.needs_build == 'true'
+  publish-prerelease:
+    name: Publish development prerelease
+    needs: [merged-pr, package, flatpak-style, changes, stamp]
+    if: >-
+      ${{ always() && !cancelled() &&
+      github.event_name == 'push' &&
+      needs.merged-pr.outputs.merged == 'true' &&
+      needs.changes.outputs.needs_build == 'true' &&
+      needs.stamp.result == 'success' &&
+      needs.package.result == 'success' &&
+      needs.flatpak-style.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -375,30 +522,113 @@ jobs:
           pattern: dmt-*
           path: dist
           merge-multiple: true
-      - name: Publish RPM, DEB, Flatpak style bundles and checksums
+      - name: Publish RPM, Flatpak style bundles and checksums
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+          VERSIONED_SHA: ${{ needs.stamp.outputs.versioned_sha }}
+          STAMP_VERSION: ${{ needs.stamp.outputs.version }}
         working-directory: dist
         shell: bash
         run: |
+          set -euo pipefail
           shopt -s nullglob
           rpms=(*.rpm)
           debs=(*.deb)
           flatpaks=(*.flatpak)
-          [[ ${#rpms[@]} -eq 1 && ${#debs[@]} -eq 1 && ${#flatpaks[@]} -eq 2 ]]
-          sha256sum "${rpms[@]}" "${debs[@]}" "${flatpaks[@]}" > SHA256SUMS
+          [[ ${#rpms[@]} -eq 1 && ${#debs[@]} -eq 0 && ${#flatpaks[@]} -eq 2 ]] || {
+            echo "::error::Expected 1 RPM, 0 DEB and 2 Flatpak bundles, found ${#rpms[@]} RPM, ${#debs[@]} DEB, ${#flatpaks[@]} Flatpak" >&2
+            exit 1
+          }
+          sha256sum "${rpms[@]}" "${flatpaks[@]}" > SHA256SUMS
 
-          tag="dmt-$GITHUB_SHA"
-          if draft=$(gh release view "$tag" --json isDraft --jq .isDraft); then
-            if [[ "$draft" == false ]]; then
-              echo "Release already published for $GITHUB_SHA."
+          tag="dmt-$SOURCE_SHA"
+          tag_sha=$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha) || {
+            echo "::error::Tag $tag not found; stamp job must publish it first." >&2
+            exit 1
+          }
+          [[ "$tag_sha" == "$VERSIONED_SHA" ]] || {
+            echo "::error::Tag $tag points to $tag_sha, not the versioned commit $VERSIONED_SHA" >&2
+            exit 1
+          }
+          if release_json=$(gh release view "$tag" --json isDraft,isPrerelease); then
+            jq -e '.isPrerelease == true' <<< "$release_json" >/dev/null
+            if jq -e '.isDraft == false' <<< "$release_json" >/dev/null; then
+              echo "Release already published for $VERSIONED_SHA."
               exit 0
             fi
           else
-            gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease \
-              --title "DMT · Build $GITHUB_RUN_NUMBER · ${GITHUB_SHA:0:12}" \
-              --notes "DMT development build from [${GITHUB_SHA:0:12}]($GITHUB_SERVER_URL/$GH_REPO/commit/$GITHUB_SHA). Download the package for Fedora 45 (x86_64) or Debian 13 (amd64), or install the Flatpak style extension for KDE 6.10 or 6.11 (x86_64). SHA256SUMS contains all package checksums."
+            gh release create "$tag" --verify-tag --draft --prerelease \
+              --title "DMT $STAMP_VERSION · Build $GITHUB_RUN_NUMBER · ${VERSIONED_SHA:0:12}" \
+              --notes "DMT development build $STAMP_VERSION from [${VERSIONED_SHA:0:12}]($GITHUB_SERVER_URL/$GH_REPO/commit/$VERSIONED_SHA). Download the package for Fedora 45 (x86_64), or install the Flatpak style extension for KDE 6.10 or 6.11 (x86_64). SHA256SUMS contains all package checksums."
           fi
-          gh release upload "$tag" --clobber "${rpms[@]}" "${debs[@]}" "${flatpaks[@]}" SHA256SUMS
+          uploaded=false
+          for attempt in 1 2 3; do
+            if gh release upload "$tag" --clobber "${rpms[@]}" "${flatpaks[@]}" SHA256SUMS; then
+              uploaded=true
+              break
+            fi
+            echo "Upload attempt $attempt failed; retrying..."
+            sleep $((attempt * 5))
+          done
+          [[ "$uploaded" == true ]] || {
+            echo "::error::Failed to upload prerelease assets after 3 attempts." >&2
+            exit 1
+          }
           gh release edit "$tag" --draft=false --latest=false
+
+  publish-stable:
+    name: Publish stable release assets
+    needs: [merged-pr, package, flatpak-style]
+    if: github.event_name == 'release' && needs.merged-pr.outputs.stable == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: dmt-release-${{ github.sha }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v8.0.1
+        with:
+          pattern: dmt-*
+          path: dist
+          merge-multiple: true
+      - name: Upload RPM, DEB, Flatpak style bundles and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        working-directory: dist
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          rpms=(*.rpm)
+          debs=(*.deb)
+          flatpaks=(*.flatpak)
+          [[ ${#rpms[@]} -eq 1 && ${#debs[@]} -eq 1 && ${#flatpaks[@]} -eq 2 ]] || {
+            echo "::error::Expected 1 RPM, 1 DEB and 2 Flatpak bundles, found ${#rpms[@]} RPM, ${#debs[@]} DEB, ${#flatpaks[@]} Flatpak" >&2
+            exit 1
+          }
+          sha256sum "${rpms[@]}" "${debs[@]}" "${flatpaks[@]}" > SHA256SUMS
+          draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)
+          prerelease=$(gh release view "$RELEASE_TAG" --json isPrerelease --jq .isPrerelease)
+          [[ "$draft" == "false" && "$prerelease" == "false" ]] || {
+            echo "::error::Release $RELEASE_TAG is draft or prerelease; refusing to publish stable assets." >&2
+            exit 1
+          }
+          uploaded=false
+          for attempt in 1 2 3; do
+            if gh release upload "$RELEASE_TAG" --clobber "${rpms[@]}" "${debs[@]}" "${flatpaks[@]}" SHA256SUMS; then
+              uploaded=true
+              break
+            fi
+            echo "Upload attempt $attempt failed; retrying..."
+            sleep $((attempt * 5))
+          done
+          [[ "$uploaded" == true ]] || {
+            echo "::error::Failed to upload stable assets to $RELEASE_TAG after 3 attempts." >&2
+            exit 1
+          }

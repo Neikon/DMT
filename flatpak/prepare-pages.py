@@ -350,8 +350,8 @@ de diálogos y popups.</p>
   <div class="block">
   <h2>Instalación por paquetes</h2>
   <p>Descarga el RPM de Fedora 45 (x86_64) o el DEB de Debian 13 (amd64) desde
-  <a href="{esc(args.homepage_url)}/releases">GitHub Releases</a> (prerreleases
-  de desarrollo) y después activa el tema global en Ajustes del Sistema.</p>
+  <a href="{esc(args.homepage_url)}/releases">GitHub Releases</a> y después
+  activa el tema global en Ajustes del Sistema.</p>
   <div class="grid">
     <div class="card">
       <h2>Fedora</h2>

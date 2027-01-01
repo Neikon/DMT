@@ -10,9 +10,9 @@ See [Installation](#installation) and [Configuration](#configuration) below, or 
 
 ## Installation
 
-Download the RPM for Fedora 45 (x86_64) or the DEB for Debian 13 (amd64) from [GitHub Releases](https://github.com/Neikon/DMT/releases). DMT currently publishes development prereleases only.
+Download the RPM for Fedora 45 (x86_64) or the DEB for Debian 13 (amd64) from [GitHub Releases](https://github.com/Neikon/DMT/releases). Merged PRs publish development prereleases with only the Fedora RPM and the Flatpak bundles; stable releases, published manually as `vYY.MM.DD.minor`, also include the Debian DEB and a COPR build.
 
-When the builds and tests pass, PRs that change more than documentation publish the packages for the commit merged into `DMT-main`, alongside `SHA256SUMS`.
+When builds and tests pass, GitHub publishes the prerelease packages for the versioned snapshot of the merged PR, alongside `SHA256SUMS`.
 
 - **Fedora:** `sudo dnf install ./dmt-*.rpm`
 - **Debian:** `sudo apt install ./dmt_*.deb`
