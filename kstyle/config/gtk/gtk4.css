@@ -324,3 +324,10 @@ scrollbar > range > trough > slider:disabled {
 listview.navigation-sidebar.installed-list-view.installed-section {
   background-color: transparent;
 }
+
+/* Bazaar category tiles tune their label for a button gradient that
+   common.css replaces; use the card foreground and no text shadow. */
+button.category-tile > box > category-tile-label {
+  color: @card_fg_color;
+  text-shadow: none;
+}
