@@ -358,6 +358,15 @@ de diálogos y popups.</p>
       <pre><code>sudo dnf install ./dmt-*.rpm</code></pre>
     </div>
     <div class="card">
+      <h2>Fedora via COPR</h2>
+      <pre><code>sudo dnf copr enable -y neikon/dmt
+sudo dnf install -y dmt
+sudo dnf upgrade -y dmt</code></pre>
+      <p>En Bazzite, instalar desde COPR con <code>rpm-ostree</code> no está
+      verificado; usa el flujo directo <code>sudo rpm-ostree install ./dmt-*.rpm</code>
+      de la tarjeta de Bazzite.</p>
+    </div>
+    <div class="card">
       <h2>Debian</h2>
       <pre><code>sudo apt install ./dmt_*.deb</code></pre>
     </div>
