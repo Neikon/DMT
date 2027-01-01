@@ -320,3 +320,7 @@ scrollbar > range > trough > slider:active {
 scrollbar > range > trough > slider:disabled {
   background-color: transparent;
 }
+
+listview.navigation-sidebar.installed-list-view.installed-section {
+  background-color: transparent;
+}
