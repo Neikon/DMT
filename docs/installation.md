@@ -13,10 +13,12 @@ Download the RPM for Fedora 45 (x86_64) or the DEB for Debian 13 (amd64) from [G
 On Fedora 45, DMT is also published to the `Neikon/dmt` COPR project, so `dnf` can install and upgrade it:
 
 ```bash
-sudo dnf copr enable Neikon/dmt
-sudo dnf install dmt
-sudo dnf upgrade dmt
+sudo dnf copr enable -y Neikon/dmt
+sudo dnf install -y dmt
+sudo dnf upgrade -y dmt
 ```
+
+The `-y` flags accept automatically; without them, `dnf` asks `Is this ok [y/N]` the first time a COPR repo is enabled, which is expected and safe to answer `y` to.
 
 The COPR build uses [`packaging/dmt.spec`](../packaging/dmt.spec) and runs the same CTest suites as CI. It is submitted only for published stable releases, after the GitHub release assets have been uploaded; merged-PR prereleases do not submit to COPR. The GitHub release RPM remains published as a fallback (and for direct `rpm-ostree` installs). On Bazzite, installing from an enabled COPR repo with `rpm-ostree` has not been verified yet; use the direct `rpm-ostree install ./dmt-*.rpm` flow above until it is.
 
