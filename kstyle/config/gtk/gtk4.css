@@ -295,9 +295,14 @@ scrollbar {
   border-color: alpha(alpha(@theme_fg_color, 0.18), @DMT_WINDOW_ALPHA@);
 }
 
-scrollbar.overlay-indicator:not(.dragging):not(.hovering) {
+scrollbar.overlay-indicator {
   background-color: transparent;
   border-color: transparent;
+}
+
+scrollbar.overlay-indicator.hovering > range > trough,
+scrollbar.overlay-indicator.dragging > range > trough {
+  background-color: transparent;
 }
 
 scrollbar > range > trough > slider {
