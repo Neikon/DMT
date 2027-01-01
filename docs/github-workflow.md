@@ -14,7 +14,20 @@ Use a short-lived branch from `DMT-main` and link the issue in the PR descriptio
 
 Use inline reviews for actionable code findings and PR comments for decisions, reproducible problems and test results. Include the tested PR SHA, VM environment and the local build and test results. For changes affecting appearance or behavior, link the [Wayland test guide](wayland-testing.md) and report results for the relevant native and Flatpak cases. Record skipped and blocked checks. When a new commit changes the reviewed behavior, update the evidence for the new revision.
 
-Base PR approval on the relevant tests run with locally built code in the Bazzite VM. Use its Distrobox environments where needed. Resolve actionable review findings before merging. After a PR with non-documentation changes merges into `DMT-main`, GitHub Actions builds the Fedora RPM, Debian DEB, and Flatpak style extensions from that merged commit and publishes the prerelease. Verify the published packages separately from the local approval tests.
+Base PR approval on the relevant tests run with locally built code in the Bazzite VM. Use its Distrobox environments where needed. Resolve actionable review findings before merging. After a package-worthy PR merges into `DMT-main`, GitHub Actions stamps the version and builds the Fedora RPM and Flatpak style extensions from the versioned commit. It publishes these packages with `SHA256SUMS` in a development prerelease. Verify the published packages separately from the local approval tests.
+
+Versions use `YY.MM.DD.minor`. The date is the UTC date GitHub recorded for the merge. The first package-worthy merge that day gets `.0`. Documentation and Pages-only merges and direct pushes do not increment the counter. `GITHUB_TOKEN` pushes the version commit without triggering another workflow run.
+
+## Stable releases
+
+Publish a stable release manually from a tested versioned commit:
+
+1. Merge a package-worthy PR. The stamp job records the version in `VERSION` and `packaging/dmt.spec`, advances the version on `DMT-main`, and tags the versioned snapshot of the merge `dmt-<merge SHA>`.
+2. Confirm the prerelease built and published from the versioned commit.
+3. Create tag `vYY.MM.DD.minor` on that exact versioned commit — the SHA the prerelease was built from, reachable via the `dmt-<merge SHA>` tag — not on the original merge commit. The tag must match `VERSION` and `packaging/dmt.spec`; the workflow also requires `dmt-<parent>` to point at the tagged commit and only `VERSION` and `packaging/dmt.spec` to have changed from the parent. Publishing from any other commit, or with a mismatched tag, fails the workflow.
+4. Create a GitHub release for `vYY.MM.DD.minor` with the prerelease flag off and publish it.
+
+Publishing the stable release builds the Fedora RPM, Debian DEB, and both Flatpak style bundles, uploads them plus `SHA256SUMS` to that existing release, and then submits the SRPM to COPR. Stable releases do not deploy GitHub Pages, so the Flatpak feed keeps serving the latest development build. A release event for a prerelease builds nothing.
 
 ## Muse-led delivery
 

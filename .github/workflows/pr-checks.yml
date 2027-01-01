@@ -26,6 +26,11 @@ jobs:
           while IFS= read -r -d '' file; do
             bash -n "$file"
           done < <(find . -name '*.sh' -not -path './.git/*' -print0)
+      - name: Run CI helper tests
+        run: |
+          python3 ci/test_merge_ordinal.py
+          python3 ci/test_stamp_version.py
+          bash ci/test_stamp_push.sh
       - name: Run real-code tests and benchmark
         run: bash tests/run.sh
 

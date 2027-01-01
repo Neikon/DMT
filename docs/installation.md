@@ -2,7 +2,7 @@
 
 ## Install from a package
 
-Download the RPM for Fedora 45 (x86_64) or the DEB for Debian 13 (amd64) from [GitHub Releases](https://github.com/Neikon/DMT/releases). DMT currently publishes development prereleases only. When the builds and tests pass, PRs that change more than documentation publish the packages for the commit merged into `DMT-main`, alongside `SHA256SUMS`.
+Download the RPM for Fedora 45 (x86_64) or the DEB for Debian 13 (amd64) from [GitHub Releases](https://github.com/Neikon/DMT/releases). Development prereleases include the Fedora RPM and the Flatpak bundles from the versioned snapshot of the merged PR. Stable releases, published manually as `vYY.MM.DD.minor`, also include the Debian DEB and a COPR build. GitHub packages include `SHA256SUMS`.
 
 - Fedora desktop. Run `sudo dnf install ./dmt-*.rpm`.
 - Debian desktop. Run `sudo apt install ./dmt_*.deb`.
@@ -18,7 +18,7 @@ sudo dnf install dmt
 sudo dnf upgrade dmt
 ```
 
-The COPR build uses [`packaging/dmt.spec`](../packaging/dmt.spec) and runs the same CTest suites as CI. The GitHub release RPM remains published as a fallback (and for direct `rpm-ostree` installs). On Bazzite, installing from an enabled COPR repo with `rpm-ostree` has not been verified yet; use the direct `rpm-ostree install ./dmt-*.rpm` flow above until it is.
+The COPR build uses [`packaging/dmt.spec`](../packaging/dmt.spec) and runs the same CTest suites as CI. It is submitted only for published stable releases, after the GitHub release assets have been uploaded; merged-PR prereleases do not submit to COPR. The GitHub release RPM remains published as a fallback (and for direct `rpm-ostree` installs). On Bazzite, installing from an enabled COPR repo with `rpm-ostree` has not been verified yet; use the direct `rpm-ostree install ./dmt-*.rpm` flow above until it is.
 
 If you already installed DMT from source, [uninstall that copy](#restore-and-uninstall) first so Plasma loads the packaged plugins.
 
