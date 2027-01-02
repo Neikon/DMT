@@ -7,7 +7,7 @@
 %global _hardened_build 1
 
 Name:           dmt
-Version:        27.01.02.0
+Version:        27.01.02.1
 Release:        1%{?dist}
 Summary:        Darkly Material Tokamak theme for KDE Plasma 6
 License:        GPL-2.0-or-later
