@@ -10,6 +10,29 @@
       <use xlink:href="#clear"/>
       <rect x="4" y="2" width="48" height="44" rx="8" class="ColorScheme-Text" fill="currentColor" opacity="0.11"/>
     </g>
+    <g id="wash-hover-center">
+      <use xlink:href="#clear"/>
+      <path d="M 12 2 H 44 A 8 8 0 0 1 52 10 V 46 A 8 8 0 0 1 51.745967 48 H 4.254033 A 8 8 0 0 1 4 46 V 10 A 8 8 0 0 1 12 2 Z" class="ColorScheme-Text" fill="currentColor" opacity="0.11"/>
+    </g>
+    <g id="wash-strip">
+      <path d="M 4.254033 0 H 51.745967 A 8 8 0 0 1 44 6 H 12 A 8 8 0 0 1 4.254033 0 Z" class="ColorScheme-Text" fill="currentColor" opacity="0.11"/>
+    </g>
+    <g id="dot-hover">
+      <use xlink:href="#wash-strip"/>
+      <use xlink:href="#dot"/>
+    </g>
+    <g id="line-hover">
+      <use xlink:href="#wash-strip"/>
+      <use xlink:href="#line"/>
+    </g>
+    <g id="ring-hover">
+      <use xlink:href="#wash-strip"/>
+      <use xlink:href="#ring"/>
+    </g>
+    <g id="attention-hover-mark">
+      <use xlink:href="#wash-strip"/>
+      <use xlink:href="#attention-mark"/>
+    </g>
     <rect id="strip" width="56" height="8" fill="transparent"/>
     <g id="dot">
       <use xlink:href="#strip"/>
@@ -56,20 +79,20 @@
   <use id="normal-hint-right-margin" xlink:href="#hint-right-margin"/>
   <use id="normal-center" xlink:href="#clear"/>
   <use id="normal-bottom" xlink:href="#dot"/>
-  <use id="normal-hover-center" xlink:href="#wash"/>
-  <use id="normal-hover-bottom" xlink:href="#dot"/>
+  <use id="normal-hover-center" xlink:href="#wash-hover-center"/>
+  <use id="normal-hover-bottom" xlink:href="#dot-hover"/>
   <use id="focus-center" xlink:href="#clear"/>
   <use id="focus-bottom" xlink:href="#line"/>
-  <use id="focus-hover-center" xlink:href="#wash"/>
-  <use id="focus-hover-bottom" xlink:href="#line"/>
+  <use id="focus-hover-center" xlink:href="#wash-hover-center"/>
+  <use id="focus-hover-bottom" xlink:href="#line-hover"/>
   <use id="minimized-center" xlink:href="#clear"/>
   <use id="minimized-bottom" xlink:href="#ring"/>
-  <use id="minimized-hover-center" xlink:href="#wash"/>
-  <use id="minimized-hover-bottom" xlink:href="#ring"/>
+  <use id="minimized-hover-center" xlink:href="#wash-hover-center"/>
+  <use id="minimized-hover-bottom" xlink:href="#ring-hover"/>
   <use id="attention-center" xlink:href="#clear"/>
   <use id="attention-bottom" xlink:href="#attention-mark"/>
-  <use id="attention-hover-center" xlink:href="#wash"/>
-  <use id="attention-hover-bottom" xlink:href="#attention-mark"/>
+  <use id="attention-hover-center" xlink:href="#wash-hover-center"/>
+  <use id="attention-hover-bottom" xlink:href="#attention-hover-mark"/>
   <use id="progress-center" xlink:href="#clear"/>
   <use id="progress-bottom" xlink:href="#progress-mark"/>
   <use id="group-expander-bottom" xlink:href="#group-mark"/>
@@ -80,20 +103,20 @@
   <use id="north-normal-hint-right-margin" xlink:href="#hint-right-margin"/>
   <use id="north-normal-center" xlink:href="#clear"/>
   <use id="north-normal-top" xlink:href="#dot" transform="rotate(180 28 4)"/>
-  <use id="north-normal-hover-center" xlink:href="#wash"/>
-  <use id="north-normal-hover-top" xlink:href="#dot" transform="rotate(180 28 4)"/>
+  <use id="north-normal-hover-center" xlink:href="#wash-hover-center" transform="rotate(180 28 24)"/>
+  <use id="north-normal-hover-top" xlink:href="#dot-hover" transform="rotate(180 28 4)"/>
   <use id="north-focus-center" xlink:href="#clear"/>
   <use id="north-focus-top" xlink:href="#line" transform="rotate(180 28 4)"/>
-  <use id="north-focus-hover-center" xlink:href="#wash"/>
-  <use id="north-focus-hover-top" xlink:href="#line" transform="rotate(180 28 4)"/>
+  <use id="north-focus-hover-center" xlink:href="#wash-hover-center" transform="rotate(180 28 24)"/>
+  <use id="north-focus-hover-top" xlink:href="#line-hover" transform="rotate(180 28 4)"/>
   <use id="north-minimized-center" xlink:href="#clear"/>
   <use id="north-minimized-top" xlink:href="#ring" transform="rotate(180 28 4)"/>
-  <use id="north-minimized-hover-center" xlink:href="#wash"/>
-  <use id="north-minimized-hover-top" xlink:href="#ring" transform="rotate(180 28 4)"/>
+  <use id="north-minimized-hover-center" xlink:href="#wash-hover-center" transform="rotate(180 28 24)"/>
+  <use id="north-minimized-hover-top" xlink:href="#ring-hover" transform="rotate(180 28 4)"/>
   <use id="north-attention-center" xlink:href="#clear"/>
   <use id="north-attention-top" xlink:href="#attention-mark" transform="rotate(180 28 4)"/>
-  <use id="north-attention-hover-center" xlink:href="#wash"/>
-  <use id="north-attention-hover-top" xlink:href="#attention-mark" transform="rotate(180 28 4)"/>
+  <use id="north-attention-hover-center" xlink:href="#wash-hover-center" transform="rotate(180 28 24)"/>
+  <use id="north-attention-hover-top" xlink:href="#attention-hover-mark" transform="rotate(180 28 4)"/>
   <use id="north-progress-center" xlink:href="#clear"/>
   <use id="north-progress-top" xlink:href="#progress-mark" transform="rotate(180 28 4)"/>
   <use id="group-expander-top" xlink:href="#group-mark" transform="translate(0 8) scale(1 -1)"/>
@@ -104,20 +127,20 @@
   <use id="west-normal-hint-right-margin" xlink:href="#hint-right-margin"/>
   <use id="west-normal-center" xlink:href="#clear" transform="translate(48) rotate(90)"/>
   <use id="west-normal-left" xlink:href="#dot" transform="translate(8) rotate(90)"/>
-  <use id="west-normal-hover-center" xlink:href="#wash" transform="translate(48) rotate(90)"/>
-  <use id="west-normal-hover-left" xlink:href="#dot" transform="translate(8) rotate(90)"/>
+  <use id="west-normal-hover-center" xlink:href="#wash-hover-center" transform="translate(48) rotate(90)"/>
+  <use id="west-normal-hover-left" xlink:href="#dot-hover" transform="translate(8) rotate(90)"/>
   <use id="west-focus-center" xlink:href="#clear" transform="translate(48) rotate(90)"/>
   <use id="west-focus-left" xlink:href="#line" transform="translate(8) rotate(90)"/>
-  <use id="west-focus-hover-center" xlink:href="#wash" transform="translate(48) rotate(90)"/>
-  <use id="west-focus-hover-left" xlink:href="#line" transform="translate(8) rotate(90)"/>
+  <use id="west-focus-hover-center" xlink:href="#wash-hover-center" transform="translate(48) rotate(90)"/>
+  <use id="west-focus-hover-left" xlink:href="#line-hover" transform="translate(8) rotate(90)"/>
   <use id="west-minimized-center" xlink:href="#clear" transform="translate(48) rotate(90)"/>
   <use id="west-minimized-left" xlink:href="#ring" transform="translate(8) rotate(90)"/>
-  <use id="west-minimized-hover-center" xlink:href="#wash" transform="translate(48) rotate(90)"/>
-  <use id="west-minimized-hover-left" xlink:href="#ring" transform="translate(8) rotate(90)"/>
+  <use id="west-minimized-hover-center" xlink:href="#wash-hover-center" transform="translate(48) rotate(90)"/>
+  <use id="west-minimized-hover-left" xlink:href="#ring-hover" transform="translate(8) rotate(90)"/>
   <use id="west-attention-center" xlink:href="#clear" transform="translate(48) rotate(90)"/>
   <use id="west-attention-left" xlink:href="#attention-mark" transform="translate(8) rotate(90)"/>
-  <use id="west-attention-hover-center" xlink:href="#wash" transform="translate(48) rotate(90)"/>
-  <use id="west-attention-hover-left" xlink:href="#attention-mark" transform="translate(8) rotate(90)"/>
+  <use id="west-attention-hover-center" xlink:href="#wash-hover-center" transform="translate(48) rotate(90)"/>
+  <use id="west-attention-hover-left" xlink:href="#attention-hover-mark" transform="translate(8) rotate(90)"/>
   <use id="west-progress-center" xlink:href="#clear" transform="translate(48) rotate(90)"/>
   <use id="west-progress-bottom" xlink:href="#progress-mark"/>
   <use id="group-expander-left" xlink:href="#group-mark" transform="matrix(0 1 1 0 0 0)"/>
@@ -128,20 +151,20 @@
   <use id="east-normal-hint-right-margin" xlink:href="#hint-right-margin"/>
   <use id="east-normal-center" xlink:href="#clear" transform="translate(48) rotate(90)"/>
   <use id="east-normal-right" xlink:href="#dot" transform="translate(0 56) rotate(-90)"/>
-  <use id="east-normal-hover-center" xlink:href="#wash" transform="translate(48) rotate(90)"/>
-  <use id="east-normal-hover-right" xlink:href="#dot" transform="translate(0 56) rotate(-90)"/>
+  <use id="east-normal-hover-center" xlink:href="#wash-hover-center" transform="translate(0 56) rotate(-90)"/>
+  <use id="east-normal-hover-right" xlink:href="#dot-hover" transform="translate(0 56) rotate(-90)"/>
   <use id="east-focus-center" xlink:href="#clear" transform="translate(48) rotate(90)"/>
   <use id="east-focus-right" xlink:href="#line" transform="translate(0 56) rotate(-90)"/>
-  <use id="east-focus-hover-center" xlink:href="#wash" transform="translate(48) rotate(90)"/>
-  <use id="east-focus-hover-right" xlink:href="#line" transform="translate(0 56) rotate(-90)"/>
+  <use id="east-focus-hover-center" xlink:href="#wash-hover-center" transform="translate(0 56) rotate(-90)"/>
+  <use id="east-focus-hover-right" xlink:href="#line-hover" transform="translate(0 56) rotate(-90)"/>
   <use id="east-minimized-center" xlink:href="#clear" transform="translate(48) rotate(90)"/>
   <use id="east-minimized-right" xlink:href="#ring" transform="translate(0 56) rotate(-90)"/>
-  <use id="east-minimized-hover-center" xlink:href="#wash" transform="translate(48) rotate(90)"/>
-  <use id="east-minimized-hover-right" xlink:href="#ring" transform="translate(0 56) rotate(-90)"/>
+  <use id="east-minimized-hover-center" xlink:href="#wash-hover-center" transform="translate(0 56) rotate(-90)"/>
+  <use id="east-minimized-hover-right" xlink:href="#ring-hover" transform="translate(0 56) rotate(-90)"/>
   <use id="east-attention-center" xlink:href="#clear" transform="translate(48) rotate(90)"/>
   <use id="east-attention-right" xlink:href="#attention-mark" transform="translate(0 56) rotate(-90)"/>
-  <use id="east-attention-hover-center" xlink:href="#wash" transform="translate(48) rotate(90)"/>
-  <use id="east-attention-hover-right" xlink:href="#attention-mark" transform="translate(0 56) rotate(-90)"/>
+  <use id="east-attention-hover-center" xlink:href="#wash-hover-center" transform="translate(0 56) rotate(-90)"/>
+  <use id="east-attention-hover-right" xlink:href="#attention-hover-mark" transform="translate(0 56) rotate(-90)"/>
   <use id="east-progress-center" xlink:href="#clear" transform="translate(48) rotate(90)"/>
   <use id="east-progress-bottom" xlink:href="#progress-mark"/>
   <use id="group-expander-right" xlink:href="#group-mark" transform="matrix(0 1 -1 0 8 0)"/>
