@@ -915,9 +915,20 @@ protected:
             return;
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
-        painter.setPen(QPen(m_helper->alphaColor(tabWidget->palette().color(QPalette::WindowText), 0.14), 1.0));
-        painter.setBrush(Qt::NoBrush);
-        painter.drawPath(path);
+        // Draw the outline as a band inside the silhouette: a centered 1px
+        // stroke loses half its width where an edge coincides with the
+        // widget border (the left edge), leaving a barely visible line.
+        // Stroking twice as wide and keeping only the part inside the
+        // silhouette puts a full device pixel of stroke along every edge.
+        const QTransform transform(painter.deviceTransform());
+        const qreal scale((transform.type() <= QTransform::TxScale && transform.m11() > 0) ? transform.m11() : 1.0);
+        QPainterPathStroker stroker;
+        stroker.setWidth(2.0 / scale);
+        stroker.setJoinStyle(Qt::RoundJoin);
+        stroker.setCapStyle(Qt::RoundCap);
+        painter.setPen(Qt::NoPen);
+        painter.fillPath(stroker.createStroke(path) & path,
+                         m_helper->alphaColor(tabWidget->palette().color(QPalette::WindowText), 0.14));
     }
 
 private:
