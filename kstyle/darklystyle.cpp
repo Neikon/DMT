@@ -2946,6 +2946,35 @@ bool Style::eventFilterScrollArea(QWidget *widget, QEvent *event)
             QColor backgroundColor = viewport->palette().color(viewport->backgroundRole());
             backgroundColor.setAlphaF(effectiveOpacity(StyleConfigData::dolphinViewOpacity(), scrollArea) / 100.0);
             painter.fillRect(rect, backgroundColor);
+
+            // With a horizontal scrollbar the strip below the viewport is
+            // painted here, not by DolphinViewFilter, so the square fill
+            // would show Base outside the connected outline's bottom-left
+            // arc. Restore just that corner square to the lateral surface
+            // (Window at the sidebar opacity), cut against the silhouette.
+            QPainterPath silhouette;
+            for (const QWidget *parent = scrollArea->parentWidget(); parent; parent = parent->parentWidget()) {
+                const auto *tabs = qobject_cast<const QTabWidget *>(parent);
+                if (!tabs || !tabs->inherits("DolphinTabWidget"))
+                    continue;
+                silhouette = dolphinConnectedOutlinePath(tabs);
+                silhouette.translate(scrollArea->mapFrom(tabs, QPoint()));
+                break;
+            }
+            if (!silhouette.isEmpty()) {
+                const qreal radius(_helper->frameRadius(PenWidth::NoPen, -1));
+                QPainterPath square;
+                square.addRect(QRectF(-2, rect.height() - radius - 2, radius + 2, radius + 2));
+                QColor exterior(scrollArea->window() ? scrollArea->window()->palette().color(QPalette::Window)
+                                                     : scrollArea->palette().color(QPalette::Window));
+                exterior.setAlphaF(qMin(exterior.alphaF(),
+                                        effectiveOpacity(StyleConfigData::dolphinSidebarOpacity(), scrollArea) / 100.0));
+                painter.save();
+                painter.setRenderHint(QPainter::Antialiasing, true);
+                painter.setCompositionMode(QPainter::CompositionMode_Source);
+                painter.fillPath(square - silhouette, exterior);
+                painter.restore();
+            }
             break;
         }
 
