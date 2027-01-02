@@ -621,7 +621,9 @@ protected:
         const qreal scale(transform.m11());
         QPainterPath path;
         path.addRect(transform.mapRect(QRectF(m_viewport->rect().united(rect).adjusted(-2, -2, 2, 2))));
-        path.addRoundedRect(transform.mapRect(QRectF(rect)), m_helper.frameContentsRadius() * scale, m_helper.frameContentsRadius() * scale);
+        // Same radius as the saved-pixel cut above: the connected outline
+        // uses the frame radius, other frames the contents radius.
+        path.addRoundedRect(transform.mapRect(QRectF(rect)), radius * scale, radius * scale);
 
         painter.setTransform(transform.inverted(), true);
         painter.setRenderHint(QPainter::Antialiasing);
@@ -629,10 +631,13 @@ protected:
         if (connected || dolphinFrame) {
             // Below the viewport, Dolphin itself paints a square background
             // (view container / status bar), so restoring saved pixels keeps
-            // square corners. Fill the notches outside the rounded rect with
-            // the pane background instead: the frame fill inside the rounded
-            // rect stays, and the notch matches the pane around the view.
-            painter.fillPath(path, m_style.capColorToWindowOpacity(m_container->palette().color(QPalette::Base), m_container));
+            // square corners. Outside the outline the background continues
+            // as the top-level window background, with its real alpha; the
+            // frame fill inside the rounded rect stays.
+            const QWidget *topLevel(m_container->window());
+            const QColor backdrop(topLevel ? topLevel->palette().color(QPalette::Window)
+                                           : m_container->palette().color(QPalette::Window));
+            painter.fillPath(path, m_style.capColorToWindowOpacity(backdrop, m_container));
         } else {
             for (const auto& [target, image] : pixels) {
                 QBrush brush(image);
