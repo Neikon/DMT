@@ -556,7 +556,8 @@ protected:
         // Translucent Dolphin views have no rounded frame in the usual sense
         // (hasRoundedFrame excludes them), but the connected outline still
         // rounds the pane corners and the viewport paints over them square.
-        const bool connected(m_container->inherits("KItemListContainer") && hasConnectedOutline());
+        const QPainterPath outline(connectedOutlinePath());
+        const bool connected(m_container->inherits("KItemListContainer") && !outline.isEmpty());
         // Like hasRoundedFrame, but without its translucent-Dolphin exclusion:
         // the frame is still drawn rounded (renderFrame), so the viewport
         // edges must be restored from below it, as for a rounded frame.
@@ -622,9 +623,19 @@ protected:
         const qreal scale(transform.m11());
         QPainterPath path;
         path.addRect(transform.mapRect(QRectF(m_viewport->rect().united(rect).adjusted(-2, -2, 2, 2))));
-        // Same radius as the saved-pixel cut above: the connected outline
-        // uses the frame radius, other frames the contents radius.
-        path.addRoundedRect(transform.mapRect(QRectF(rect)), radius * scale, radius * scale);
+        // In connected mode the real outline (frame + active tab) replaces
+        // the generic rounded rect: its straight flush edges must stay
+        // interior. Subtraction bounds the result to the outer rect even
+        // though the tab protrudes above it; the painter clips to the
+        // viewport anyway.
+        const QPainterPath silhouette(connected ? transform.map(outline) : QPainterPath());
+        if (connected) {
+            path = path - silhouette;
+        } else {
+            // Same radius as the saved-pixel cut above: other frames use
+            // the contents radius.
+            path.addRoundedRect(transform.mapRect(QRectF(rect)), radius * scale, radius * scale);
+        }
 
         painter.setTransform(transform.inverted(), true);
         painter.setRenderHint(QPainter::Antialiasing);
@@ -655,13 +666,18 @@ protected:
                                             const QPointF &to, int toOpacity) {
                     QPainterPath squarePath;
                     squarePath.addRect(transform.mapRect(square));
-                    QPainterPath roundedPath;
-                    roundedPath.addRoundedRect(transform.mapRect(QRectF(rect)), radius * scale, radius * scale);
+                    // Connected corners cut against the real silhouette,
+                    // other frames against the rounded rect.
+                    QPainterPath interior(silhouette);
+                    if (!connected) {
+                        interior = QPainterPath();
+                        interior.addRoundedRect(transform.mapRect(QRectF(rect)), radius * scale, radius * scale);
+                    }
                     // gradient endpoints need the same device transform as the paths
                     QLinearGradient gradient(transform.map(from), transform.map(to));
                     gradient.setColorAt(0, cornerColor(fromOpacity));
                     gradient.setColorAt(1, cornerColor(toOpacity));
-                    painter.fillPath(squarePath - roundedPath, gradient);
+                    painter.fillPath(squarePath - interior, gradient);
                 };
                 const qreal half(radius / 2.0);
                 const qreal right(rect.right() + 1.0);
@@ -708,15 +724,20 @@ private:
     //* the translucent status bar that covers a part of the given region
     const QWidget* floatingStatusBar(const QRegion& region) const;
 
-    //* true if an ancestor DolphinTabWidget draws the connected outline
-    bool hasConnectedOutline() const {
+    //* the connected outline of an ancestor DolphinTabWidget, in viewport
+    //* coordinates, or empty if there is none
+    QPainterPath connectedOutlinePath() const {
         for (const QWidget* parent = m_container->parentWidget(); parent; parent = parent->parentWidget()) {
             const auto* tabs = qobject_cast<const QTabWidget*>(parent);
             if (!tabs || !tabs->inherits("DolphinTabWidget"))
                 continue;
-            return !m_style.dolphinConnectedOutlinePath(tabs).isEmpty();
+            const QPainterPath path(m_style.dolphinConnectedOutlinePath(tabs));
+            if (path.isEmpty())
+                return QPainterPath();
+            const QPointF offset(m_viewport->mapFrom(tabs, QPoint()));
+            return QTransform().translate(offset.x(), offset.y()).map(path);
         }
-        return false;
+        return QPainterPath();
     }
 
     //* the status bar in coordinates of the viewport, both are inside of the same widget
