@@ -632,12 +632,20 @@ protected:
             // Below the viewport, Dolphin itself paints a square background
             // (view container / status bar), so restoring saved pixels keeps
             // square corners. Outside the outline the background continues
-            // as the top-level window background, with its real alpha; the
-            // frame fill inside the rounded rect stays.
+            // as the top-level window background; the frame fill inside the
+            // rounded rect stays. The exterior is painted by the sidebar and
+            // bars, each with its own opacity (capColorToWindowOpacity does
+            // not apply to Dolphin), so use the most translucent of those,
+            // never above the Window color's own alpha.
             const QWidget *topLevel(m_container->window());
-            const QColor backdrop(topLevel ? topLevel->palette().color(QPalette::Window)
-                                           : m_container->palette().color(QPalette::Window));
-            painter.fillPath(path, m_style.capColorToWindowOpacity(backdrop, m_container));
+            QColor backdrop(topLevel ? topLevel->palette().color(QPalette::Window)
+                                     : m_container->palette().color(QPalette::Window));
+            const int exteriorOpacity(qMin(qMin(effectiveOpacity(StyleConfigData::dolphinSidebarOpacity(), m_container),
+                                               effectiveOpacity(StyleConfigData::toolBarOpacity(), m_container)),
+                                           qMin(effectiveOpacity(StyleConfigData::menuBarOpacity(), m_container),
+                                                effectiveOpacity(StyleConfigData::tabBarOpacity(), m_container))));
+            backdrop.setAlphaF(qMin(backdrop.alphaF(), exteriorOpacity / 100.0));
+            painter.fillPath(path, backdrop);
         } else {
             for (const auto& [target, image] : pixels) {
                 QBrush brush(image);
