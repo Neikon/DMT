@@ -475,7 +475,10 @@ void Helper::renderFocusLine(QPainter *painter, const QRect &rect, const QColor 
 void Helper::renderFrame(QPainter *painter, const QRect &rect, const QColor &color, const bool enabled, const bool isWindow, bool replaceFill) const
 {
     const QRectF bounds = QRectF(frameRect(rect, isWindow)).adjusted(-0.5, -0.5, 0.5, 0.5);
-    const QColor edge = alphaColor(QApplication::palette().color(enabled ? QPalette::Active : QPalette::Disabled, QPalette::WindowText), 0.14);
+    // The optional outline is suppressed by NoOutline; an invalid edge
+    // makes renderWell fill without stroking, keeping the rounded fill.
+    const QColor edge = StyleConfigData::noOutline() ? QColor()
+        : alphaColor(QApplication::palette().color(enabled ? QPalette::Active : QPalette::Disabled, QPalette::WindowText), 0.14);
     renderWell(painter, bounds, frameRadius(PenWidth::NoPen, -1), color, edge, replaceFill);
 }
 
@@ -1336,6 +1339,8 @@ void Helper::renderWell(QPainter *painter, const QRectF &rect, qreal radius, con
         return;
 
     painter->setRenderHint(QPainter::Antialiasing);
+    // An invalid edge means no optional outline: fill only.
+    const QPen pen(edge.isValid() ? QPen(edge, 1) : Qt::NoPen);
     if (replaceFill) {
         // Fill only, replacing the window background inside the shape; the
         // border is then drawn normally over it.
@@ -1344,11 +1349,11 @@ void Helper::renderWell(QPainter *painter, const QRectF &rect, qreal radius, con
         painter->setBrush(color);
         painter->drawRoundedRect(rect, radius, radius);
         painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
-        painter->setPen(QPen(edge, 1));
+        painter->setPen(pen);
         painter->setBrush(Qt::NoBrush);
         painter->drawRoundedRect(rect, radius, radius);
     } else {
-        painter->setPen(QPen(edge, 1));
+        painter->setPen(pen);
         painter->setBrush(color);
         painter->drawRoundedRect(rect, radius, radius);
     }
