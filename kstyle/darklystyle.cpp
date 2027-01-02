@@ -656,7 +656,8 @@ protected:
                     squarePath.addRect(transform.mapRect(square));
                     QPainterPath roundedPath;
                     roundedPath.addRoundedRect(transform.mapRect(QRectF(rect)), radius * scale, radius * scale);
-                    QLinearGradient gradient(from, to);
+                    // gradient endpoints need the same device transform as the paths
+                    QLinearGradient gradient(transform.map(from), transform.map(to));
                     gradient.setColorAt(0, cornerColor(fromOpacity));
                     gradient.setColorAt(1, cornerColor(toOpacity));
                     painter.fillPath(squarePath - roundedPath, gradient);
