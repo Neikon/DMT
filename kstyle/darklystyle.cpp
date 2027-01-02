@@ -5601,6 +5601,28 @@ QPainterPath Style::dolphinConnectedOutlinePath(const QTabWidget *tabWidget) con
     return connectedUnionPath(frameRect, tabRect, tabBar->shape(), _helper->frameRadius(PenWidth::NoPen, -1));
 }
 
+QColor Style::dolphinPanelColor(const QPalette &palette, const QTabWidget *tabWidget, const QWidget *tabBar) const
+{
+    QColor panelColor(palette.color(QPalette::Base));
+    const int viewOpacity = effectiveOpacity(StyleConfigData::dolphinViewOpacity(), tabBar);
+    if (viewOpacity < 100 && _translucentWidgets.contains(tabBar->window())) {
+        // Translucent file views paint with the viewport's own palette.
+        if (const auto *page = tabWidget->currentWidget()) {
+            for (const auto *view : page->findChildren<QAbstractScrollArea *>()) {
+                if (view->inherits("KItemListContainer") && view->isVisible()) {
+                    const auto *viewport = view->viewport();
+                    panelColor = viewport->palette().color(viewport->backgroundRole());
+                    break;
+                }
+            }
+        }
+        panelColor.setAlphaF(viewOpacity / 100.0);
+    } else {
+        panelColor.setAlpha(255);
+    }
+    return panelColor;
+}
+
 //___________________________________________________________________________________
 bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
@@ -5723,6 +5745,29 @@ bool Style::drawFrameTabBarBasePrimitive(const QStyleOption *option, QPainter *p
         if (_isDolphin || _isKonsole){
         QColor backgroundColor = _helper->transparentBarBgColor(widget->palette().color(QPalette::Window), painter, widget->rect(), BarType::TabBar);
         painter->fillRect(widget->rect(), backgroundColor);
+        }
+
+        // Dolphin document mode: fill the connected silhouette (active tab
+        // plus its concave shoulders) with the panel color before the tab
+        // shapes paint their labels. The painter is clipped to the tab bar,
+        // so only the tab and shoulder parts are covered; the pane keeps its
+        // own fill. Source when translucent, so the fill replaces the bar
+        // background instead of stacking alpha over it.
+        if (_isDolphin && StyleConfigData::tabBarConnectedStyle()) {
+            if (const auto *tabWidget = qobject_cast<const QTabWidget *>(widget->parentWidget())) {
+                if (tabWidget->inherits("DolphinTabWidget") && tabWidget->documentMode()) {
+                    const QPainterPath path(dolphinConnectedOutlinePath(tabWidget));
+                    if (!path.isEmpty()) {
+                        const QColor panelColor(dolphinPanelColor(option->palette, tabWidget, widget));
+                        painter->save();
+                        painter->setRenderHint(QPainter::Antialiasing, true);
+                        if (panelColor.alphaF() < 1.0)
+                            painter->setCompositionMode(QPainter::CompositionMode_Source);
+                        painter->fillPath(QTransform().translate(-widget->pos().x(), -widget->pos().y()).map(path), panelColor);
+                        painter->restore();
+                    }
+                }
+            }
         }
 
         return true;
@@ -8444,23 +8489,7 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
         const auto *dolphinTabWidget = (widget && widget->parentWidget())
             ? qobject_cast<const QTabWidget *>(widget->parentWidget()) : nullptr;
         if (dolphinTabWidget && dolphinTabWidget->inherits("DolphinTabWidget")) {
-            panelColor = palette.color(QPalette::Base);
-            const int viewOpacity = effectiveOpacity(StyleConfigData::dolphinViewOpacity(), widget);
-            if (viewOpacity < 100 && _translucentWidgets.contains(widget->window())) {
-                // Translucent file views paint with the viewport's own palette.
-                if (const auto *page = dolphinTabWidget->currentWidget()) {
-                    for (const auto *view : page->findChildren<QAbstractScrollArea *>()) {
-                        if (view->inherits("KItemListContainer") && view->isVisible()) {
-                            const auto *viewport = view->viewport();
-                            panelColor = viewport->palette().color(viewport->backgroundRole());
-                            break;
-                        }
-                    }
-                }
-                panelColor.setAlphaF(viewOpacity / 100.0);
-            } else {
-                panelColor.setAlpha(255);
-            }
+            panelColor = dolphinPanelColor(palette, dolphinTabWidget, widget);
         } else {
             panelColor = capColorToWindowOpacity(_helper->frameBackgroundColor(palette), widget);
             if (isQtQuickControl)

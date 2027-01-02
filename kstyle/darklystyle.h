@@ -121,6 +121,10 @@ public:
     //* the overlay must not draw (not connected, hidden, locked, no tab)
     QPainterPath dolphinConnectedOutlinePath(const QTabWidget *) const;
 
+    //* panel color for the connected active tab and its shoulders: Base at
+    //* the view opacity, from the viewport palette for translucent views
+    QColor dolphinPanelColor(const QPalette &, const QTabWidget *, const QWidget *) const;
+
     //* blur what is behind translucent QML windows
     void polishQuickWindow(QWindow *) const;
 
