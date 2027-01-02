@@ -83,6 +83,7 @@
 #include <QWidgetAction>
 #include <QWindow>
 #include <QtMath>
+#include <optional>
 #include <vector>
 #include <QQuickWidget>
 
@@ -665,10 +666,18 @@ protected:
                 const qreal half(radius / 2.0);
                 const qreal right(rect.right() + 1.0);
                 const qreal bottom(rect.bottom() + 1.0);
-                const int topOpacity(neighborOpacity(Qt::TopEdge));
-                const int bottomOpacity(neighborOpacity(Qt::BottomEdge));
-                const int leftOpacity(neighborOpacity(Qt::LeftEdge));
-                const int rightOpacity(neighborOpacity(Qt::RightEdge));
+                const std::optional<int> topNeighbor(neighborOpacity(Qt::TopEdge));
+                const std::optional<int> bottomNeighbor(neighborOpacity(Qt::BottomEdge));
+                const std::optional<int> leftNeighbor(neighborOpacity(Qt::LeftEdge));
+                const std::optional<int> rightNeighbor(neighborOpacity(Qt::RightEdge));
+                const int topOpacity(topNeighbor.value_or(100));
+                const int leftOpacity(leftNeighbor.value_or(100));
+                const int rightOpacity(rightNeighbor.value_or(100));
+                // No independent surface below the view (the status bar is
+                // part of the view container): the bottom corners continue
+                // the lateral surface instead of fading to the palette alpha.
+                const int bottomLeftOpacity(bottomNeighbor.value_or(leftNeighbor.value_or(100)));
+                const int bottomRightOpacity(bottomNeighbor.value_or(rightNeighbor.value_or(100)));
                 // squares extend 2 px past the frame, like the whole path did
                 fillCorner(QRectF(rect.left() - 2, rect.top() - 2, radius + 2, radius + 2),
                            QPointF(rect.left(), rect.top() + half), leftOpacity,
@@ -678,10 +687,10 @@ protected:
                            QPointF(right - half, rect.top()), topOpacity);
                 fillCorner(QRectF(rect.left() - 2, bottom - radius - 2, radius + 2, radius + 2),
                            QPointF(rect.left(), bottom - half), leftOpacity,
-                           QPointF(rect.left() + half, bottom), bottomOpacity);
+                           QPointF(rect.left() + half, bottom), bottomLeftOpacity);
                 fillCorner(QRectF(right - radius - 2, bottom - radius - 2, radius + 2, radius + 2),
                            QPointF(right, bottom - half), rightOpacity,
-                           QPointF(right - half, bottom), bottomOpacity);
+                           QPointF(right - half, bottom), bottomRightOpacity);
             }
         } else {
             for (const auto& [target, image] : pixels) {
@@ -716,13 +725,14 @@ private:
     }
 
     //* opacity of the surface actually touching the view on the given edge,
-    //* by geometry and visibility; 100 (palette alpha as-is) when there is
-    //* no such surface, so a hidden sidebar or a bar that does not reach
-    //* the view does not affect the notch
-    int neighborOpacity(Qt::Edges edge) const {
+    //* by geometry and visibility; no value when there is no such surface,
+    //* so a hidden sidebar or a bar that does not reach the view does not
+    //* affect the notch (callers fall back to 100, or to a lateral surface
+    //* for the bottom corners)
+    std::optional<int> neighborOpacity(Qt::Edges edge) const {
         const QWidget *window(m_container->window());
         if (!window)
-            return 100;
+            return std::nullopt;
         const QRect self(QPoint(m_container->mapTo(window, QPoint())), m_container->size());
         const QWidget *best = nullptr;
         int bestGap = 3;
@@ -774,7 +784,7 @@ private:
             }
         }
         if (!best)
-            return 100;
+            return std::nullopt;
         if (qobject_cast<const QTabBar *>(best))
             return effectiveOpacity(StyleConfigData::tabBarOpacity(), m_container);
         if (const auto *toolBar = qobject_cast<const QToolBar *>(best)) {
@@ -788,7 +798,7 @@ private:
             return effectiveOpacity(StyleConfigData::menuBarOpacity(), m_container);
         if (qobject_cast<const QDockWidget *>(best) && best->inherits("DolphinDockWidget"))
             return effectiveOpacity(StyleConfigData::dolphinSidebarOpacity(), m_container);
-        return 100;
+        return std::nullopt;
     }
 
     QAbstractScrollArea* m_container;
