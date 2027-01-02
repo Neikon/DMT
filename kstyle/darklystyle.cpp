@@ -5458,7 +5458,15 @@ bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *pa
         // frame does not stack a second alpha layer over the window background.
         painter->save();
         painter->setCompositionMode(QPainter::CompositionMode_Source);
-        painter->fillRect(option->rect, backgroundColor);
+        // A square fill would show in the corner notches outside the
+        // connected outline's rounded corners; fill the silhouette instead.
+        const QPainterPath silhouette(dolphinTabWidget ? dolphinConnectedOutlinePath(qobject_cast<const QTabWidget *>(widget)) : QPainterPath());
+        if (silhouette.isEmpty()) {
+            painter->fillRect(option->rect, backgroundColor);
+        } else {
+            painter->setRenderHint(QPainter::Antialiasing, true);
+            painter->fillPath(silhouette, backgroundColor);
+        }
         painter->restore();
         return true;
     }
