@@ -6042,6 +6042,29 @@ bool Style::drawTabBarPanelButtonToolPrimitive(const QStyleOption *option, QPain
     const auto &palette(parent ? parent->palette() : QApplication::palette());
     const auto color = hasAlteredBackground(parent) ? _helper->frameBackgroundColor(palette) : palette.color(QPalette::Window);
 
+    // Dolphin document mode: the tab-bar base already filled the connected
+    // silhouette (including the shoulder beside this button) with the panel
+    // color. Painting the flat background over it would erase that fill —
+    // transparentBarBgColor punches through first — so clip the repaint to
+    // outside the silhouette, mapped into this button's coordinates.
+    bool clipOutsideSilhouette = false;
+    if (_isDolphin && StyleConfigData::tabBarConnectedStyle()) {
+        if (const auto *tabWidget = qobject_cast<const QTabWidget *>(tabBar->parentWidget())) {
+            if (tabWidget->inherits("DolphinTabWidget") && tabWidget->documentMode()) {
+                const QPainterPath silhouette(dolphinConnectedOutlinePath(tabWidget));
+                if (!silhouette.isEmpty()) {
+                    QPainterPath clip;
+                    clip.addRect(rect);
+                    clip = clip - QTransform().translate(-(tabBar->pos().x() + widget->pos().x()),
+                                                         -(tabBar->pos().y() + widget->pos().y())).map(silhouette);
+                    painter->save();
+                    painter->setClipPath(clip);
+                    clipOutsideSilhouette = true;
+                }
+            }
+        }
+    }
+
     // render flat background
     painter->setPen(Qt::NoPen);
 
@@ -6060,6 +6083,9 @@ bool Style::drawTabBarPanelButtonToolPrimitive(const QStyleOption *option, QPain
         painter->setBrush(color);
     }
     painter->drawRect(rect);
+
+    if (clipOutsideSilhouette)
+        painter->restore();
 
     return true;
 }
