@@ -629,10 +629,10 @@ protected:
         if (connected || dolphinFrame) {
             // Below the viewport, Dolphin itself paints a square background
             // (view container / status bar), so restoring saved pixels keeps
-            // square corners. Cut the notches outside the rounded rect
-            // instead: the frame fill inside the rounded rect stays, and the
-            // window background shows outside it.
-            painter.fillPath(path, Qt::transparent);
+            // square corners. Fill the notches outside the rounded rect with
+            // the pane background instead: the frame fill inside the rounded
+            // rect stays, and the notch matches the pane around the view.
+            painter.fillPath(path, m_style.capColorToWindowOpacity(m_container->palette().color(QPalette::Base), m_container));
         } else {
             for (const auto& [target, image] : pixels) {
                 QBrush brush(image);
