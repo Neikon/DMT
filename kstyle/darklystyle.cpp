@@ -728,7 +728,12 @@ private:
         int bestOverlap = 0;
         for (const QWidget *candidate : window->findChildren<QWidget *>(QString(), Qt::FindChildrenRecursively)) {
             if (candidate == m_container || candidate->isAncestorOf(m_container) || m_container->isAncestorOf(candidate)
-                || !candidate->isVisible())
+                || !candidate->isVisible()
+                // only surfaces with their own background opacity count;
+                // separators and other plain widgets must not win over them
+                || !(qobject_cast<const QTabBar *>(candidate) || qobject_cast<const QToolBar *>(candidate)
+                     || qobject_cast<const QMenuBar *>(candidate)
+                     || (qobject_cast<const QDockWidget *>(candidate) && candidate->inherits("DolphinDockWidget"))))
                 continue;
             const QRect cand(QPoint(candidate->mapTo(window, QPoint())), candidate->size());
             int gap = -1;
