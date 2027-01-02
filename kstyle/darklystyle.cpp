@@ -4971,7 +4971,14 @@ bool Style::drawFramePrimitive(const QStyleOption *option, QPainter *painter, co
 Qt::Edges Style::headerMargins(const QWidget *header) const
 {
     const auto scrollArea(qobject_cast<const QAbstractScrollArea *>(header->parentWidget()));
-    if (!(scrollArea && hasRoundedFrame(scrollArea)))
+    // Like hasRoundedFrame, but without its translucent-Dolphin exclusion:
+    // that one only keeps contents from being inset, while the frame itself
+    // is still rounded (connectedFrame), so the header margin must still
+    // reach the frame edge with the frame radius.
+    if (!(scrollArea && scrollArea->frameShape() == QFrame::StyledPanel && scrollArea->frameShadow() != QFrame::Plain
+          && !scrollArea->testAttribute(Qt::WA_StyleSheetTarget)))
+        return {};
+    if (!StyleConfigData::sidePanelDrawFrame() && scrollArea->property(PropertyNames::sidePanelView).toBool())
         return {};
 
     const QRect contentsRect(scrollArea->contentsRect());
@@ -5385,8 +5392,8 @@ QPainterPath Style::dolphinConnectedOutlinePath(const QTabWidget *tabWidget) con
     if (index < 0 || index >= tabBar->count() || _tabBarData->isLocked(tabBar))
         return QPainterPath();
 
-    // Frame around the stack contents (the file view), inset by the usual
-    // frame width, with the real tab geometry.
+    // Frame around the stack contents (the file view), flush with the pane
+    // edge (no inset), with the real tab geometry.
     QStyleOptionTabWidgetFrame frameOpt;
     frameOpt.initFrom(tabWidget);
     frameOpt.rect = tabWidget->rect();
@@ -5396,8 +5403,7 @@ QPainterPath Style::dolphinConnectedOutlinePath(const QTabWidget *tabWidget) con
     const QRect contents = subElementRect(SE_TabWidgetTabContents, &frameOpt, tabWidget);
     if (contents.isNull() || contents.isEmpty())
         return QPainterPath();
-    const QRectF frameRect(QRectF(contents).adjusted(Metrics::Frame_FrameWidth, Metrics::Frame_FrameWidth,
-                                                     -Metrics::Frame_FrameWidth, -Metrics::Frame_FrameWidth));
+    const QRectF frameRect{contents};
     const QRect tabRect = tabBar->tabRect(index).translated(tabBar->pos());
     if (tabRect.isEmpty())
         return QPainterPath();
@@ -7855,15 +7861,39 @@ bool Style::drawHeaderSectionControl(const QStyleOption *option, QPainter *paint
     if (fillOpacity < 100)
         painter->setCompositionMode(QPainter::CompositionMode_Source);
 
-    // make the top left corner of the first header rounded so that it doest poke out of the view
-    // this is not needed for header views, which have a margin
-    if (isFirst && horizontal && !qobject_cast<const QHeaderView *>(widget)) {
+    // Round the top corners of the sections at the frame edges so they do
+    // not poke out of the view. QHeaderView sections need it too:
+    // renderHeaderMargins only paints outside the header rect, so a square
+    // edge section would still cover the frame's rounded corner.
+    const bool isEnd(horizontal && headerOption->position == QStyleOptionHeader::End);
+    const bool isHeaderView(qobject_cast<const QHeaderView *>(widget) != nullptr);
+    const auto headerEdges(isHeaderView ? headerMargins(widget) : Qt::Edges());
+    const bool atTop(!isHeaderView || (headerEdges & Qt::TopEdge));
+    const bool roundTopLeft = horizontal && atTop
+        && (((isFirst && !reverseLayout) || (isEnd && reverseLayout))
+            && (!isHeaderView || (headerEdges & Qt::LeftEdge)));
+    const bool roundTopRight = horizontal && atTop
+        && (((isEnd && !reverseLayout) || (isFirst && reverseLayout))
+            && (!isHeaderView || (headerEdges & Qt::RightEdge)));
+    if (roundTopLeft || roundTopRight) {
         // use a single path, because overlapping shapes are visible with translucent colors
         const QRectF headerRect(rect);
-        const qreal diameter = StyleConfigData::cornerRadius() + 2;
+        // A corner arc only needs the radius to fit the section itself; the old
+        // (cornerRadius + 2) / 2 left a visibly smaller arc than the frame's.
+        const qreal radius = qMin(_helper->frameContentsRadius(), qMin(headerRect.width(), headerRect.height()));
+        const qreal diameter = 2 * radius;
         QPainterPath path(headerRect.bottomLeft());
-        path.arcTo(QRectF(headerRect.topLeft(), QSizeF(diameter, diameter)), 180, -90);
-        path.lineTo(headerRect.topRight());
+        if (roundTopLeft) {
+            path.arcTo(QRectF(headerRect.topLeft(), QSizeF(diameter, diameter)), 180, -90);
+        } else {
+            path.lineTo(headerRect.topLeft());
+        }
+        if (roundTopRight) {
+            path.lineTo(headerRect.topRight() - QPointF(radius, 0));
+            path.arcTo(QRectF(headerRect.topRight() - QPointF(diameter, 0), QSizeF(diameter, diameter)), 90, -90);
+        } else {
+            path.lineTo(headerRect.topRight());
+        }
         path.lineTo(headerRect.bottomRight());
         path.closeSubpath();
 
@@ -7925,7 +7955,33 @@ bool Style::drawHeaderEmptyAreaControl(const QStyleOption *option, QPainter *pai
         painter->setCompositionMode(QPainter::CompositionMode_Source);
     painter->setBrush(_helper->alphaColor(palette.color(QPalette::Button), fillOpacity / 100.0));
     painter->setPen(Qt::NoPen);
-    painter->drawRect(rect);
+    // Round a top corner at the frame edge, as for the edge header sections.
+    const bool roundTopLeft = horizontal && rect.top() <= 0 && rect.left() <= 0;
+    const bool roundTopRight = horizontal && rect.top() <= 0 && widget && rect.right() >= widget->width() - 1;
+    if (roundTopLeft || roundTopRight) {
+        const QRectF headerRect(rect);
+        const qreal radius = qMin(_helper->frameContentsRadius(), qMin(headerRect.width(), headerRect.height()));
+        const qreal diameter = 2 * radius;
+        QPainterPath path(headerRect.bottomLeft());
+        if (roundTopLeft) {
+            path.arcTo(QRectF(headerRect.topLeft(), QSizeF(diameter, diameter)), 180, -90);
+        } else {
+            path.lineTo(headerRect.topLeft());
+        }
+        if (roundTopRight) {
+            path.lineTo(headerRect.topRight() - QPointF(radius, 0));
+            path.arcTo(QRectF(headerRect.topRight() - QPointF(diameter, 0), QSizeF(diameter, diameter)), 90, -90);
+        } else {
+            path.lineTo(headerRect.topRight());
+        }
+        path.lineTo(headerRect.bottomRight());
+        path.closeSubpath();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        painter->drawPath(path);
+        painter->setRenderHint(QPainter::Antialiasing, false);
+    } else {
+        painter->drawRect(rect);
+    }
     if (fillOpacity < 100)
         painter->setCompositionMode(compositionMode);
 
