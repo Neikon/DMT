@@ -552,14 +552,20 @@ protected:
 
         // the contents must not shine through the floating status bar
         const QWidget* const statusBar = floatingStatusBar(static_cast<QPaintEvent*>(event)->region());
-        const bool hasFrame(m_style.hasRoundedFrame(m_container));
+        // Translucent Dolphin views have no rounded frame in the usual sense
+        // (hasRoundedFrame excludes them), but the connected outline still
+        // rounds the pane corners and the viewport paints over them square.
+        const bool connected(m_container->inherits("KItemListContainer") && hasConnectedOutline());
+        const bool hasFrame(m_style.hasRoundedFrame(m_container) || connected);
         if (!hasFrame && !statusBar)
             return false;
 
         // The frame has just been painted below the viewport. Copy the parts that have to remain visible, which are the edges,
         // and strips at the top and bottom that contain the rounded corners
-        const QRect rect(m_helper.frameRect(m_container->rect()).translated(-m_viewport->mapTo(m_container, QPoint())));
-        const int radius(qCeil(m_helper.frameContentsRadius()));
+        // The connected outline is flush with the pane edge, with the frame radius.
+        const QRect rect((connected ? m_container->rect() : m_helper.frameRect(m_container->rect()))
+                         .translated(-m_viewport->mapTo(m_container, QPoint())));
+        const int radius(qCeil(connected ? m_helper.frameRadius(PenWidth::NoPen, -1) : m_helper.frameContentsRadius()));
         std::vector<std::pair<QRect, QImage>> pixels;
         std::pair<QRect, QImage> statusBarPixels;
         {
@@ -626,6 +632,17 @@ protected:
 private:
     //* the translucent status bar that covers a part of the given region
     const QWidget* floatingStatusBar(const QRegion& region) const;
+
+    //* true if an ancestor DolphinTabWidget draws the connected outline
+    bool hasConnectedOutline() const {
+        for (const QWidget* parent = m_container->parentWidget(); parent; parent = parent->parentWidget()) {
+            const auto* tabs = qobject_cast<const QTabWidget*>(parent);
+            if (!tabs || !tabs->inherits("DolphinTabWidget"))
+                continue;
+            return !m_style.dolphinConnectedOutlinePath(tabs).isEmpty();
+        }
+        return false;
+    }
 
     //* the status bar in coordinates of the viewport, both are inside of the same widget
     QRect viewportRect(const QWidget* statusBar) const {
