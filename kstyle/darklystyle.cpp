@@ -523,6 +523,118 @@ private:
     QList<QPointer<QWidget>> m_widgets;
 };
 
+//* opacity of the surface actually touching a view on the given edge, by
+//* geometry and visibility; no value when there is no such surface, so a
+//* hidden sidebar or a bar that does not reach the view does not affect
+//* the notch (callers fall back to 100, or to a lateral surface for the
+//* bottom corners)
+std::optional<int> surfaceOpacityForEdge(const QWidget *container, Qt::Edges edge)
+{
+    const QWidget *window(container->window());
+    if (!window)
+        return std::nullopt;
+    const QRect self(QPoint(container->mapTo(window, QPoint())), container->size());
+    const QWidget *best = nullptr;
+    int bestGap = 3;
+    int bestOverlap = 0;
+    for (const QWidget *candidate : window->findChildren<QWidget *>(QString(), Qt::FindChildrenRecursively)) {
+        if (candidate == container || candidate->isAncestorOf(container) || container->isAncestorOf(candidate)
+            || !candidate->isVisible()
+            // only surfaces with their own background opacity count;
+            // separators and other plain widgets must not win over them
+            || !(qobject_cast<const QTabBar *>(candidate) || qobject_cast<const QToolBar *>(candidate)
+                 || qobject_cast<const QMenuBar *>(candidate)
+                 || (qobject_cast<const QDockWidget *>(candidate) && candidate->inherits("DolphinDockWidget"))))
+            continue;
+        const QRect cand(QPoint(candidate->mapTo(window, QPoint())), candidate->size());
+        int gap = -1;
+        int overlap = 0;
+        switch (edge) {
+        case Qt::TopEdge:
+            if (cand.left() < self.right() && cand.right() > self.left()) {
+                gap = qAbs(cand.bottom() - self.top());
+                overlap = qMin(cand.right(), self.right()) - qMax(cand.left(), self.left());
+            }
+            break;
+        case Qt::BottomEdge:
+            if (cand.left() < self.right() && cand.right() > self.left()) {
+                gap = qAbs(cand.top() - self.bottom());
+                overlap = qMin(cand.right(), self.right()) - qMax(cand.left(), self.left());
+            }
+            break;
+        case Qt::LeftEdge:
+            if (cand.top() < self.bottom() && cand.bottom() > self.top()) {
+                gap = qAbs(cand.right() - self.left());
+                overlap = qMin(cand.bottom(), self.bottom()) - qMax(cand.top(), self.top());
+            }
+            break;
+        case Qt::RightEdge:
+            if (cand.top() < self.bottom() && cand.bottom() > self.top()) {
+                gap = qAbs(cand.left() - self.right());
+                overlap = qMin(cand.bottom(), self.bottom()) - qMax(cand.top(), self.top());
+            }
+            break;
+        default:
+            break;
+        }
+        if (gap >= 0 && (gap < bestGap || (gap == bestGap && overlap > bestOverlap))) {
+            best = candidate;
+            bestGap = gap;
+            bestOverlap = overlap;
+        }
+    }
+    if (!best)
+        return std::nullopt;
+    if (qobject_cast<const QTabBar *>(best))
+        return effectiveOpacity(StyleConfigData::tabBarOpacity(), container);
+    if (const auto *toolBar = qobject_cast<const QToolBar *>(best)) {
+        // vertical toolbars next to the view are painted as sidebar
+        // (sideToolbarDolphin), so they follow the sidebar opacity
+        if (toolBar->orientation() == Qt::Vertical)
+            return effectiveOpacity(StyleConfigData::dolphinSidebarOpacity(), container);
+        return effectiveOpacity(StyleConfigData::toolBarOpacity(), container);
+    }
+    if (qobject_cast<const QMenuBar *>(best))
+        return effectiveOpacity(StyleConfigData::menuBarOpacity(), container);
+    if (qobject_cast<const QDockWidget *>(best) && best->inherits("DolphinDockWidget"))
+        return effectiveOpacity(StyleConfigData::dolphinSidebarOpacity(), container);
+    return std::nullopt;
+}
+
+//* Fill the bottom corner squares outside a connected silhouette with the
+//* touching surface's color, cut against the silhouette. Used by both
+//* frame painters: the strip below the viewport (where a horizontal
+//* scrollbar may sit) is painted by the frame, not by DolphinViewFilter,
+//* so the square fill would otherwise show the panel color outside the
+//* arc. Bottom corners continue the lateral surface when there is no
+//* independent surface below the view.
+void paintConnectedBottomCorners(QPainter *painter, const QRectF &rect, const QPainterPath &silhouette,
+                                 const QWidget *container, const Helper &helper)
+{
+    const qreal radius(helper.frameRadius(PenWidth::NoPen, -1));
+    const auto bottomNeighbor(surfaceOpacityForEdge(container, Qt::BottomEdge));
+    const auto cornerColor = [container](int opacity) {
+        QColor color(container->window() ? container->window()->palette().color(QPalette::Window)
+                                         : container->palette().color(QPalette::Window));
+        color.setAlphaF(qMin(color.alphaF(), opacity / 100.0));
+        return color;
+    };
+    const auto fillCorner = [&](const QRectF &square, int opacity) {
+        QPainterPath squarePath;
+        squarePath.addRect(square);
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        painter->setCompositionMode(QPainter::CompositionMode_Source);
+        painter->fillPath(squarePath - silhouette, cornerColor(opacity));
+        painter->restore();
+    };
+    const qreal bottom(rect.bottom() + 1.0);
+    fillCorner(QRectF(rect.left() - 2, bottom - radius - 2, radius + 2, radius + 2),
+               bottomNeighbor.value_or(surfaceOpacityForEdge(container, Qt::LeftEdge).value_or(100)));
+    fillCorner(QRectF(rect.right() + 1 - radius - 2, bottom - radius - 2, radius + 2, radius + 2),
+               bottomNeighbor.value_or(surfaceOpacityForEdge(container, Qt::RightEdge).value_or(100)));
+}
+
 //______________________________________________________________
 //* keeps the contents of Dolphin's view inside of its frame. They have no margin, and cover the frame completely
 class DolphinViewFilter : public QObject {
@@ -745,81 +857,8 @@ private:
         return statusBar->geometry().translated(-m_viewport->mapTo(statusBar->parentWidget(), QPoint()));
     }
 
-    //* opacity of the surface actually touching the view on the given edge,
-    //* by geometry and visibility; no value when there is no such surface,
-    //* so a hidden sidebar or a bar that does not reach the view does not
-    //* affect the notch (callers fall back to 100, or to a lateral surface
-    //* for the bottom corners)
     std::optional<int> neighborOpacity(Qt::Edges edge) const {
-        const QWidget *window(m_container->window());
-        if (!window)
-            return std::nullopt;
-        const QRect self(QPoint(m_container->mapTo(window, QPoint())), m_container->size());
-        const QWidget *best = nullptr;
-        int bestGap = 3;
-        int bestOverlap = 0;
-        for (const QWidget *candidate : window->findChildren<QWidget *>(QString(), Qt::FindChildrenRecursively)) {
-            if (candidate == m_container || candidate->isAncestorOf(m_container) || m_container->isAncestorOf(candidate)
-                || !candidate->isVisible()
-                // only surfaces with their own background opacity count;
-                // separators and other plain widgets must not win over them
-                || !(qobject_cast<const QTabBar *>(candidate) || qobject_cast<const QToolBar *>(candidate)
-                     || qobject_cast<const QMenuBar *>(candidate)
-                     || (qobject_cast<const QDockWidget *>(candidate) && candidate->inherits("DolphinDockWidget"))))
-                continue;
-            const QRect cand(QPoint(candidate->mapTo(window, QPoint())), candidate->size());
-            int gap = -1;
-            int overlap = 0;
-            switch (edge) {
-            case Qt::TopEdge:
-                if (cand.left() < self.right() && cand.right() > self.left()) {
-                    gap = qAbs(cand.bottom() - self.top());
-                    overlap = qMin(cand.right(), self.right()) - qMax(cand.left(), self.left());
-                }
-                break;
-            case Qt::BottomEdge:
-                if (cand.left() < self.right() && cand.right() > self.left()) {
-                    gap = qAbs(cand.top() - self.bottom());
-                    overlap = qMin(cand.right(), self.right()) - qMax(cand.left(), self.left());
-                }
-                break;
-            case Qt::LeftEdge:
-                if (cand.top() < self.bottom() && cand.bottom() > self.top()) {
-                    gap = qAbs(cand.right() - self.left());
-                    overlap = qMin(cand.bottom(), self.bottom()) - qMax(cand.top(), self.top());
-                }
-                break;
-            case Qt::RightEdge:
-                if (cand.top() < self.bottom() && cand.bottom() > self.top()) {
-                    gap = qAbs(cand.left() - self.right());
-                    overlap = qMin(cand.bottom(), self.bottom()) - qMax(cand.top(), self.top());
-                }
-                break;
-            default:
-                break;
-            }
-            if (gap >= 0 && (gap < bestGap || (gap == bestGap && overlap > bestOverlap))) {
-                best = candidate;
-                bestGap = gap;
-                bestOverlap = overlap;
-            }
-        }
-        if (!best)
-            return std::nullopt;
-        if (qobject_cast<const QTabBar *>(best))
-            return effectiveOpacity(StyleConfigData::tabBarOpacity(), m_container);
-        if (const auto *toolBar = qobject_cast<const QToolBar *>(best)) {
-            // vertical toolbars next to the view are painted as sidebar
-            // (sideToolbarDolphin), so they follow the sidebar opacity
-            if (toolBar->orientation() == Qt::Vertical)
-                return effectiveOpacity(StyleConfigData::dolphinSidebarOpacity(), m_container);
-            return effectiveOpacity(StyleConfigData::toolBarOpacity(), m_container);
-        }
-        if (qobject_cast<const QMenuBar *>(best))
-            return effectiveOpacity(StyleConfigData::menuBarOpacity(), m_container);
-        if (qobject_cast<const QDockWidget *>(best) && best->inherits("DolphinDockWidget"))
-            return effectiveOpacity(StyleConfigData::dolphinSidebarOpacity(), m_container);
-        return std::nullopt;
+        return surfaceOpacityForEdge(m_container, edge);
     }
 
     QAbstractScrollArea* m_container;
@@ -2960,9 +2999,9 @@ bool Style::eventFilterScrollArea(QWidget *widget, QEvent *event)
 
             // With a horizontal scrollbar the strip below the viewport is
             // painted here, not by DolphinViewFilter, so the square fill
-            // would show Base outside the connected outline's bottom-left
-            // arc. Restore just that corner square to the lateral surface
-            // (Window at the sidebar opacity), cut against the silhouette.
+            // would show Base outside the connected outline's bottom arcs.
+            // Restore both bottom corners to the touching surfaces, cut
+            // against the silhouette, as the opaque frame does.
             QPainterPath silhouette;
             for (const QWidget *parent = scrollArea->parentWidget(); parent; parent = parent->parentWidget()) {
                 const auto *tabs = qobject_cast<const QTabWidget *>(parent);
@@ -2972,20 +3011,8 @@ bool Style::eventFilterScrollArea(QWidget *widget, QEvent *event)
                 silhouette.translate(scrollArea->mapFrom(tabs, QPoint()));
                 break;
             }
-            if (!silhouette.isEmpty()) {
-                const qreal radius(_helper->frameRadius(PenWidth::NoPen, -1));
-                QPainterPath square;
-                square.addRect(QRectF(-2, rect.height() - radius - 2, radius + 2, radius + 2));
-                QColor exterior(scrollArea->window() ? scrollArea->window()->palette().color(QPalette::Window)
-                                                     : scrollArea->palette().color(QPalette::Window));
-                exterior.setAlphaF(qMin(exterior.alphaF(),
-                                        effectiveOpacity(StyleConfigData::dolphinSidebarOpacity(), scrollArea) / 100.0));
-                painter.save();
-                painter.setRenderHint(QPainter::Antialiasing, true);
-                painter.setCompositionMode(QPainter::CompositionMode_Source);
-                painter.fillPath(square - silhouette, exterior);
-                painter.restore();
-            }
+            if (!silhouette.isEmpty())
+                paintConnectedBottomCorners(&painter, QRectF(rect), silhouette, scrollArea, *_helper);
             break;
         }
 
@@ -5188,6 +5215,10 @@ bool Style::drawFramePrimitive(const QStyleOption *option, QPainter *painter, co
             if (translucentView)
                 painter->setCompositionMode(QPainter::CompositionMode_Source);
             painter->fillPath(connectedFrame, background);
+            // The strip below the viewport is painted here, not by
+            // DolphinViewFilter, so restore the bottom corners outside
+            // the silhouette to the touching surfaces.
+            paintConnectedBottomCorners(painter, QRectF(rect), connectedFrame, scrollArea, *_helper);
             painter->restore();
         }
 
