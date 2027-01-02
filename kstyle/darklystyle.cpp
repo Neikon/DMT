@@ -83,6 +83,7 @@
 #include <QWidgetAction>
 #include <QWindow>
 #include <QtMath>
+#include <optional>
 #include <vector>
 #include <QQuickWidget>
 
@@ -522,6 +523,118 @@ private:
     QList<QPointer<QWidget>> m_widgets;
 };
 
+//* opacity of the surface actually touching a view on the given edge, by
+//* geometry and visibility; no value when there is no such surface, so a
+//* hidden sidebar or a bar that does not reach the view does not affect
+//* the notch (callers fall back to 100, or to a lateral surface for the
+//* bottom corners)
+std::optional<int> surfaceOpacityForEdge(const QWidget *container, Qt::Edges edge)
+{
+    const QWidget *window(container->window());
+    if (!window)
+        return std::nullopt;
+    const QRect self(QPoint(container->mapTo(window, QPoint())), container->size());
+    const QWidget *best = nullptr;
+    int bestGap = 3;
+    int bestOverlap = 0;
+    for (const QWidget *candidate : window->findChildren<QWidget *>(QString(), Qt::FindChildrenRecursively)) {
+        if (candidate == container || candidate->isAncestorOf(container) || container->isAncestorOf(candidate)
+            || !candidate->isVisible()
+            // only surfaces with their own background opacity count;
+            // separators and other plain widgets must not win over them
+            || !(qobject_cast<const QTabBar *>(candidate) || qobject_cast<const QToolBar *>(candidate)
+                 || qobject_cast<const QMenuBar *>(candidate)
+                 || (qobject_cast<const QDockWidget *>(candidate) && candidate->inherits("DolphinDockWidget"))))
+            continue;
+        const QRect cand(QPoint(candidate->mapTo(window, QPoint())), candidate->size());
+        int gap = -1;
+        int overlap = 0;
+        switch (edge) {
+        case Qt::TopEdge:
+            if (cand.left() < self.right() && cand.right() > self.left()) {
+                gap = qAbs(cand.bottom() - self.top());
+                overlap = qMin(cand.right(), self.right()) - qMax(cand.left(), self.left());
+            }
+            break;
+        case Qt::BottomEdge:
+            if (cand.left() < self.right() && cand.right() > self.left()) {
+                gap = qAbs(cand.top() - self.bottom());
+                overlap = qMin(cand.right(), self.right()) - qMax(cand.left(), self.left());
+            }
+            break;
+        case Qt::LeftEdge:
+            if (cand.top() < self.bottom() && cand.bottom() > self.top()) {
+                gap = qAbs(cand.right() - self.left());
+                overlap = qMin(cand.bottom(), self.bottom()) - qMax(cand.top(), self.top());
+            }
+            break;
+        case Qt::RightEdge:
+            if (cand.top() < self.bottom() && cand.bottom() > self.top()) {
+                gap = qAbs(cand.left() - self.right());
+                overlap = qMin(cand.bottom(), self.bottom()) - qMax(cand.top(), self.top());
+            }
+            break;
+        default:
+            break;
+        }
+        if (gap >= 0 && (gap < bestGap || (gap == bestGap && overlap > bestOverlap))) {
+            best = candidate;
+            bestGap = gap;
+            bestOverlap = overlap;
+        }
+    }
+    if (!best)
+        return std::nullopt;
+    if (qobject_cast<const QTabBar *>(best))
+        return effectiveOpacity(StyleConfigData::tabBarOpacity(), container);
+    if (const auto *toolBar = qobject_cast<const QToolBar *>(best)) {
+        // vertical toolbars next to the view are painted as sidebar
+        // (sideToolbarDolphin), so they follow the sidebar opacity
+        if (toolBar->orientation() == Qt::Vertical)
+            return effectiveOpacity(StyleConfigData::dolphinSidebarOpacity(), container);
+        return effectiveOpacity(StyleConfigData::toolBarOpacity(), container);
+    }
+    if (qobject_cast<const QMenuBar *>(best))
+        return effectiveOpacity(StyleConfigData::menuBarOpacity(), container);
+    if (qobject_cast<const QDockWidget *>(best) && best->inherits("DolphinDockWidget"))
+        return effectiveOpacity(StyleConfigData::dolphinSidebarOpacity(), container);
+    return std::nullopt;
+}
+
+//* Fill the bottom corner squares outside a connected silhouette with the
+//* touching surface's color, cut against the silhouette. Used by both
+//* frame painters: the strip below the viewport (where a horizontal
+//* scrollbar may sit) is painted by the frame, not by DolphinViewFilter,
+//* so the square fill would otherwise show the panel color outside the
+//* arc. Bottom corners continue the lateral surface when there is no
+//* independent surface below the view.
+void paintConnectedBottomCorners(QPainter *painter, const QRectF &rect, const QPainterPath &silhouette,
+                                 const QWidget *container, const Helper &helper)
+{
+    const qreal radius(helper.frameRadius(PenWidth::NoPen, -1));
+    const auto bottomNeighbor(surfaceOpacityForEdge(container, Qt::BottomEdge));
+    const auto cornerColor = [container](int opacity) {
+        QColor color(container->window() ? container->window()->palette().color(QPalette::Window)
+                                         : container->palette().color(QPalette::Window));
+        color.setAlphaF(qMin(color.alphaF(), opacity / 100.0));
+        return color;
+    };
+    const auto fillCorner = [&](const QRectF &square, int opacity) {
+        QPainterPath squarePath;
+        squarePath.addRect(square);
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        painter->setCompositionMode(QPainter::CompositionMode_Source);
+        painter->fillPath(squarePath - silhouette, cornerColor(opacity));
+        painter->restore();
+    };
+    const qreal bottom(rect.bottom() + 1.0);
+    fillCorner(QRectF(rect.left() - 2, bottom - radius - 2, radius + 2, radius + 2),
+               bottomNeighbor.value_or(surfaceOpacityForEdge(container, Qt::LeftEdge).value_or(100)));
+    fillCorner(QRectF(rect.right() + 1 - radius - 2, bottom - radius - 2, radius + 2, radius + 2),
+               bottomNeighbor.value_or(surfaceOpacityForEdge(container, Qt::RightEdge).value_or(100)));
+}
+
 //______________________________________________________________
 //* keeps the contents of Dolphin's view inside of its frame. They have no margin, and cover the frame completely
 class DolphinViewFilter : public QObject {
@@ -552,14 +665,28 @@ protected:
 
         // the contents must not shine through the floating status bar
         const QWidget* const statusBar = floatingStatusBar(static_cast<QPaintEvent*>(event)->region());
-        const bool hasFrame(m_style.hasRoundedFrame(m_container));
+        // Translucent Dolphin views have no rounded frame in the usual sense
+        // (hasRoundedFrame excludes them), but the connected outline still
+        // rounds the pane corners and the viewport paints over them square.
+        const QPainterPath outline(connectedOutlinePath());
+        const bool connected(m_container->inherits("KItemListContainer") && !outline.isEmpty());
+        // Like hasRoundedFrame, but without its translucent-Dolphin exclusion:
+        // the frame is still drawn rounded (renderFrame), so the viewport
+        // edges must be restored from below it, as for a rounded frame.
+        const bool dolphinFrame(m_container->frameShape() == QFrame::StyledPanel
+            && m_container->frameShadow() != QFrame::Plain
+            && !m_container->testAttribute(Qt::WA_StyleSheetTarget)
+            && (StyleConfigData::sidePanelDrawFrame() || !m_container->property(PropertyNames::sidePanelView).toBool()));
+        const bool hasFrame(m_style.hasRoundedFrame(m_container) || connected || dolphinFrame);
         if (!hasFrame && !statusBar)
             return false;
 
         // The frame has just been painted below the viewport. Copy the parts that have to remain visible, which are the edges,
         // and strips at the top and bottom that contain the rounded corners
-        const QRect rect(m_helper.frameRect(m_container->rect()).translated(-m_viewport->mapTo(m_container, QPoint())));
-        const int radius(qCeil(m_helper.frameContentsRadius()));
+        // The connected outline is flush with the pane edge, with the frame radius.
+        const QRect rect((connected ? m_container->rect() : m_helper.frameRect(m_container->rect()))
+                         .translated(-m_viewport->mapTo(m_container, QPoint())));
+        const int radius(qCeil(connected ? m_helper.frameRadius(PenWidth::NoPen, -1) : m_helper.frameContentsRadius()));
         std::vector<std::pair<QRect, QImage>> pixels;
         std::pair<QRect, QImage> statusBarPixels;
         {
@@ -608,16 +735,98 @@ protected:
         const qreal scale(transform.m11());
         QPainterPath path;
         path.addRect(transform.mapRect(QRectF(m_viewport->rect().united(rect).adjusted(-2, -2, 2, 2))));
-        path.addRoundedRect(transform.mapRect(QRectF(rect)), m_helper.frameContentsRadius() * scale, m_helper.frameContentsRadius() * scale);
+        // In connected mode the real outline (frame + active tab) replaces
+        // the generic rounded rect: its straight flush edges must stay
+        // interior. Subtraction bounds the result to the outer rect even
+        // though the tab protrudes above it; the painter clips to the
+        // viewport anyway.
+        const QPainterPath silhouette(connected ? transform.map(outline) : QPainterPath());
+        if (connected) {
+            path = path - silhouette;
+        } else {
+            // Same radius as the saved-pixel cut above: other frames use
+            // the contents radius.
+            path.addRoundedRect(transform.mapRect(QRectF(rect)), radius * scale, radius * scale);
+        }
 
         painter.setTransform(transform.inverted(), true);
         painter.setRenderHint(QPainter::Antialiasing);
         painter.setCompositionMode(QPainter::CompositionMode_Source);
-        for (const auto& [target, image] : pixels) {
-            QBrush brush(image);
-            brush.setTransform(QTransform::fromTranslate(target.x(), target.y()));
-            painter.setClipRect(target);
-            painter.fillPath(path, brush);
+        if (connected || dolphinFrame) {
+            // Below the viewport, Dolphin itself paints a square background
+            // (view container / status bar), so restoring saved pixels keeps
+            // square corners. Outside the outline the background continues
+            // as the top-level window background; the frame fill inside the
+            // rounded rect stays. Each corner follows the surfaces touching
+            // its two edges (sidebar, tab strip, toolbar, menu, or none),
+            // blended along the corner diagonal instead of taking one
+            // global opacity. capColorToWindowOpacity does not apply to
+            // Dolphin, so use effectiveOpacity per neighbor.
+            const QWidget *topLevel(m_container->window());
+            QColor backdrop(topLevel ? topLevel->palette().color(QPalette::Window)
+                                     : m_container->palette().color(QPalette::Window));
+            if (StyleConfigData::dolphinSidebarOpacity() == 100 && StyleConfigData::toolBarOpacity() == 100
+                && StyleConfigData::menuBarOpacity() == 100 && StyleConfigData::tabBarOpacity() == 100) {
+                painter.fillPath(path, backdrop);
+            } else {
+                const auto cornerColor = [backdrop](int opacity) {
+                    QColor color(backdrop);
+                    color.setAlphaF(qMin(color.alphaF(), opacity / 100.0));
+                    return color;
+                };
+                const auto fillCorner = [&](const QRectF &square, const QPointF &from, int fromOpacity,
+                                            const QPointF &to, int toOpacity) {
+                    QPainterPath squarePath;
+                    squarePath.addRect(transform.mapRect(square));
+                    // Connected corners cut against the real silhouette,
+                    // other frames against the rounded rect.
+                    QPainterPath interior(silhouette);
+                    if (!connected) {
+                        interior = QPainterPath();
+                        interior.addRoundedRect(transform.mapRect(QRectF(rect)), radius * scale, radius * scale);
+                    }
+                    // gradient endpoints need the same device transform as the paths
+                    QLinearGradient gradient(transform.map(from), transform.map(to));
+                    gradient.setColorAt(0, cornerColor(fromOpacity));
+                    gradient.setColorAt(1, cornerColor(toOpacity));
+                    painter.fillPath(squarePath - interior, gradient);
+                };
+                const qreal half(radius / 2.0);
+                const qreal right(rect.right() + 1.0);
+                const qreal bottom(rect.bottom() + 1.0);
+                const std::optional<int> topNeighbor(neighborOpacity(Qt::TopEdge));
+                const std::optional<int> bottomNeighbor(neighborOpacity(Qt::BottomEdge));
+                const std::optional<int> leftNeighbor(neighborOpacity(Qt::LeftEdge));
+                const std::optional<int> rightNeighbor(neighborOpacity(Qt::RightEdge));
+                const int topOpacity(topNeighbor.value_or(100));
+                const int leftOpacity(leftNeighbor.value_or(100));
+                const int rightOpacity(rightNeighbor.value_or(100));
+                // No independent surface below the view (the status bar is
+                // part of the view container): the bottom corners continue
+                // the lateral surface instead of fading to the palette alpha.
+                const int bottomLeftOpacity(bottomNeighbor.value_or(leftNeighbor.value_or(100)));
+                const int bottomRightOpacity(bottomNeighbor.value_or(rightNeighbor.value_or(100)));
+                // squares extend 2 px past the frame, like the whole path did
+                fillCorner(QRectF(rect.left() - 2, rect.top() - 2, radius + 2, radius + 2),
+                           QPointF(rect.left(), rect.top() + half), leftOpacity,
+                           QPointF(rect.left() + half, rect.top()), topOpacity);
+                fillCorner(QRectF(right - radius - 2, rect.top() - 2, radius + 2, radius + 2),
+                           QPointF(right, rect.top() + half), rightOpacity,
+                           QPointF(right - half, rect.top()), topOpacity);
+                fillCorner(QRectF(rect.left() - 2, bottom - radius - 2, radius + 2, radius + 2),
+                           QPointF(rect.left(), bottom - half), leftOpacity,
+                           QPointF(rect.left() + half, bottom), bottomLeftOpacity);
+                fillCorner(QRectF(right - radius - 2, bottom - radius - 2, radius + 2, radius + 2),
+                           QPointF(right, bottom - half), rightOpacity,
+                           QPointF(right - half, bottom), bottomRightOpacity);
+            }
+        } else {
+            for (const auto& [target, image] : pixels) {
+                QBrush brush(image);
+                brush.setTransform(QTransform::fromTranslate(target.x(), target.y()));
+                painter.setClipRect(target);
+                painter.fillPath(path, brush);
+            }
         }
 
         return true;
@@ -627,9 +836,29 @@ private:
     //* the translucent status bar that covers a part of the given region
     const QWidget* floatingStatusBar(const QRegion& region) const;
 
+    //* the connected outline of an ancestor DolphinTabWidget, in viewport
+    //* coordinates, or empty if there is none
+    QPainterPath connectedOutlinePath() const {
+        for (const QWidget* parent = m_container->parentWidget(); parent; parent = parent->parentWidget()) {
+            const auto* tabs = qobject_cast<const QTabWidget*>(parent);
+            if (!tabs || !tabs->inherits("DolphinTabWidget"))
+                continue;
+            const QPainterPath path(m_style.dolphinConnectedOutlinePath(tabs));
+            if (path.isEmpty())
+                return QPainterPath();
+            const QPointF offset(m_viewport->mapFrom(tabs, QPoint()));
+            return QTransform().translate(offset.x(), offset.y()).map(path);
+        }
+        return QPainterPath();
+    }
+
     //* the status bar in coordinates of the viewport, both are inside of the same widget
     QRect viewportRect(const QWidget* statusBar) const {
         return statusBar->geometry().translated(-m_viewport->mapTo(statusBar->parentWidget(), QPoint()));
+    }
+
+    std::optional<int> neighborOpacity(Qt::Edges edge) const {
+        return surfaceOpacityForEdge(m_container, edge);
     }
 
     QAbstractScrollArea* m_container;
@@ -725,9 +954,20 @@ protected:
             return;
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
-        painter.setPen(QPen(m_helper->alphaColor(tabWidget->palette().color(QPalette::WindowText), 0.14), 1.0));
-        painter.setBrush(Qt::NoBrush);
-        painter.drawPath(path);
+        // Draw the outline as a band inside the silhouette: a centered 1px
+        // stroke loses half its width where an edge coincides with the
+        // widget border (the left edge), leaving a barely visible line.
+        // Stroking twice as wide and keeping only the part inside the
+        // silhouette puts a full device pixel of stroke along every edge.
+        const QTransform transform(painter.deviceTransform());
+        const qreal scale((transform.type() <= QTransform::TxScale && transform.m11() > 0) ? transform.m11() : 1.0);
+        QPainterPathStroker stroker;
+        stroker.setWidth(2.0 / scale);
+        stroker.setJoinStyle(Qt::RoundJoin);
+        stroker.setCapStyle(Qt::RoundCap);
+        painter.setPen(Qt::NoPen);
+        painter.fillPath(stroker.createStroke(path) & path,
+                         m_helper->alphaColor(tabWidget->palette().color(QPalette::WindowText), 0.14));
     }
 
 private:
@@ -1360,8 +1600,9 @@ void Style::polishScrollArea(QAbstractScrollArea *scrollArea)
         _isDolphin = true;
         updateDolphinSelectionStyle();
 
-        if (scrollArea->viewport() && !DolphinViewFilter::find(scrollArea))
+        if (scrollArea->viewport() && !DolphinViewFilter::find(scrollArea)) {
             new DolphinViewFilter(scrollArea, *this, *_helper);
+        }
     }
 
     // Dolphin main view transparency
@@ -2755,6 +2996,23 @@ bool Style::eventFilterScrollArea(QWidget *widget, QEvent *event)
             QColor backgroundColor = viewport->palette().color(viewport->backgroundRole());
             backgroundColor.setAlphaF(effectiveOpacity(StyleConfigData::dolphinViewOpacity(), scrollArea) / 100.0);
             painter.fillRect(rect, backgroundColor);
+
+            // With a horizontal scrollbar the strip below the viewport is
+            // painted here, not by DolphinViewFilter, so the square fill
+            // would show Base outside the connected outline's bottom arcs.
+            // Restore both bottom corners to the touching surfaces, cut
+            // against the silhouette, as the opaque frame does.
+            QPainterPath silhouette;
+            for (const QWidget *parent = scrollArea->parentWidget(); parent; parent = parent->parentWidget()) {
+                const auto *tabs = qobject_cast<const QTabWidget *>(parent);
+                if (!tabs || !tabs->inherits("DolphinTabWidget"))
+                    continue;
+                silhouette = dolphinConnectedOutlinePath(tabs);
+                silhouette.translate(scrollArea->mapFrom(tabs, QPoint()));
+                break;
+            }
+            if (!silhouette.isEmpty())
+                paintConnectedBottomCorners(&painter, QRectF(rect), silhouette, scrollArea, *_helper);
             break;
         }
 
@@ -4957,6 +5215,10 @@ bool Style::drawFramePrimitive(const QStyleOption *option, QPainter *painter, co
             if (translucentView)
                 painter->setCompositionMode(QPainter::CompositionMode_Source);
             painter->fillPath(connectedFrame, background);
+            // The strip below the viewport is painted here, not by
+            // DolphinViewFilter, so restore the bottom corners outside
+            // the silhouette to the touching surfaces.
+            paintConnectedBottomCorners(painter, QRectF(rect), connectedFrame, scrollArea, *_helper);
             painter->restore();
         }
 
@@ -4971,7 +5233,14 @@ bool Style::drawFramePrimitive(const QStyleOption *option, QPainter *painter, co
 Qt::Edges Style::headerMargins(const QWidget *header) const
 {
     const auto scrollArea(qobject_cast<const QAbstractScrollArea *>(header->parentWidget()));
-    if (!(scrollArea && hasRoundedFrame(scrollArea)))
+    // Like hasRoundedFrame, but without its translucent-Dolphin exclusion:
+    // that one only keeps contents from being inset, while the frame itself
+    // is still rounded (connectedFrame), so the header margin must still
+    // reach the frame edge with the frame radius.
+    if (!(scrollArea && scrollArea->frameShape() == QFrame::StyledPanel && scrollArea->frameShadow() != QFrame::Plain
+          && !scrollArea->testAttribute(Qt::WA_StyleSheetTarget)))
+        return {};
+    if (!StyleConfigData::sidePanelDrawFrame() && scrollArea->property(PropertyNames::sidePanelView).toBool())
         return {};
 
     const QRect contentsRect(scrollArea->contentsRect());
@@ -5385,8 +5654,8 @@ QPainterPath Style::dolphinConnectedOutlinePath(const QTabWidget *tabWidget) con
     if (index < 0 || index >= tabBar->count() || _tabBarData->isLocked(tabBar))
         return QPainterPath();
 
-    // Frame around the stack contents (the file view), inset by the usual
-    // frame width, with the real tab geometry.
+    // Frame around the stack contents (the file view), flush with the pane
+    // edge (no inset), with the real tab geometry.
     QStyleOptionTabWidgetFrame frameOpt;
     frameOpt.initFrom(tabWidget);
     frameOpt.rect = tabWidget->rect();
@@ -5396,12 +5665,33 @@ QPainterPath Style::dolphinConnectedOutlinePath(const QTabWidget *tabWidget) con
     const QRect contents = subElementRect(SE_TabWidgetTabContents, &frameOpt, tabWidget);
     if (contents.isNull() || contents.isEmpty())
         return QPainterPath();
-    const QRectF frameRect(QRectF(contents).adjusted(Metrics::Frame_FrameWidth, Metrics::Frame_FrameWidth,
-                                                     -Metrics::Frame_FrameWidth, -Metrics::Frame_FrameWidth));
+    const QRectF frameRect{contents};
     const QRect tabRect = tabBar->tabRect(index).translated(tabBar->pos());
     if (tabRect.isEmpty())
         return QPainterPath();
     return connectedUnionPath(frameRect, tabRect, tabBar->shape(), _helper->frameRadius(PenWidth::NoPen, -1));
+}
+
+QColor Style::dolphinPanelColor(const QPalette &palette, const QTabWidget *tabWidget, const QWidget *tabBar) const
+{
+    QColor panelColor(palette.color(QPalette::Base));
+    const int viewOpacity = effectiveOpacity(StyleConfigData::dolphinViewOpacity(), tabBar);
+    if (viewOpacity < 100 && _translucentWidgets.contains(tabBar->window())) {
+        // Translucent file views paint with the viewport's own palette.
+        if (const auto *page = tabWidget->currentWidget()) {
+            for (const auto *view : page->findChildren<QAbstractScrollArea *>()) {
+                if (view->inherits("KItemListContainer") && view->isVisible()) {
+                    const auto *viewport = view->viewport();
+                    panelColor = viewport->palette().color(viewport->backgroundRole());
+                    break;
+                }
+            }
+        }
+        panelColor.setAlphaF(viewOpacity / 100.0);
+    } else {
+        panelColor.setAlpha(255);
+    }
+    return panelColor;
 }
 
 //___________________________________________________________________________________
@@ -5452,7 +5742,15 @@ bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *pa
         // frame does not stack a second alpha layer over the window background.
         painter->save();
         painter->setCompositionMode(QPainter::CompositionMode_Source);
-        painter->fillRect(option->rect, backgroundColor);
+        // A square fill would show in the corner notches outside the
+        // connected outline's rounded corners; fill the silhouette instead.
+        const QPainterPath silhouette(dolphinTabWidget ? dolphinConnectedOutlinePath(qobject_cast<const QTabWidget *>(widget)) : QPainterPath());
+        if (silhouette.isEmpty()) {
+            painter->fillRect(option->rect, backgroundColor);
+        } else {
+            painter->setRenderHint(QPainter::Antialiasing, true);
+            painter->fillPath(silhouette, backgroundColor);
+        }
         painter->restore();
         return true;
     }
@@ -5518,6 +5816,29 @@ bool Style::drawFrameTabBarBasePrimitive(const QStyleOption *option, QPainter *p
         if (_isDolphin || _isKonsole){
         QColor backgroundColor = _helper->transparentBarBgColor(widget->palette().color(QPalette::Window), painter, widget->rect(), BarType::TabBar);
         painter->fillRect(widget->rect(), backgroundColor);
+        }
+
+        // Dolphin document mode: fill the connected silhouette (active tab
+        // plus its concave shoulders) with the panel color before the tab
+        // shapes paint their labels. The painter is clipped to the tab bar,
+        // so only the tab and shoulder parts are covered; the pane keeps its
+        // own fill. Source when translucent, so the fill replaces the bar
+        // background instead of stacking alpha over it.
+        if (_isDolphin && StyleConfigData::tabBarConnectedStyle()) {
+            if (const auto *tabWidget = qobject_cast<const QTabWidget *>(widget->parentWidget())) {
+                if (tabWidget->inherits("DolphinTabWidget") && tabWidget->documentMode()) {
+                    const QPainterPath path(dolphinConnectedOutlinePath(tabWidget));
+                    if (!path.isEmpty()) {
+                        const QColor panelColor(dolphinPanelColor(option->palette, tabWidget, widget));
+                        painter->save();
+                        painter->setRenderHint(QPainter::Antialiasing, true);
+                        if (panelColor.alphaF() < 1.0)
+                            painter->setCompositionMode(QPainter::CompositionMode_Source);
+                        painter->fillPath(QTransform().translate(-widget->pos().x(), -widget->pos().y()).map(path), panelColor);
+                        painter->restore();
+                    }
+                }
+            }
         }
 
         return true;
@@ -5792,6 +6113,29 @@ bool Style::drawTabBarPanelButtonToolPrimitive(const QStyleOption *option, QPain
     const auto &palette(parent ? parent->palette() : QApplication::palette());
     const auto color = hasAlteredBackground(parent) ? _helper->frameBackgroundColor(palette) : palette.color(QPalette::Window);
 
+    // Dolphin document mode: the tab-bar base already filled the connected
+    // silhouette (including the shoulder beside this button) with the panel
+    // color. Painting the flat background over it would erase that fill —
+    // transparentBarBgColor punches through first — so clip the repaint to
+    // outside the silhouette, mapped into this button's coordinates.
+    bool clipOutsideSilhouette = false;
+    if (_isDolphin && StyleConfigData::tabBarConnectedStyle()) {
+        if (const auto *tabWidget = qobject_cast<const QTabWidget *>(tabBar->parentWidget())) {
+            if (tabWidget->inherits("DolphinTabWidget") && tabWidget->documentMode()) {
+                const QPainterPath silhouette(dolphinConnectedOutlinePath(tabWidget));
+                if (!silhouette.isEmpty()) {
+                    QPainterPath clip;
+                    clip.addRect(rect);
+                    clip = clip - QTransform().translate(-(tabBar->pos().x() + widget->pos().x()),
+                                                         -(tabBar->pos().y() + widget->pos().y())).map(silhouette);
+                    painter->save();
+                    painter->setClipPath(clip);
+                    clipOutsideSilhouette = true;
+                }
+            }
+        }
+    }
+
     // render flat background
     painter->setPen(Qt::NoPen);
 
@@ -5810,6 +6154,9 @@ bool Style::drawTabBarPanelButtonToolPrimitive(const QStyleOption *option, QPain
         painter->setBrush(color);
     }
     painter->drawRect(rect);
+
+    if (clipOutsideSilhouette)
+        painter->restore();
 
     return true;
 }
@@ -7855,15 +8202,39 @@ bool Style::drawHeaderSectionControl(const QStyleOption *option, QPainter *paint
     if (fillOpacity < 100)
         painter->setCompositionMode(QPainter::CompositionMode_Source);
 
-    // make the top left corner of the first header rounded so that it doest poke out of the view
-    // this is not needed for header views, which have a margin
-    if (isFirst && horizontal && !qobject_cast<const QHeaderView *>(widget)) {
+    // Round the top corners of the sections at the frame edges so they do
+    // not poke out of the view. QHeaderView sections need it too:
+    // renderHeaderMargins only paints outside the header rect, so a square
+    // edge section would still cover the frame's rounded corner.
+    const bool isEnd(horizontal && headerOption->position == QStyleOptionHeader::End);
+    const bool isHeaderView(qobject_cast<const QHeaderView *>(widget) != nullptr);
+    const auto headerEdges(isHeaderView ? headerMargins(widget) : Qt::Edges());
+    const bool atTop(!isHeaderView || (headerEdges & Qt::TopEdge));
+    const bool roundTopLeft = horizontal && atTop
+        && (((isFirst && !reverseLayout) || (isEnd && reverseLayout))
+            && (!isHeaderView || (headerEdges & Qt::LeftEdge)));
+    const bool roundTopRight = horizontal && atTop
+        && (((isEnd && !reverseLayout) || (isFirst && reverseLayout))
+            && (!isHeaderView || (headerEdges & Qt::RightEdge)));
+    if (roundTopLeft || roundTopRight) {
         // use a single path, because overlapping shapes are visible with translucent colors
         const QRectF headerRect(rect);
-        const qreal diameter = StyleConfigData::cornerRadius() + 2;
+        // A corner arc only needs the radius to fit the section itself; the old
+        // (cornerRadius + 2) / 2 left a visibly smaller arc than the frame's.
+        const qreal radius = qMin(_helper->frameContentsRadius(), qMin(headerRect.width(), headerRect.height()));
+        const qreal diameter = 2 * radius;
         QPainterPath path(headerRect.bottomLeft());
-        path.arcTo(QRectF(headerRect.topLeft(), QSizeF(diameter, diameter)), 180, -90);
-        path.lineTo(headerRect.topRight());
+        if (roundTopLeft) {
+            path.arcTo(QRectF(headerRect.topLeft(), QSizeF(diameter, diameter)), 180, -90);
+        } else {
+            path.lineTo(headerRect.topLeft());
+        }
+        if (roundTopRight) {
+            path.lineTo(headerRect.topRight() - QPointF(radius, 0));
+            path.arcTo(QRectF(headerRect.topRight() - QPointF(diameter, 0), QSizeF(diameter, diameter)), 90, -90);
+        } else {
+            path.lineTo(headerRect.topRight());
+        }
         path.lineTo(headerRect.bottomRight());
         path.closeSubpath();
 
@@ -7925,7 +8296,33 @@ bool Style::drawHeaderEmptyAreaControl(const QStyleOption *option, QPainter *pai
         painter->setCompositionMode(QPainter::CompositionMode_Source);
     painter->setBrush(_helper->alphaColor(palette.color(QPalette::Button), fillOpacity / 100.0));
     painter->setPen(Qt::NoPen);
-    painter->drawRect(rect);
+    // Round a top corner at the frame edge, as for the edge header sections.
+    const bool roundTopLeft = horizontal && rect.top() <= 0 && rect.left() <= 0;
+    const bool roundTopRight = horizontal && rect.top() <= 0 && widget && rect.right() >= widget->width() - 1;
+    if (roundTopLeft || roundTopRight) {
+        const QRectF headerRect(rect);
+        const qreal radius = qMin(_helper->frameContentsRadius(), qMin(headerRect.width(), headerRect.height()));
+        const qreal diameter = 2 * radius;
+        QPainterPath path(headerRect.bottomLeft());
+        if (roundTopLeft) {
+            path.arcTo(QRectF(headerRect.topLeft(), QSizeF(diameter, diameter)), 180, -90);
+        } else {
+            path.lineTo(headerRect.topLeft());
+        }
+        if (roundTopRight) {
+            path.lineTo(headerRect.topRight() - QPointF(radius, 0));
+            path.arcTo(QRectF(headerRect.topRight() - QPointF(diameter, 0), QSizeF(diameter, diameter)), 90, -90);
+        } else {
+            path.lineTo(headerRect.topRight());
+        }
+        path.lineTo(headerRect.bottomRight());
+        path.closeSubpath();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        painter->drawPath(path);
+        painter->setRenderHint(QPainter::Antialiasing, false);
+    } else {
+        painter->drawRect(rect);
+    }
     if (fillOpacity < 100)
         painter->setCompositionMode(compositionMode);
 
@@ -8189,23 +8586,7 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
         const auto *dolphinTabWidget = (widget && widget->parentWidget())
             ? qobject_cast<const QTabWidget *>(widget->parentWidget()) : nullptr;
         if (dolphinTabWidget && dolphinTabWidget->inherits("DolphinTabWidget")) {
-            panelColor = palette.color(QPalette::Base);
-            const int viewOpacity = effectiveOpacity(StyleConfigData::dolphinViewOpacity(), widget);
-            if (viewOpacity < 100 && _translucentWidgets.contains(widget->window())) {
-                // Translucent file views paint with the viewport's own palette.
-                if (const auto *page = dolphinTabWidget->currentWidget()) {
-                    for (const auto *view : page->findChildren<QAbstractScrollArea *>()) {
-                        if (view->inherits("KItemListContainer") && view->isVisible()) {
-                            const auto *viewport = view->viewport();
-                            panelColor = viewport->palette().color(viewport->backgroundRole());
-                            break;
-                        }
-                    }
-                }
-                panelColor.setAlphaF(viewOpacity / 100.0);
-            } else {
-                panelColor.setAlpha(255);
-            }
+            panelColor = dolphinPanelColor(palette, dolphinTabWidget, widget);
         } else {
             panelColor = capColorToWindowOpacity(_helper->frameBackgroundColor(palette), widget);
             if (isQtQuickControl)

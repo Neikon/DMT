@@ -664,6 +664,72 @@ private Q_SLOTS:
         }
     }
 
+    void headerSectionsRoundFrameCorners()
+    {
+        // The first and last header sections (and the empty area past them)
+        // must not paint a square dark corner over the rounded frame corner
+        // of the scroll area they sit in.
+        QPluginLoader loader(QStringLiteral(DMT_STYLE_PLUGIN));
+        auto plugin = qobject_cast<QStylePlugin *>(loader.instance());
+        QVERIFY2(plugin, qPrintable(loader.errorString()));
+        std::unique_ptr<QStyle> style(plugin->create(QStringLiteral("DMT")));
+        QVERIFY(style != nullptr);
+
+        // Dolphin-style: a horizontal header flush with the top/left of a
+        // framed scroll area (no corner button offsetting it).
+        QScrollArea scrollArea;
+        scrollArea.setStyle(style.get());
+        scrollArea.setFrameShape(QFrame::StyledPanel);
+        scrollArea.setFrameShadow(QFrame::Sunken);
+        scrollArea.resize(400, 300);
+        scrollArea.show();
+        QCoreApplication::processEvents();
+        auto *header = new QHeaderView(Qt::Horizontal, &scrollArea);
+        header->setGeometry(scrollArea.contentsRect().x(), scrollArea.contentsRect().y(),
+                            scrollArea.contentsRect().width(), 32);
+        QVERIFY(header->geometry().height() > 0);
+        QVERIFY(header->geometry().top() == scrollArea.contentsRect().top());
+        QVERIFY(header->geometry().left() == scrollArea.contentsRect().left());
+
+        QPalette palette;
+        palette.setColor(QPalette::Button, QColor(34, 52, 68));
+        const auto renderSection = [&](const QRect &rect, QStyleOptionHeader::SectionPosition position) {
+            QImage image(rect.right() + 1, 32, QImage::Format_ARGB32_Premultiplied);
+            image.fill(Qt::transparent);
+            QStyleOptionHeader option;
+            option.state = QStyle::State_Enabled | QStyle::State_Active;
+            option.orientation = Qt::Horizontal;
+            option.position = position;
+            option.rect = rect;
+            option.palette = palette;
+            QPainter painter(&image);
+            style->drawControl(QStyle::CE_HeaderSection, &option, &painter, header);
+            painter.end();
+            return image;
+        };
+
+        const QImage first = renderSection(QRect(0, 0, 80, 32), QStyleOptionHeader::Beginning);
+        QCOMPARE(first.pixelColor(0, 0).alpha(), 0);
+        QVERIFY(first.pixelColor(40, 16) == QColor(34, 52, 68));
+
+        const int headerWidth = header->width();
+        const QImage last = renderSection(QRect(headerWidth - 80, 0, 80, 32), QStyleOptionHeader::End);
+        QCOMPARE(last.pixelColor(headerWidth - 1, 0).alpha(), 0);
+        QVERIFY(last.pixelColor(headerWidth - 40, 16) == QColor(34, 52, 68));
+
+        QImage empty(headerWidth, 32, QImage::Format_ARGB32_Premultiplied);
+        empty.fill(Qt::transparent);
+        QStyleOption option;
+        option.state = QStyle::State_Enabled | QStyle::State_Horizontal;
+        option.rect = QRect(headerWidth - 80, 0, 80, 32);
+        option.palette = palette;
+        QPainter painter(&empty);
+        style->drawControl(QStyle::CE_HeaderEmptyArea, &option, &painter, header);
+        painter.end();
+        QCOMPARE(empty.pixelColor(headerWidth - 1, 0).alpha(), 0);
+        QVERIFY(empty.pixelColor(headerWidth - 40, 16) == QColor(34, 52, 68));
+    }
+
     void connectedTabShapePaintsOnlySelectedTabWithOpenSeam()
     {
         // Connected: inactive tabs paint nothing (text only, label control),
