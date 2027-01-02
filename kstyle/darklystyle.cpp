@@ -556,7 +556,14 @@ protected:
         // (hasRoundedFrame excludes them), but the connected outline still
         // rounds the pane corners and the viewport paints over them square.
         const bool connected(m_container->inherits("KItemListContainer") && hasConnectedOutline());
-        const bool hasFrame(m_style.hasRoundedFrame(m_container) || connected);
+        // Like hasRoundedFrame, but without its translucent-Dolphin exclusion:
+        // the frame is still drawn rounded (renderFrame), so the viewport
+        // edges must be restored from below it, as for a rounded frame.
+        const bool dolphinFrame(m_container->frameShape() == QFrame::StyledPanel
+            && m_container->frameShadow() != QFrame::Plain
+            && !m_container->testAttribute(Qt::WA_StyleSheetTarget)
+            && (StyleConfigData::sidePanelDrawFrame() || !m_container->property(PropertyNames::sidePanelView).toBool()));
+        const bool hasFrame(m_style.hasRoundedFrame(m_container) || connected || dolphinFrame);
         if (!hasFrame && !statusBar)
             return false;
 
@@ -619,11 +626,20 @@ protected:
         painter.setTransform(transform.inverted(), true);
         painter.setRenderHint(QPainter::Antialiasing);
         painter.setCompositionMode(QPainter::CompositionMode_Source);
-        for (const auto& [target, image] : pixels) {
-            QBrush brush(image);
-            brush.setTransform(QTransform::fromTranslate(target.x(), target.y()));
-            painter.setClipRect(target);
-            painter.fillPath(path, brush);
+        if (connected || dolphinFrame) {
+            // Below the viewport, Dolphin itself paints a square background
+            // (view container / status bar), so restoring saved pixels keeps
+            // square corners. Cut the notches outside the rounded rect
+            // instead: the frame fill inside the rounded rect stays, and the
+            // window background shows outside it.
+            painter.fillPath(path, Qt::transparent);
+        } else {
+            for (const auto& [target, image] : pixels) {
+                QBrush brush(image);
+                brush.setTransform(QTransform::fromTranslate(target.x(), target.y()));
+                painter.setClipRect(target);
+                painter.fillPath(path, brush);
+            }
         }
 
         return true;
@@ -1377,8 +1393,9 @@ void Style::polishScrollArea(QAbstractScrollArea *scrollArea)
         _isDolphin = true;
         updateDolphinSelectionStyle();
 
-        if (scrollArea->viewport() && !DolphinViewFilter::find(scrollArea))
+        if (scrollArea->viewport() && !DolphinViewFilter::find(scrollArea)) {
             new DolphinViewFilter(scrollArea, *this, *_helper);
+        }
     }
 
     // Dolphin main view transparency
